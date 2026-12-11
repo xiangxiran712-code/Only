@@ -22349,5 +22349,71 @@ ${blockedNote}
         }
     })();
     </script>
+    <!-- ================= 沉浸感修复：移除“注视”暗语 & 拉黑切断共听 ================= -->
+    <script>
+    (function installImmersionAndBlockIsolationPatch() {
+        // 1. 替换兼容占位语：彻底消除“注视着你”，并区分普通续说与拉黑失联
+        const _origNormalizeChat = normalizeChatMessagesForLlm;
+        normalizeChatMessagesForLlm = function(rawMessages) {
+            const rawNonSys = (rawMessages || []).filter(m => m && m.role && m.role !== 'system');
+            const wasSyntheticNeeded = rawNonSys.length === 0 || rawNonSys[rawNonSys.length - 1].role === 'assistant';
+            const out = _origNormalizeChat(rawMessages);
+
+            if (wasSyntheticNeeded && out.length > 0) {
+                const last = out[out.length - 1];
+                if (last && last.role === 'user' && last.content === '（注视着你，等待你继续开口。）') {
+                    const sysText = (out[0] && out[0].role === 'system' && typeof out[0].content === 'string')
+                        ? out[0].content
+                        : '';
+                    const isBlockedCtx = sysText.includes('你已被对方拉黑') || sysText.includes('已经将你拉黑');
+                    const hasAssistantBefore = out.slice(0, -1).some(m => m.role === 'assistant');
+
+                    if (isBlockedCtx) {
+                        last.content = '[系统指令：对方已将你拉黑，未做任何回复，你完全不知道对方是否在线或能否看到消息。请按你的人格继续发消息，严禁假装对方有回应或在看你。]';
+                    } else if (hasAssistantBefore) {
+                        last.content = '[系统指令：对方暂未回复，也没有任何新动作。请顺着你上一条消息自然往下接着说，严禁描写对方正在注视你、看着你或等你开口。]';
+                    } else {
+                        last.content = '[系统指令：对方暂未发言，请由你自然开启话题，严禁描写对方此刻的神情或动作。]';
+                    }
+                }
+            }
+            return out;
+        };
+
+        // 2. 拉黑期间彻底切断「一起听歌」同步，避免冷战出戏
+        const _prevBuildListen = buildListenTogetherPromptBlock;
+        buildListenTogetherPromptBlock = function() {
+            if (window.__dossierBlockedListenOff) return '';
+            return _prevBuildListen();
+        };
+
+        if (!window.__dossierBlockListenGuardInstalled) {
+            window.__dossierBlockListenGuardInstalled = true;
+            const _prevFetch = window.fetch.bind(window);
+            window.fetch = function(input, init) {
+                let isBlockedReq = false;
+                try {
+                    if (
+                        init &&
+                        typeof init.body === 'string' &&
+                        (init.body.includes('你已被对方拉黑') || init.body.includes('已经将你拉黑'))
+                    ) {
+                        isBlockedReq = true;
+                    }
+                } catch (e) {}
+
+                if (isBlockedReq) {
+                    window.__dossierBlockedListenOff = true;
+                    try {
+                        return _prevFetch(input, init);
+                    } finally {
+                        window.__dossierBlockedListenOff = false;
+                    }
+                }
+                return _prevFetch(input, init);
+            };
+        }
+    })();
+    </script>
 </body>
 </html>
