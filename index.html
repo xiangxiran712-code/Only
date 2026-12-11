@@ -22369,11 +22369,11 @@ ${blockedNote}
                     const hasAssistantBefore = out.slice(0, -1).some(m => m.role === 'assistant');
 
                     if (isBlockedCtx) {
-                        last.content = '[系统指令：对方已将你拉黑，未做任何回复，你完全不知道对方是否在线或能否看到消息。请按你的人格继续发消息，严禁假装对方有回应或在看你。]';
+                        last.content = '[系统指令：对方已将你拉黑，未回复，请继续发消息。]';
                     } else if (hasAssistantBefore) {
-                        last.content = '[系统指令：对方暂未回复，也没有任何新动作。请顺着你上一条消息自然往下接着说，严禁描写对方正在注视你、看着你或等你开口。]';
+                        last.content = '[系统指令：对方暂未回复，请继续说。]';
                     } else {
-                        last.content = '[系统指令：对方暂未发言，请由你自然开启话题，严禁描写对方此刻的神情或动作。]';
+                        last.content = '[系统指令：对方暂未发言，请先开口。]';
                     }
                 }
             }
