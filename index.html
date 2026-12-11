@@ -21440,6 +21440,21 @@ ${blockedNote}
             if (!isApiConfigHydrated) await hydrateApiConfigFromStorage();
             return _origMigrate();
         };
+        // 兜底防弱网分包：若补丁晚于主初始化加载，自动补齐水合锁，避免保存被误锁
+        const syncLateHydration = async () => {
+            if (!isCharactersHydrated) await hydrateCharactersFromStorage();
+            if (!isPersonasHydrated) await hydratePersonasFromStorage();
+            if (!isStickersHydrated) await hydrateStickersFromStorage();
+        };
+        if (isChatHistoriesHydrated || isMemoryVaultHydrated || DossierDB.instance) {
+            syncLateHydration();
+        } else {
+            setTimeout(() => {
+                if (isChatHistoriesHydrated && (!isCharactersHydrated || !isPersonasHydrated || !isStickersHydrated)) {
+                    syncLateHydration();
+                }
+            }, 800);
+        }
     })();
     </script>
 </body>
