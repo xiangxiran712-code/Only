@@ -21604,5 +21604,750 @@ ${blockedNote}
         };
     })();
     </script>
+    <!-- ================= 功能全链路修复 & 同域安全隔离补丁 ================= -->
+    <script>
+    (function installDossierQualityAndSafetyPatch() {
+        const IDB_PRIMARY_KEYS = new Set([
+            'dossier_chat_histories',
+            'dossier_characters',
+            'dossier_memory_vault',
+            'dossier_worldbook_entries',
+            'dossier_worldbook_folders',
+            'dossier_persona_repository',
+            'dossier_stickers',
+            'dossier_api_config',
+            'dossier_bubble_themes',
+            'dossier_app_font_config'
+        ]);
+        const SMALL_MIRROR_KEYS = new Set([
+            'dossier_api_config',
+            'dossier_bubble_themes',
+            'dossier_app_font_config'
+        ]);
+
+        function isOwnDossierLsKey(k) {
+            return typeof k === 'string' && (k.startsWith('dossier_') || k === 'anniversary_origin');
+        }
+
+        function parseIfJsonString(val) {
+            if (typeof val === 'string') {
+                try { return JSON.parse(val); } catch (e) { return val; }
+            }
+            return val;
+        }
+
+        function escapeChatHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ================= 0. 注入样式：保留换行 + 润笔可选字 + 站内全屏看图 =================
+        const patchStyle = document.createElement('style');
+        patchStyle.id = 'dossier-quality-patch-style';
+        patchStyle.textContent = `
+            .msg-text-payload,
+            .voice-asr-result {
+                white-space: pre-wrap !important;
+                word-break: break-word !important;
+            }
+            .chat-bubble-row.is-editing .chat-bubble-body,
+            .chat-bubble-body textarea,
+            .chat-bubble-body input {
+                user-select: text !important;
+                -webkit-user-select: text !important;
+                -webkit-touch-callout: default !important;
+            }
+            #dossier-img-lightbox {
+                display: none;
+                position: fixed;
+                inset: 0;
+                width: 100vw;
+                height: 100dvh;
+                background: rgba(12, 12, 14, 0.88);
+                backdrop-filter: blur(18px);
+                -webkit-backdrop-filter: blur(18px);
+                z-index: 999999;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 14px;
+                padding: 20px 14px;
+                box-sizing: border-box;
+            }
+            #dossier-img-lightbox.active {
+                display: flex;
+            }
+            #dossier-img-lightbox img {
+                max-width: 94vw;
+                max-height: 78dvh;
+                object-fit: contain;
+                border-radius: 10px;
+                border: 1px solid rgba(255, 255, 255, 0.22);
+            }
+            .lightbox-actions {
+                display: flex;
+                gap: 10px;
+            }
+            .lightbox-btn {
+                padding: 6px 16px;
+                border-radius: 18px;
+                border: 1px solid rgba(255, 255, 255, 0.32);
+                background: rgba(255, 255, 255, 0.14);
+                color: #ffffff;
+                font-family: var(--font-sans);
+                font-size: 11px;
+                font-weight: 600;
+                cursor: pointer;
+            }
+        `;
+        document.head.appendChild(patchStyle);
+
+        // ================= 1. 作用域隔离锁 & 彻底移除高危清除卡片 =================
+        const auditHost = document.getElementById('repo-ls-breakdown');
+        if (auditHost) {
+            const auditCard = auditHost.closest('.backdrop-setting-card');
+            if (auditCard) auditCard.remove();
+        }
+        deleteSpecificLocalStorageKey = function() {};
+        migrateLocalStorageToIndexedDB = async function() {};
+
+        measureLocalStorageUsage = function() {
+            let bytes = 0;
+            let count = 0;
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i) || '';
+                if (!isOwnDossierLsKey(k)) continue;
+                const v = localStorage.getItem(k) || '';
+                bytes += new Blob([k, v]).size;
+                count++;
+            }
+            return { bytes, count };
+        };
+
+        exportAllDossierData = async function() {
+            const btn = document.getElementById('btn-repo-export');
+            const oldText = btn ? btn.innerText : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '正在打包全量数据...';
+            }
+            try {
+                const lsSnapshot = {};
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k !== null && isOwnDossierLsKey(k)) {
+                        lsSnapshot[k] = localStorage.getItem(k);
+                    }
+                }
+                const idbSnapshot = await DossierDB.exportAllStores();
+                const backupPayload = {
+                    format: 'DOSSIER_FULL_BACKUP',
+                    version: 1,
+                    exportedAt: new Date().toISOString(),
+                    localStorage: lsSnapshot,
+                    indexedDB: idbSnapshot
+                };
+                const blob = new Blob([JSON.stringify(backupPayload)], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const now = new Date();
+                const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Dossier_Backup_${stamp}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch (err) {
+                alert(`导出失败：${err.message}`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = oldText;
+                }
+            }
+        };
+
+        handleRepositoryImportFile = async function(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+
+            const btn = document.getElementById('btn-repo-import');
+            const oldText = btn ? btn.innerText : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '正在解析并校验备份...';
+            }
+            try {
+                const parsed = JSON.parse(await file.text());
+                if (!parsed || typeof parsed !== 'object' || (!parsed.localStorage && !parsed.indexedDB)) {
+                    throw new Error('该文件不是有效的溯影备份文件。');
+                }
+                const ownLsEntries = parsed.localStorage && typeof parsed.localStorage === 'object'
+                    ? Object.entries(parsed.localStorage).filter(([k, v]) => isOwnDossierLsKey(k) && typeof v === 'string')
+                    : [];
+                let idbItemsCount = 0;
+                if (parsed.indexedDB) {
+                    Object.values(parsed.indexedDB).forEach(arr => {
+                        if (Array.isArray(arr)) idbItemsCount += arr.length;
+                    });
+                }
+                const modeDesc = repositoryImportMode === 'overwrite'
+                    ? '【覆盖还原】仅重置本应用数据并恢复此备份（绝不影响同域名其他网页）'
+                    : '【增量合并】保留现有数据并补入/更新此备份条目';
+                const exportTime = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('zh-CN') : '未知时间';
+
+                if (!confirm(`确认导入备份文件？\n\n备份时刻：${exportTime}\n包含数据：档案设置 ${ownLsEntries.length} 项，媒体图库 ${idbItemsCount} 项\n模式：${modeDesc}`)) {
+                    return;
+                }
+                if (btn) btn.innerText = '正在写入恢复数据...';
+                const isOverwrite = repositoryImportMode === 'overwrite';
+
+                if (parsed.indexedDB && typeof parsed.indexedDB === 'object') {
+                    await DossierDB.importAllStores(parsed.indexedDB, isOverwrite);
+                }
+                if (isOverwrite) {
+                    const toRemove = [];
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k && isOwnDossierLsKey(k)) toRemove.push(k);
+                    }
+                    toRemove.forEach(k => localStorage.removeItem(k));
+                }
+                for (const [k, v] of ownLsEntries) {
+                    if (IDB_PRIMARY_KEYS.has(k)) {
+                        const alreadyInDb = await DossierDB.get(k);
+                        if (!alreadyInDb) await DossierDB.save(k, parseIfJsonString(v));
+                        if (SMALL_MIRROR_KEYS.has(k)) {
+                            try { localStorage.setItem(k, v); } catch (err) {}
+                        }
+                        continue;
+                    }
+                    try {
+                        localStorage.setItem(k, v);
+                    } catch (lsErr) {
+                        await DossierDB.save(k, parseIfJsonString(v));
+                    }
+                }
+                alert('数据已全部还原完毕！即将刷新工作台。');
+                window.location.reload();
+            } catch (err) {
+                alert(`导入受阻：${err.message}`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = oldText;
+                }
+            }
+        };
+
+        // ================= 2. 站内全屏看图浮层（彻底解决点图白屏） =================
+        let lightboxCurrentUrl = '';
+        function ensureImageLightbox() {
+            let box = document.getElementById('dossier-img-lightbox');
+            if (box) return box;
+            box = document.createElement('div');
+            box.id = 'dossier-img-lightbox';
+            box.innerHTML = `
+                <img id="dossier-lightbox-img" src="" alt="Preview" onclick="event.stopPropagation()">
+                <div class="lightbox-actions" onclick="event.stopPropagation()">
+                    <button type="button" class="lightbox-btn" onclick="downloadLightboxImage()">保存原图</button>
+                    <button type="button" class="lightbox-btn" onclick="closeChatImageLightbox()">关闭</button>
+                </div>
+            `;
+            box.addEventListener('click', () => closeChatImageLightbox());
+            document.body.appendChild(box);
+            return box;
+        }
+
+        window.openChatImageLightbox = function(msgId, e) {
+            if (e) e.stopPropagation();
+            if (isBatchSelectMode) return;
+            const list = chatHistories[currentChatCharId] || [];
+            const msg = list.find(m => m.id === msgId);
+            if (!msg || !msg.imageUrl || msg.imageUrl.startsWith('[DB_REF]:')) return;
+            const box = ensureImageLightbox();
+            lightboxCurrentUrl = msg.imageUrl;
+            const img = document.getElementById('dossier-lightbox-img');
+            if (img) img.src = msg.imageUrl;
+            box.classList.add('active');
+        };
+
+        window.closeChatImageLightbox = function() {
+            const box = document.getElementById('dossier-img-lightbox');
+            if (box) box.classList.remove('active');
+            lightboxCurrentUrl = '';
+        };
+
+        window.downloadLightboxImage = function() {
+            if (!lightboxCurrentUrl) return;
+            const a = document.createElement('a');
+            a.href = lightboxCurrentUrl;
+            a.download = `Dossier_Photo_${Date.now()}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        };
+
+        // ================= 3. 重构聊天流渲染：安全转义防吞 <...> + 保留换行 + 站内看图 =================
+        renderChatStream = function(options = {}) {
+            const stream = document.getElementById('chat-message-stream');
+            if (!stream || !currentChatCharId) return;
+
+            const prevScrollHeight = stream.scrollHeight;
+            const prevScrollTop = stream.scrollTop;
+
+            const target = characterList.find(c => c.id === currentChatCharId);
+            const activePersona = getEffectivePersonaForChar(currentChatCharId);
+            const list = chatHistories[currentChatCharId] || [];
+
+            const visibleList = list.length > chatVisibleCount ? list.slice(-chatVisibleCount) : list;
+            const hiddenCount = list.length - visibleList.length;
+
+            stream.innerHTML = '';
+
+            if (hiddenCount > 0) {
+                const nextBatch = Math.min(CHAT_PAGE_SIZE, hiddenCount);
+                const loadMoreWrap = document.createElement('div');
+                loadMoreWrap.className = 'chat-load-more-wrap';
+                loadMoreWrap.innerHTML = `
+                    <button type="button" class="chat-load-more-btn" onclick="loadEarlierChatMessages()">
+                        ↑ 加载更早消息 · 本轮 ${nextBatch} 条（余 ${hiddenCount} 条）
+                    </button>
+                `;
+                stream.appendChild(loadMoreWrap);
+            }
+
+            visibleList.forEach(msg => {
+                const isSelf = msg.role === 'self';
+                const safeId = escapeChatHtml(msg.id);
+                const row = document.createElement('div');
+                row.className = `chat-bubble-row ${isSelf ? 'self' : 'target'} ${isBatchSelectMode ? 'selectable' : ''}`;
+                row.id = `chat-row-${msg.id}`;
+
+                const isChecked = selectedMsgIds.has(msg.id);
+                const checkboxHtml = `<div class="msg-select-checkbox ${isChecked ? 'checked' : ''}" onclick="toggleSelectMessage('${safeId}', event)"></div>`;
+
+                let bodyContent = '';
+                if (msg.type === 'voice') {
+                    const dur = msg.duration || Math.max(1, Math.min(15, Math.round((msg.text || '').length / 3)));
+                    bodyContent = `
+                        <div class="voice-bubble-wrap" id="voice-wrap-${safeId}" onclick="playMessageVoice('${safeId}')">
+                            <div class="voice-wave-bars"><i></i><i></i><i></i><i></i></div>
+                            <span class="voice-duration-tag">${dur}"</span>
+                        </div>
+                        <div class="voice-asr-toggle" onclick="toggleVoiceAsr('${safeId}')">[转文字 // ASR]</div>
+                        <div class="voice-asr-result" id="asr-box-${safeId}" style="display:${msg.showAsr ? 'block' : 'none'};">${escapeChatHtml(msg.text || '（暂无转写）')}</div>
+                    `;
+                } else if (msg.type === 'image') {
+                    const imgReady = msg.imageUrl && !msg.imageUrl.startsWith('[DB_REF]:');
+                    bodyContent = imgReady
+                        ? `<img src="${msg.imageUrl}" loading="lazy" class="chat-img-payload" onclick="openChatImageLightbox('${safeId}', event)">`
+                        : `<div style="font-size:8px; opacity:0.65; padding:6px 4px;">[ 图样读取中... ]</div>`;
+                } else if (msg.type === 'transfer') {
+                    bodyContent = `
+                        <div class="chat-card-payload">
+                            <div class="card-payload-icon">
+                                <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                            </div>
+                            <div class="card-payload-info">
+                                <span class="card-payload-title">润资 // ${escapeChatHtml(msg.amount)}</span>
+                                <span class="card-payload-desc">${escapeChatHtml(msg.note || '无笺言')}</span>
+                            </div>
+                        </div>`;
+                } else if (msg.type === 'location') {
+                    bodyContent = `
+                        <div class="chat-card-payload">
+                            <div class="card-payload-icon">
+                                <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                            </div>
+                            <div class="card-payload-info">
+                                <span class="card-payload-title">寻踪 // ${escapeChatHtml(msg.locationName)}</span>
+                                <span class="card-payload-desc">距 ${escapeChatHtml(msg.distance || '未知')}</span>
+                            </div>
+                        </div>`;
+                } else if (msg.type === 'sticker') {
+                    let resolvedStkUrl = msg.url || '';
+                    if ((!resolvedStkUrl || resolvedStkUrl.startsWith('[STK_REF]:')) && msg.stickerId) {
+                        const matchedStk = globalStickers.find(s => s.id === msg.stickerId);
+                        if (matchedStk && matchedStk.url) resolvedStkUrl = matchedStk.url;
+                    }
+                    const stkReady = resolvedStkUrl && !resolvedStkUrl.startsWith('[STK_REF]:') && !resolvedStkUrl.startsWith('[DB_REF]:');
+                    bodyContent = stkReady
+                        ? `<img src="${resolvedStkUrl}" loading="lazy" class="chat-sticker-payload" title="${escapeChatHtml(msg.desc || '')}">`
+                        : `<div style="font-size:8px; opacity:0.65; padding:4px 2px;">[ 表情：${escapeChatHtml(msg.desc || '逸趣')} ]</div>`;
+                } else if (msg.type === 'call') {
+                    const isVideoCall = msg.callKind === 'video';
+                    const isCompleted = msg.status === 'completed';
+                    const hasLog = isCompleted && Array.isArray(msg.transcript) && msg.transcript.length > 0;
+                    const subHint = hasLog
+                        ? `共 ${msg.transcript.length} 句实录 · 轻触查看`
+                        : (msg.callHint || (isVideoCall ? '视频通话' : '语音通话'));
+                    const callSvg = isVideoCall
+                        ? `<svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>`
+                        : `<svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
+                    bodyContent = `
+                        <div class="chat-call-pill" onclick="openCallTranscriptModal('${safeId}', event)">
+                            <div class="chat-call-icon">${callSvg}</div>
+                            <div class="chat-call-meta">
+                                <span class="chat-call-title">${escapeChatHtml(msg.summaryLabel || (isVideoCall ? '视频通话' : '语音通话'))}</span>
+                                <span class="chat-call-sub">${escapeChatHtml(subHint)}</span>
+                            </div>
+                        </div>`;
+                } else if (msg.type === 'typing') {
+                    bodyContent = `
+                        <div class="typing-indicator">
+                            <div class="typing-dot"></div>
+                            <div class="typing-dot"></div>
+                            <div class="typing-dot"></div>
+                        </div>`;
+                } else {
+                    const quoteHtml = msg.quote ? `
+                        <div style="opacity:0.7; border-left:1.5px solid currentColor; padding-left:6px; margin-bottom:5px; font-size:calc(var(--chat-font-size) * 0.82); line-height:1.45;">
+                            ${escapeChatHtml(msg.quote)}
+                        </div>
+                    ` : '';
+                    bodyContent = `${quoteHtml}<div class="msg-text-payload" id="payload-${safeId}">${escapeChatHtml(msg.text || '')}</div>`;
+                }
+
+                if (!isSelf) {
+                    const hasAvatar = target && target.avatar && target.avatar.trim() !== '';
+                    const avatarHtml = hasAvatar
+                        ? `<img src="${target.avatar}" alt="${escapeChatHtml(target.name)}">`
+                        : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`;
+                    const blockedBangHtml = msg.blockedMark
+                        ? `<span class="chat-blocked-bang" onclick="event.stopPropagation(); alert('对方已被您拉黑，此消息在拉黑期间发出。');" title="对方已被您拉黑">!</span>`
+                        : '';
+                    row.innerHTML = `
+                        ${checkboxHtml}
+                        <div class="chat-bubble-avatar">${avatarHtml}</div>
+                        <div class="chat-bubble-body" id="bubble-body-${safeId}">${bodyContent}</div>
+                        ${blockedBangHtml}
+                    `;
+                } else {
+                    const hasUserAvatar = activePersona && activePersona.avatar && activePersona.avatar.trim() !== '';
+                    const userAvatarHtml = hasUserAvatar
+                        ? `<img src="${activePersona.avatar}" alt="${escapeChatHtml(activePersona.name)}">`
+                        : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`;
+                    row.innerHTML = `
+                        ${checkboxHtml}
+                        <div class="chat-bubble-body" id="bubble-body-${safeId}">${bodyContent}</div>
+                        <div class="chat-bubble-avatar">${userAvatarHtml}</div>
+                    `;
+                }
+
+                attachLongPressEvents(row, msg.id);
+                stream.appendChild(row);
+            });
+
+            if (options && options.preserveScroll) {
+                const delta = stream.scrollHeight - prevScrollHeight;
+                stream.scrollTop = Math.max(0, prevScrollTop + delta);
+            } else {
+                stream.scrollTop = stream.scrollHeight;
+            }
+
+            if (typeof renderChatBubbleTimestamps === 'function') {
+                renderChatBubbleTimestamps();
+            }
+        };
+
+        // ================= 4. 修复手机端「润笔」改字：恢复选字粘贴、阻断外层长按菜单 =================
+        triggerEditMessage = function() {
+            if (!activeLongPressMsgId) return;
+            const list = chatHistories[currentChatCharId] || [];
+            const msg = list.find(m => m.id === activeLongPressMsgId);
+            const targetId = activeLongPressMsgId;
+            dismissMsgActionBubble();
+
+            if (!msg || (msg.type && msg.type !== 'text')) {
+                alert('仅纯文字消息支持润笔修改');
+                return;
+            }
+
+            const payloadEl = document.getElementById(`payload-${targetId}`);
+            const rowEl = document.getElementById(`chat-row-${targetId}`);
+            if (!payloadEl) return;
+            if (rowEl) rowEl.classList.add('is-editing');
+
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'display:flex; flex-direction:column; gap:6px; margin-top:2px;';
+            ['touchstart', 'mousedown', 'contextmenu', 'click'].forEach(evtName => {
+                wrap.addEventListener(evtName, e => e.stopPropagation());
+            });
+
+            const ta = document.createElement('textarea');
+            ta.className = 'editor-textarea';
+            ta.id = `inline-edit-${targetId}`;
+            ta.style.cssText = 'min-height:68px; width:100%; box-sizing:border-box; font-size:var(--chat-font-size); line-height:1.5; color:#1a1a1a; background:rgba(255,255,255,0.92);';
+            ta.value = msg.text || '';
+
+            const btnRow = document.createElement('div');
+            btnRow.style.cssText = 'display:flex; justify-content:flex-end; gap:6px;';
+
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'button';
+            saveBtn.className = 'btn-sub-action';
+            saveBtn.textContent = '保存';
+            saveBtn.onclick = () => confirmInlineEdit(targetId);
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'btn-sub-action';
+            cancelBtn.textContent = '取消';
+            cancelBtn.onclick = () => renderChatStream({ preserveScroll: true });
+
+            btnRow.appendChild(saveBtn);
+            btnRow.appendChild(cancelBtn);
+            wrap.appendChild(ta);
+            wrap.appendChild(btnRow);
+
+            payloadEl.innerHTML = '';
+            payloadEl.appendChild(wrap);
+            setTimeout(() => ta.focus(), 50);
+        };
+
+        // ================= 5. 清理僵尸媒体文件（删消息/清记录/毁角色同步删 DB 旧文件） =================
+        async function cleanupMessageDbAssets(msgs) {
+            if (!Array.isArray(msgs) || msgs.length === 0) return;
+            const keys = new Set();
+            msgs.forEach(m => {
+                if (!m || !m.id) return;
+                if (m.type === 'image') keys.add(`chat_img_${m.id}`);
+                if (m.type === 'sticker' && !m.stickerId) keys.add(`chat_stk_${m.id}`);
+                if (m.type === 'voice') {
+                    if (m.audioDbKey) keys.add(m.audioDbKey);
+                    keys.add(`chat_audio_${m.id}`);
+                }
+            });
+            for (const k of keys) {
+                await DossierDB.delete(k);
+            }
+        }
+
+        triggerSingleDelete = async function() {
+            if (!activeLongPressMsgId) return;
+            const targetId = activeLongPressMsgId;
+            dismissMsgActionBubble();
+            if (!confirm('确认将此条频段记录抹去？')) return;
+
+            const list = chatHistories[currentChatCharId] || [];
+            const removed = list.filter(m => m.id === targetId);
+            chatHistories[currentChatCharId] = list.filter(m => m.id !== targetId);
+            await cleanupMessageDbAssets(removed);
+            saveChatToStorage();
+            renderChatStream({ preserveScroll: true });
+        };
+
+        executeBatchDelete = async function() {
+            if (selectedMsgIds.size === 0) {
+                alert('请先勾选需要销毁的频段消息');
+                return;
+            }
+            if (!confirm(`确认彻底销毁所勾选的 ${selectedMsgIds.size} 条消息？`)) return;
+
+            const list = chatHistories[currentChatCharId] || [];
+            const removed = list.filter(m => selectedMsgIds.has(m.id));
+            chatHistories[currentChatCharId] = list.filter(m => !selectedMsgIds.has(m.id));
+            await cleanupMessageDbAssets(removed);
+            saveChatToStorage();
+            exitBatchSelectMode();
+        };
+
+        clearCurrentCharChatHistory = async function() {
+            if (!currentChatCharId) return;
+            const target = characterList.find(c => c.id === currentChatCharId);
+            const charName = target ? (target.chatConfig?.alias || target.name) : '当前角色';
+            const list = chatHistories[currentChatCharId] || [];
+            const count = list.filter(m => m.type !== 'typing').length;
+
+            if (count === 0) {
+                alert(`与「${charName}」当前尚无任何对话记录。`);
+                return;
+            }
+            if (!confirm(`确认清空与「${charName}」的全部 ${count} 条聊天记录？\n此操作不可撤回（识海记忆库与世界书不会被清除）。`)) {
+                return;
+            }
+
+            stopCurrentVoicePlay();
+            await cleanupMessageDbAssets(list);
+            chatHistories[currentChatCharId] = [];
+            chatVisibleCount = CHAT_PAGE_SIZE;
+            saveChatToStorage();
+            clearCurrentQuote();
+            exitBatchSelectMode();
+            renderChatStream();
+            closeChatSettings();
+            alert(`已清空与「${charName}」的全部聊天记录。`);
+        };
+
+        deleteCurrentEditingCharacter = async function() {
+            const id = document.getElementById('form-char-id').value;
+            if (!id) return;
+            if (!confirm('确认彻底销毁该特工档案？此指令执行后将不可挽回。')) return;
+
+            const removedMsgs = chatHistories[id] || [];
+            delete chatHistories[id];
+            await cleanupMessageDbAssets(removedMsgs);
+            await DossierDB.delete(`char_avatar_${id}`);
+            await DossierDB.delete(`char_chatbg_${id}`);
+            await DossierDB.delete(`char_videomedia_${id}`);
+
+            characterList = characterList.filter(c => c.id !== id);
+            if (activeCharIndex >= characterList.length) {
+                activeCharIndex = Math.max(0, characterList.length - 1);
+            }
+            persistActiveCharSelection();
+            await saveCharactersToStorage();
+            await saveChatToStorage();
+            closeCharacterEditor();
+            renderActiveCharacterCard();
+            renderSectorsDeck();
+            triggerReticleLockOn();
+        };
+
+        // ================= 6. 修复「一起听歌」串台污染总结 & 拨电话判定 =================
+        let suppressListenTogetherCount = 0;
+        const _origBuildListenBlock = buildListenTogetherPromptBlock;
+        buildListenTogetherPromptBlock = function() {
+            if (suppressListenTogetherCount > 0) return '';
+            return _origBuildListenBlock();
+        };
+
+        const _origExecuteSummary = executeConversationSummary;
+        executeConversationSummary = async function(...args) {
+            suppressListenTogetherCount++;
+            try {
+                return await _origExecuteSummary.apply(this, args);
+            } finally {
+                suppressListenTogetherCount = Math.max(0, suppressListenTogetherCount - 1);
+            }
+        };
+
+        const _origCallLlmSimple = callLlmSimpleForVoice;
+        callLlmSimpleForVoice = async function(chosenModel, messagesPayload, minTok = 1536) {
+            const isStrictDecision = Array.isArray(messagesPayload) && messagesPayload.some(m =>
+                typeof m?.content === 'string' &&
+                ((m.content.includes('ACCEPT|') && m.content.includes('DECLINE|')) || m.content.includes('[SILENT]'))
+            );
+            if (!isStrictDecision) {
+                return _origCallLlmSimple(chosenModel, messagesPayload, minTok);
+            }
+            suppressListenTogetherCount++;
+            try {
+                return await _origCallLlmSimple(chosenModel, messagesPayload, minTok);
+            } finally {
+                suppressListenTogetherCount = Math.max(0, suppressListenTogetherCount - 1);
+            }
+        };
+
+        // ================= 7. 修复「主动寻访」重开轰炸 & 避开通话期 =================
+        const PROACTIVE_CHECK_KEY = 'dossier_char_last_proactive_check';
+        const PAGE_BOOT_TS = Date.now();
+        let lastGlobalAutoProactiveTs = 0;
+
+        try {
+            const savedCheck = JSON.parse(localStorage.getItem(PROACTIVE_CHECK_KEY) || '{}');
+            if (savedCheck && typeof savedCheck === 'object') {
+                Object.assign(charLastProactiveCheckMap, savedCheck);
+            }
+        } catch (e) {}
+
+        function persistProactiveCheckMap() {
+            try {
+                localStorage.setItem(PROACTIVE_CHECK_KEY, JSON.stringify(charLastProactiveCheckMap));
+            } catch (e) {}
+        }
+
+        const _origMarkCharInteraction = markCharInteraction;
+        markCharInteraction = function(charId) {
+            _origMarkCharInteraction(charId);
+            persistProactiveCheckMap();
+        };
+
+        const _origTriggerProactive = triggerProactiveEvaluationForChar;
+        triggerProactiveEvaluationForChar = async function(charId, isManualTest = false) {
+            if (!isManualTest) {
+                if (typeof voiceCallState !== 'undefined' && voiceCallState.active) return;
+                if (typeof videoCallState !== 'undefined' && videoCallState.active) return;
+                if (!isChatHistoriesHydrated || !isApiConfigHydrated) return;
+
+                const now = Date.now();
+                // 冷启动后先静候 20 秒，且不同角色之间至少错峰 45 秒，绝不同时齐发 API
+                if (now - PAGE_BOOT_TS < 20000) return;
+                if (now - lastGlobalAutoProactiveTs < 45000) return;
+
+                const target = characterList.find(c => c.id === charId);
+                const intervalMs = Math.max(1, parseInt(target?.chatConfig?.proactiveMinutes) || 30) * 60 * 1000;
+                const lastMsgTs = getCharLastInteractionTs(charId);
+                const lastCheckTs = charLastProactiveCheckMap[charId] || lastMsgTs;
+                if (now - Math.max(lastMsgTs, lastCheckTs) < intervalMs) return;
+
+                lastGlobalAutoProactiveTs = now;
+            }
+            charLastProactiveCheckMap[charId] = Date.now();
+            persistProactiveCheckMap();
+            return _origTriggerProactive(charId, isManualTest);
+        };
+
+        // ================= 8. 限制历史图片重传：仅携带最近 2 张原图，防 413 报错与烧额度 =================
+        if (!window.__dossierVisionCapInstalled) {
+            window.__dossierVisionCapInstalled = true;
+            const _prevFetch = window.fetch.bind(window);
+            const MAX_HISTORY_IMAGES = 2;
+
+            window.fetch = function(input, init) {
+                try {
+                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                    const method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
+                    if (
+                        method === 'POST' &&
+                        urlStr.includes('/chat/completions') &&
+                        init && typeof init.body === 'string' &&
+                        init.body.includes('"image_url"')
+                    ) {
+                        const payload = JSON.parse(init.body);
+                        if (payload && Array.isArray(payload.messages)) {
+                            let imgMsgCount = 0;
+                            const trimmedMessages = payload.messages.map(m => m);
+                            for (let i = trimmedMessages.length - 1; i >= 0; i--) {
+                                const msg = trimmedMessages[i];
+                                if (msg && Array.isArray(msg.content) && msg.content.some(p => p && p.type === 'image_url')) {
+                                    imgMsgCount++;
+                                    if (imgMsgCount > MAX_HISTORY_IMAGES) {
+                                        const textParts = msg.content
+                                            .filter(p => p && p.type === 'text' && p.text)
+                                            .map(p => p.text)
+                                            .join(' ');
+                                        trimmedMessages[i] = {
+                                            role: msg.role,
+                                            content: textParts
+                                                ? `${textParts} [更早发送的图片，已略去原图以节省上下文]`
+                                                : '[更早发送的一张图片，已略去原图以节省上下文]'
+                                        };
+                                    }
+                                }
+                            }
+                            if (imgMsgCount > MAX_HISTORY_IMAGES) {
+                                return _prevFetch(input, {
+                                    ...init,
+                                    body: JSON.stringify({ ...payload, messages: trimmedMessages })
+                                });
+                            }
+                        }
+                    }
+                } catch (err) {
+                    // 安全回退，绝不阻塞正常请求
+                }
+                return _prevFetch(input, init);
+            };
+        }
+    })();
+    </script>
 </body>
 </html>
