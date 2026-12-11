@@ -21455,6 +21455,153 @@ ${blockedNote}
                 }
             }, 800);
         }
+        // ================= 作用域隔离锁 & 移除高危清除卡片 =================
+        function isOwnDossierLsKey(k) {
+            return typeof k === 'string' && (k.startsWith('dossier_') || k === 'anniversary_origin');
+        }
+
+        // 1. 直接从界面移除「5MB 空间占用大户 / 清除 / 一键瘦身」卡片，杜绝误删
+        const auditHost = document.getElementById('repo-ls-breakdown');
+        if (auditHost) {
+            const auditCard = auditHost.closest('.backdrop-setting-card');
+            if (auditCard) auditCard.remove();
+        }
+        deleteSpecificLocalStorageKey = function() {};
+        migrateLocalStorageToIndexedDB = async function() {};
+
+        // 2. 存储测算只统计本应用自己的键值，不再混入同域名其他网页
+        measureLocalStorageUsage = function() {
+            let bytes = 0;
+            let count = 0;
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i) || '';
+                if (!isOwnDossierLsKey(k)) continue;
+                const v = localStorage.getItem(k) || '';
+                bytes += new Blob([k, v]).size;
+                count++;
+            }
+            return { bytes, count };
+        };
+
+        // 3. 导出备份只打包本应用数据，不掺杂其他游戏存档
+        exportAllDossierData = async function() {
+            const btn = document.getElementById('btn-repo-export');
+            const oldText = btn ? btn.innerText : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '正在打包全量数据...';
+            }
+            try {
+                const lsSnapshot = {};
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k !== null && isOwnDossierLsKey(k)) {
+                        lsSnapshot[k] = localStorage.getItem(k);
+                    }
+                }
+                const idbSnapshot = await DossierDB.exportAllStores();
+                const backupPayload = {
+                    format: 'DOSSIER_FULL_BACKUP',
+                    version: 1,
+                    exportedAt: new Date().toISOString(),
+                    localStorage: lsSnapshot,
+                    indexedDB: idbSnapshot
+                };
+                const blob = new Blob([JSON.stringify(backupPayload)], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const now = new Date();
+                const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Dossier_Backup_${stamp}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch (err) {
+                alert(`导出失败：${err.message}`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = oldText;
+                }
+            }
+        };
+
+        // 4. 覆盖还原绝不调用 localStorage.clear()，仅清理并还原属于本应用的键值
+        handleRepositoryImportFile = async function(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+
+            const btn = document.getElementById('btn-repo-import');
+            const oldText = btn ? btn.innerText : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '正在解析并校验备份...';
+            }
+            try {
+                const parsed = JSON.parse(await file.text());
+                if (!parsed || typeof parsed !== 'object' || (!parsed.localStorage && !parsed.indexedDB)) {
+                    throw new Error('该文件不是有效的溯影备份文件。');
+                }
+                const ownLsEntries = parsed.localStorage && typeof parsed.localStorage === 'object'
+                    ? Object.entries(parsed.localStorage).filter(([k, v]) => isOwnDossierLsKey(k) && typeof v === 'string')
+                    : [];
+                let idbItemsCount = 0;
+                if (parsed.indexedDB) {
+                    Object.values(parsed.indexedDB).forEach(arr => {
+                        if (Array.isArray(arr)) idbItemsCount += arr.length;
+                    });
+                }
+                const modeDesc = repositoryImportMode === 'overwrite'
+                    ? '【覆盖还原】仅重置本应用数据并恢复此备份（绝不影响同域名其他网页）'
+                    : '【增量合并】保留现有数据并补入/更新此备份条目';
+                const exportTime = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('zh-CN') : '未知时间';
+
+                if (!confirm(`确认导入备份文件？\n\n备份时刻：${exportTime}\n包含数据：档案设置 ${ownLsEntries.length} 项，媒体图库 ${idbItemsCount} 项\n模式：${modeDesc}`)) {
+                    return;
+                }
+                if (btn) btn.innerText = '正在写入恢复数据...';
+                const isOverwrite = repositoryImportMode === 'overwrite';
+
+                if (parsed.indexedDB && typeof parsed.indexedDB === 'object') {
+                    await DossierDB.importAllStores(parsed.indexedDB, isOverwrite);
+                }
+                if (isOverwrite) {
+                    const toRemove = [];
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k && isOwnDossierLsKey(k)) toRemove.push(k);
+                    }
+                    toRemove.forEach(k => localStorage.removeItem(k));
+                }
+                for (const [k, v] of ownLsEntries) {
+                    if (IDB_PRIMARY_KEYS.has(k)) {
+                        const alreadyInDb = await DossierDB.get(k);
+                        if (!alreadyInDb) await DossierDB.save(k, parseIfJsonString(v));
+                        if (SMALL_MIRROR_KEYS.has(k)) {
+                            try { localStorage.setItem(k, v); } catch (err) {}
+                        }
+                        continue;
+                    }
+                    try {
+                        localStorage.setItem(k, v);
+                    } catch (lsErr) {
+                        await DossierDB.save(k, parseIfJsonString(v));
+                    }
+                }
+                alert('数据已全部还原完毕！即将刷新工作台。');
+                window.location.reload();
+            } catch (err) {
+                alert(`导入受阻：${err.message}`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = oldText;
+                }
+            }
+        };
     })();
     </script>
 </body>
