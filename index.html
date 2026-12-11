@@ -20210,5 +20210,1237 @@ ${blockedNote}
         initAcousticsMiniPillDrag();
         startProactiveMessageScheduler();
     </script>
+    <!-- ================= 数据持久化四重防丢加固补丁 ================= -->
+    <script>
+    (function installDossierPersistenceHardening() {
+        const LOCAL_MEDIA_TOKEN = '[已载入本地媒体]';
+        const persistedAssetCache = new Map();
+        const runtimeAudioUrls = new Map();
+        const pendingMediaValues = {
+            chatBg: '',
+            videoMedia: '',
+            charAvatar: '',
+            personaAvatar: ''
+        };
+
+        let isCharactersHydrated = false;
+        let isPersonasHydrated = false;
+        let isStickersHydrated = false;
+        let charactersSaveQueue = Promise.resolve();
+        let personaSaveQueue = Promise.resolve();
+        let stickersSaveQueue = Promise.resolve();
+        let worldbookSaveQueue = Promise.resolve();
+        let voicePlayToken = 0;
+
+        function parseIfJsonString(val) {
+            if (typeof val === 'string') {
+                try { return JSON.parse(val); } catch (e) { return val; }
+            }
+            return val;
+        }
+
+        async function saveAssetIfChanged(dbKey, dataVal) {
+            if (!dbKey || !dataVal) return true;
+            if (persistedAssetCache.get(dbKey) === dataVal) return true;
+            const ok = await DossierDB.save(dbKey, dataVal);
+            if (ok) persistedAssetCache.set(dbKey, dataVal);
+            return ok;
+        }
+
+        // 同步维护数据库删除与全量导入时的缓存状态
+        const _origDbDelete = DossierDB.delete.bind(DossierDB);
+        DossierDB.delete = async function(key) {
+            persistedAssetCache.delete(key);
+            return _origDbDelete(key);
+        };
+
+        const _origDbImportAll = DossierDB.importAllStores.bind(DossierDB);
+        DossierDB.importAllStores = async function(storesData = {}, overwrite = true) {
+            if (overwrite) persistedAssetCache.clear();
+            return _origDbImportAll(storesData, overwrite);
+        };
+
+        // ================= 修复 1：大图 / 视频免受 <input> 524KB 截断裂图 =================
+
+        // 1.1 特工立绘防截断
+        const _origOpenCharacterEditor = openCharacterEditor;
+        openCharacterEditor = function(charId = null) {
+            _origOpenCharacterEditor(charId);
+            const avInput = document.getElementById('form-char-avatar');
+            if (charId) {
+                const target = characterList.find(c => c.id === charId);
+                const av = (target && target.avatar) ? target.avatar : '';
+                if (av.startsWith('data:')) {
+                    pendingMediaValues.charAvatar = av;
+                    if (avInput) avInput.value = LOCAL_MEDIA_TOKEN;
+                } else {
+                    pendingMediaValues.charAvatar = '';
+                }
+            } else {
+                pendingMediaValues.charAvatar = '';
+            }
+        };
+
+        const _origUpdateEditorAvatarPreview = updateEditorAvatarPreview;
+        updateEditorAvatarPreview = function(url) {
+            const v = String(url || '').trim();
+            if (v === LOCAL_MEDIA_TOKEN) {
+                return _origUpdateEditorAvatarPreview(pendingMediaValues.charAvatar);
+            }
+            if (!v.startsWith('data:')) {
+                pendingMediaValues.charAvatar = '';
+            }
+            return _origUpdateEditorAvatarPreview(v);
+        };
+
+        handleEditorFileUpload = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const result = evt.target.result;
+                pendingMediaValues.charAvatar = result;
+                const avInput = document.getElementById('form-char-avatar');
+                if (avInput) avInput.value = LOCAL_MEDIA_TOKEN;
+                updateEditorAvatarPreview(result);
+                e.target.value = '';
+            };
+            reader.readAsDataURL(file);
+        };
+
+        saveCharacterDossier = async function() {
+            const id = document.getElementById('form-char-id').value;
+            const name = document.getElementById('form-char-name').value.trim();
+            const sector = document.getElementById('form-char-sector').value;
+            const rawAvatar = document.getElementById('form-char-avatar').value.trim();
+            const avatar = rawAvatar === LOCAL_MEDIA_TOKEN ? pendingMediaValues.charAvatar : rawAvatar;
+            const briefInput = document.getElementById('form-char-brief');
+            const brief = briefInput ? briefInput.value.trim() : '';
+            const desc = document.getElementById('form-char-desc').value.trim();
+
+            if (!name) {
+                alert('Codename / 角色姓名不能为空');
+                return;
+            }
+
+            let finalCharId = id;
+            if (id) {
+                const index = characterList.findIndex(c => c.id === id);
+                if (index !== -1) {
+                    characterList[index].name = name;
+                    characterList[index].sector = sector;
+                    characterList[index].avatar = avatar;
+                    characterList[index].brief = brief;
+                    characterList[index].desc = desc;
+                    activeCharIndex = index;
+                }
+            } else {
+                finalCharId = 'op_' + Date.now().toString(36);
+                characterList.unshift({
+                    id: finalCharId,
+                    name: name,
+                    sector: sector,
+                    avatar: avatar,
+                    brief: brief,
+                    desc: desc
+                });
+                activeCharIndex = 0;
+            }
+
+            if (!avatar && finalCharId) {
+                await DossierDB.delete(`char_avatar_${finalCharId}`);
+            }
+
+            persistActiveCharSelection();
+            await saveCharactersToStorage();
+            closeCharacterEditor();
+            renderActiveCharacterCard();
+            renderSectorsDeck();
+            triggerReticleLockOn();
+        };
+
+        // 1.2 面具头像防截断
+        const _origOpenPersonaNew = openPersonaEditorForNew;
+        openPersonaEditorForNew = function() {
+            pendingMediaValues.personaAvatar = '';
+            _origOpenPersonaNew();
+        };
+
+        const _origOpenPersonaEdit = openPersonaEditorForEdit;
+        openPersonaEditorForEdit = function(personaId) {
+            _origOpenPersonaEdit(personaId);
+            const target = personaList.find(p => p.id === personaId);
+            const av = (target && target.avatar) ? target.avatar : '';
+            const inp = document.getElementById('persona-avatar-input');
+            if (av.startsWith('data:')) {
+                pendingMediaValues.personaAvatar = av;
+                if (inp) inp.value = LOCAL_MEDIA_TOKEN;
+            } else {
+                pendingMediaValues.personaAvatar = '';
+            }
+        };
+
+        const _origUpdatePersonaAvatarPreview = updatePersonaAvatarPreview;
+        updatePersonaAvatarPreview = function(url) {
+            const v = String(url || '').trim();
+            if (v === LOCAL_MEDIA_TOKEN) {
+                return _origUpdatePersonaAvatarPreview(pendingMediaValues.personaAvatar);
+            }
+            if (!v.startsWith('data:')) {
+                pendingMediaValues.personaAvatar = '';
+            }
+            return _origUpdatePersonaAvatarPreview(v);
+        };
+
+        handlePersonaFileUpload = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const res = evt.target.result;
+                pendingMediaValues.personaAvatar = res;
+                const inp = document.getElementById('persona-avatar-input');
+                if (inp) inp.value = LOCAL_MEDIA_TOKEN;
+                updatePersonaAvatarPreview(res);
+                e.target.value = '';
+            };
+            reader.readAsDataURL(file);
+        };
+
+        commitPersonaSheet = async function() {
+            const id = document.getElementById('form-persona-id').value;
+            const name = document.getElementById('persona-name-input').value.trim();
+            const rawAvatar = document.getElementById('persona-avatar-input').value.trim();
+            const avatar = rawAvatar === LOCAL_MEDIA_TOKEN ? pendingMediaValues.personaAvatar : rawAvatar;
+            const desc = document.getElementById('persona-desc-input').value.trim();
+            const isGlobal = document.getElementById('persona-global-switch').classList.contains('active');
+
+            if (!name) {
+                alert('Codename / 面具代号为必填项');
+                return;
+            }
+
+            const finalPersonaId = id || ('mask_' + Date.now().toString(36));
+
+            if (isGlobal) {
+                personaList.forEach(p => {
+                    if (p.id !== finalPersonaId) p.isGlobal = false;
+                });
+            } else {
+                editingPersonaBindingChars.forEach(charId => {
+                    personaList.forEach(p => {
+                        if (p.id !== finalPersonaId && p.boundChars) {
+                            p.boundChars = p.boundChars.filter(cid => cid !== charId);
+                        }
+                    });
+                });
+            }
+
+            const targetBoundChars = isGlobal ? [] : [...editingPersonaBindingChars];
+
+            if (id) {
+                const idx = personaList.findIndex(p => p.id === id);
+                if (idx !== -1) {
+                    personaList[idx].name = name;
+                    personaList[idx].avatar = avatar;
+                    personaList[idx].desc = desc;
+                    personaList[idx].isGlobal = isGlobal;
+                    personaList[idx].boundChars = targetBoundChars;
+                }
+            } else {
+                personaList.unshift({
+                    id: finalPersonaId,
+                    name: name,
+                    avatar: avatar,
+                    desc: desc,
+                    isGlobal: isGlobal,
+                    boundChars: targetBoundChars
+                });
+            }
+
+            if (!personaList.some(p => p.isGlobal) && personaList.length > 0) {
+                personaList[0].isGlobal = true;
+            }
+
+            if (!avatar) {
+                await DossierDB.delete(`persona_avatar_${finalPersonaId}`);
+            }
+
+            await savePersonaToStorage();
+            cancelPersonaEdit();
+            renderPersonaListDeck();
+
+            const subpage = document.getElementById('view-subpage-persona');
+            if (subpage) subpage.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // 1.3 聊天壁纸与对方视频通话画面防截断
+        const _origTriggerChatSettings = triggerChatSettings;
+        triggerChatSettings = function() {
+            _origTriggerChatSettings();
+            const target = characterList.find(c => c.id === currentChatCharId);
+            if (!target || !target.chatConfig) return;
+
+            const wpVal = target.chatConfig.wallpaper || '';
+            const wpInput = document.getElementById('cfg-chat-bg-url');
+            if (wpVal.startsWith('data:')) {
+                pendingMediaValues.chatBg = wpVal;
+                if (wpInput) wpInput.value = LOCAL_MEDIA_TOKEN;
+            } else {
+                pendingMediaValues.chatBg = '';
+            }
+
+            const vmVal = target.chatConfig.videoMedia || '';
+            const vmInput = document.getElementById('cfg-video-media-url');
+            if (vmVal.startsWith('data:')) {
+                pendingMediaValues.videoMedia = vmVal;
+                if (vmInput) vmInput.value = LOCAL_MEDIA_TOKEN;
+            } else {
+                pendingMediaValues.videoMedia = '';
+            }
+        };
+
+        const _origUpdateChatWallpaperPreview = updateChatWallpaperPreview;
+        updateChatWallpaperPreview = function(url) {
+            const v = String(url || '').trim();
+            if (v === LOCAL_MEDIA_TOKEN) {
+                return _origUpdateChatWallpaperPreview(pendingMediaValues.chatBg);
+            }
+            if (!v.startsWith('data:')) {
+                pendingMediaValues.chatBg = '';
+            }
+            return _origUpdateChatWallpaperPreview(v);
+        };
+
+        handleChatWallpaperFileUpload = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const res = evt.target.result;
+                pendingMediaValues.chatBg = res;
+                const urlInput = document.getElementById('cfg-chat-bg-url');
+                if (urlInput) urlInput.value = LOCAL_MEDIA_TOKEN;
+                updateChatWallpaperPreview(res);
+                e.target.value = '';
+            };
+            reader.readAsDataURL(file);
+        };
+
+        clearChatWallpaperInput = async function() {
+            pendingMediaValues.chatBg = '';
+            const urlInput = document.getElementById('cfg-chat-bg-url');
+            if (urlInput) urlInput.value = '';
+            updateChatWallpaperPreview('');
+            if (currentChatCharId) {
+                await DossierDB.delete(`char_chatbg_${currentChatCharId}`);
+            }
+        };
+
+        const _origUpdateCharVideoMediaPreview = updateCharVideoMediaPreview;
+        updateCharVideoMediaPreview = function(url) {
+            const v = String(url || '').trim();
+            if (v === LOCAL_MEDIA_TOKEN) {
+                return _origUpdateCharVideoMediaPreview(pendingMediaValues.videoMedia);
+            }
+            if (!v.startsWith('data:')) {
+                pendingMediaValues.videoMedia = '';
+            }
+            return _origUpdateCharVideoMediaPreview(v);
+        };
+
+        handleCharVideoMediaFileUpload = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.size > 40 * 1024 * 1024 && !confirm('该视频文件超过 40MB，写入本地库可能稍慢，是否继续？')) {
+                e.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const res = evt.target.result;
+                pendingMediaValues.videoMedia = res;
+                const urlInput = document.getElementById('cfg-video-media-url');
+                if (urlInput) urlInput.value = LOCAL_MEDIA_TOKEN;
+                updateCharVideoMediaPreview(res);
+                e.target.value = '';
+            };
+            reader.readAsDataURL(file);
+        };
+
+        clearCharVideoMediaInput = async function() {
+            pendingMediaValues.videoMedia = '';
+            const urlInput = document.getElementById('cfg-video-media-url');
+            if (urlInput) urlInput.value = '';
+            updateCharVideoMediaPreview('');
+            if (currentChatCharId) {
+                await DossierDB.delete(`char_videomedia_${currentChatCharId}`);
+            }
+        };
+
+        saveCurrentChatSettings = async function() {
+            const target = characterList.find(c => c.id === currentChatCharId);
+            if (!target) return;
+
+            const aliasVal = document.getElementById('cfg-char-alias').value.trim();
+            const minBurst = parseInt(document.getElementById('cfg-burst-min').value) || 1;
+            const maxBurst = parseInt(document.getElementById('cfg-burst-max').value) || 3;
+            const rawContext = parseInt(document.getElementById('cfg-context-count').value) || 15;
+            const contextCount = Math.max(1, Math.min(500, rawContext));
+
+            const rawWp = (document.getElementById('cfg-chat-bg-url')?.value || '').trim();
+            const finalWp = rawWp === LOCAL_MEDIA_TOKEN ? pendingMediaValues.chatBg : rawWp;
+            const rawVm = (document.getElementById('cfg-video-media-url')?.value || '').trim();
+            const finalVm = rawVm === LOCAL_MEDIA_TOKEN ? pendingMediaValues.videoMedia : rawVm;
+
+            target.chatConfig = {
+                alias: aliasVal,
+                model: document.getElementById('cfg-char-model').value.trim(),
+                minBurst: Math.min(minBurst, maxBurst),
+                maxBurst: Math.max(minBurst, maxBurst),
+                contextCount: contextCount,
+                voiceEnabled: document.getElementById('cfg-voice-switch').classList.contains('active'),
+                voiceFreq: document.getElementById('cfg-voice-freq').value,
+                stickerFreq: document.getElementById('cfg-sticker-freq').value,
+                timeAwareness: document.getElementById('cfg-time-awareness').classList.contains('active'),
+                allowProactiveCall: document.getElementById('cfg-proactive-call').classList.contains('active'),
+                voiceId: document.getElementById('cfg-char-voiceid').value.trim(),
+                wallpaper: finalWp,
+                videoMedia: finalVm,
+                proactiveEnabled: Boolean(document.getElementById('cfg-proactive-switch')?.classList.contains('active')),
+                proactiveMinutes: Math.max(1, Math.min(1440, parseInt(document.getElementById('cfg-proactive-mins')?.value) || 30)),
+                isBlocked: Boolean(document.getElementById('cfg-blocked-switch')?.classList.contains('active'))
+            };
+
+            if (!finalWp) await DossierDB.delete(`char_chatbg_${target.id}`);
+            if (!finalVm) await DossierDB.delete(`char_videomedia_${target.id}`);
+
+            document.getElementById('chat-header-name').innerText = aliasVal || target.name;
+            applyChatChamberWallpaper(target.chatConfig.wallpaper);
+            syncChatBlockedComposerUI();
+            if (target.chatConfig.proactiveEnabled) {
+                markCharInteraction(target.id);
+            }
+
+            await saveCharactersToStorage();
+            closeChatSettings();
+        };
+
+        // ================= 修复 2：语音消息永久落盘与重播防哑巴 =================
+
+        async function fetchTtsAudioAsset(textToSpeak, customVoiceId) {
+            const provider = appApiConfig.tts.provider || 'minimax';
+            const ttsKey = (appApiConfig.tts.apiKey || '').trim();
+            const groupId = (appApiConfig.tts.groupId || '').trim();
+            const voiceId = (customVoiceId || appApiConfig.tts.voiceId || '').trim();
+
+            if (!ttsKey || !voiceId) throw new Error('NO_CONFIG');
+
+            if (provider === 'elevenlabs') {
+                const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+                    method: 'POST',
+                    headers: { 'xi-api-key': ttsKey, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: textToSpeak, model_id: 'eleven_multilingual_v2' })
+                });
+                if (!resp.ok) throw new Error(`ElevenLabs HTTP ${resp.status}`);
+                const blob = await resp.blob();
+                return { url: URL.createObjectURL(blob), blob };
+            }
+
+            if (provider === 'minimax') {
+                const baseEndpoint = appApiConfig.tts.endpoint || 'https://api.minimaxi.com/v1/t2a_v2';
+                const modelName = appApiConfig.tts.model || 'speech-01-turbo';
+                const minimaxUrl = groupId ? `${baseEndpoint}?GroupId=${groupId}` : baseEndpoint;
+
+                const resp = await fetch(minimaxUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${ttsKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        model: modelName,
+                        text: textToSpeak,
+                        stream: false,
+                        voice_setting: { voice_id: voiceId, speed: 1.0, vol: 1.0, pitch: 0 },
+                        audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 }
+                    })
+                });
+                if (!resp.ok) throw new Error(`MiniMax HTTP ${resp.status}`);
+                const data = await resp.json();
+                if (data.base_resp && data.base_resp.status_code !== 0) {
+                    throw new Error(`MiniMax 错误 [${data.base_resp.status_code}]: ${data.base_resp.status_msg}`);
+                }
+                const rawAudio = data && data.data && data.data.audio;
+                if (!rawAudio) throw new Error('MiniMax 未返回音频数据');
+
+                if (rawAudio.startsWith('http')) {
+                    return { url: rawAudio, blob: null };
+                }
+                const bytes = new Uint8Array(Math.ceil(rawAudio.length / 2));
+                for (let i = 0; i < bytes.length; i++) {
+                    bytes[i] = parseInt(rawAudio.substr(i * 2, 2), 16);
+                }
+                const blob = new Blob([bytes], { type: 'audio/mp3' });
+                return { url: URL.createObjectURL(blob), blob };
+            }
+
+            throw new Error('NO_CONFIG');
+        }
+
+        toggleMicrophoneRecording = async function() {
+            const statusEl = document.getElementById('voice-record-status');
+            const btnEl = document.getElementById('btn-real-mic');
+
+            if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (statusEl) statusEl.innerText = '已唤起手机原生录音';
+                const fallbackInput = document.getElementById('voice-file-fallback');
+                if (fallbackInput) fallbackInput.click();
+                return;
+            }
+
+            if (!isRecordingAudio) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    recordedAudioChunks = [];
+                    mediaRecorderInstance = new MediaRecorder(stream);
+
+                    mediaRecorderInstance.ondataavailable = (e) => {
+                        if (e.data.size > 0) recordedAudioChunks.push(e.data);
+                    };
+
+                    mediaRecorderInstance.onstop = async () => {
+                        stream.getTracks().forEach(t => t.stop());
+                        const msgId = 'v_' + Date.now();
+                        const audioDbKey = `chat_audio_${msgId}`;
+                        const mimeType = mediaRecorderInstance?.mimeType || 'audio/webm';
+                        const audioBlob = new Blob(recordedAudioChunks, { type: mimeType });
+                        const audioUrl = URL.createObjectURL(audioBlob);
+                        const durationSec = Math.max(1, Math.round((Date.now() - recordingStartTime) / 1000));
+
+                        await DossierDB.save(audioDbKey, audioBlob);
+                        runtimeAudioUrls.set(msgId, audioUrl);
+
+                        if (statusEl) statusEl.innerText = '识别中...';
+                        const asrText = await transcribeAudioWithApi(audioBlob, 'audio.webm');
+
+                        if (!chatHistories[currentChatCharId]) chatHistories[currentChatCharId] = [];
+                        chatHistories[currentChatCharId].push({
+                            id: msgId,
+                            role: 'self',
+                            type: 'voice',
+                            text: asrText,
+                            duration: durationSec,
+                            audioDbKey: audioDbKey,
+                            audioBlobUrl: audioUrl,
+                            showAsr: false
+                        });
+
+                        markCharInteraction(currentChatCharId);
+                        saveChatToStorage();
+                        closeVoiceComposerModal();
+                        renderChatStream();
+                    };
+
+                    mediaRecorderInstance.start();
+                    isRecordingAudio = true;
+                    recordingStartTime = Date.now();
+                    if (statusEl) statusEl.innerText = '正在录音...再次点击即可发送';
+                    if (btnEl) btnEl.innerText = '完成并发送';
+                } catch (err) {
+                    if (confirm(`网页直录被浏览器拦截 (${err.message})。\n是否唤起手机系统录音/音频文件发送？`)) {
+                        const fallbackInput = document.getElementById('voice-file-fallback');
+                        if (fallbackInput) fallbackInput.click();
+                    }
+                }
+            } else {
+                mediaRecorderInstance.stop();
+                isRecordingAudio = false;
+                if (btnEl) btnEl.innerText = '麦克风原声';
+            }
+        };
+
+        handleFallbackAudioFile = async function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const statusEl = document.getElementById('voice-record-status');
+            if (statusEl) statusEl.innerText = '正在识音转写...';
+
+            const msgId = 'v_' + Date.now();
+            const audioDbKey = `chat_audio_${msgId}`;
+            await DossierDB.save(audioDbKey, file);
+            const audioUrl = URL.createObjectURL(file);
+            runtimeAudioUrls.set(msgId, audioUrl);
+
+            const durationSec = await new Promise((resolve) => {
+                const tempAudio = new Audio(audioUrl);
+                tempAudio.onloadedmetadata = () => {
+                    const d = isFinite(tempAudio.duration) ? Math.max(1, Math.round(tempAudio.duration)) : 3;
+                    resolve(d);
+                };
+                tempAudio.onerror = () => resolve(3);
+                setTimeout(() => resolve(3), 1500);
+            });
+
+            const asrText = await transcribeAudioWithApi(file, file.name || 'audio.m4a');
+
+            if (!chatHistories[currentChatCharId]) chatHistories[currentChatCharId] = [];
+            chatHistories[currentChatCharId].push({
+                id: msgId,
+                role: 'self',
+                type: 'voice',
+                text: asrText,
+                duration: durationSec,
+                audioDbKey: audioDbKey,
+                audioBlobUrl: audioUrl,
+                showAsr: false
+            });
+
+            markCharInteraction(currentChatCharId);
+            saveChatToStorage();
+            e.target.value = '';
+            closeVoiceComposerModal();
+            renderChatStream();
+        };
+
+        playMessageVoice = function(msgId) {
+            const list = chatHistories[currentChatCharId];
+            if (!list) return;
+            const msg = list.find(m => m.id === msgId);
+            if (!msg) return;
+
+            const myToken = ++voicePlayToken;
+            const targetEl = document.getElementById(`voice-wrap-${msgId}`);
+            stopCurrentVoicePlay();
+            if (targetEl) targetEl.classList.add('playing');
+
+            // 同步占位 Audio 实例，保住移动端点击播放权限
+            const audioObj = new Audio();
+            currentAudioInstance = audioObj;
+
+            const finishStop = () => {
+                if (myToken === voicePlayToken) stopCurrentVoicePlay();
+            };
+
+            const synthesizeTargetVoice = () => {
+                const ttsKey = (appApiConfig.tts.apiKey || '').trim();
+                const charVoiceId = characterList.find(c => c.id === currentChatCharId)?.chatConfig?.voiceId;
+                const voiceId = (charVoiceId && charVoiceId.trim()) ? charVoiceId.trim() : (appApiConfig.tts.voiceId || '').trim();
+
+                if (!ttsKey || !voiceId) {
+                    setTimeout(finishStop, (msg.duration || 2) * 1000);
+                    return;
+                }
+
+                fetchTtsAudioAsset(msg.text, voiceId)
+                    .then(async asset => {
+                        if (myToken !== voicePlayToken) return;
+                        runtimeAudioUrls.set(msg.id, asset.url);
+                        if (asset.blob) {
+                            const dbKey = `chat_audio_${msg.id}`;
+                            await DossierDB.save(dbKey, asset.blob);
+                            msg.audioDbKey = dbKey;
+                            msg.audioBlobUrl = null;
+                            saveChatToStorage();
+                        } else if (asset.url) {
+                            msg.audioBlobUrl = asset.url;
+                            saveChatToStorage();
+                        }
+                        audioObj.src = asset.url;
+                        audioObj.onended = finishStop;
+                        audioObj.onerror = finishStop;
+                        return audioObj.play();
+                    })
+                    .catch(err => {
+                        finishStop();
+                        if (err.message !== 'NO_CONFIG') {
+                            alert(`「音律合成受阻」\n${err.message}`);
+                        }
+                    });
+            };
+
+            // 1. 优先命中本次会话鲜活链接（或非 blob 的有效远程链接）
+            const liveUrl = runtimeAudioUrls.get(msg.id)
+                || (msg.audioBlobUrl && !String(msg.audioBlobUrl).startsWith('blob:') ? msg.audioBlobUrl : null);
+
+            if (liveUrl) {
+                audioObj.src = liveUrl;
+                audioObj.onended = finishStop;
+                audioObj.onerror = () => {
+                    runtimeAudioUrls.delete(msg.id);
+                    if (msg.role === 'target') {
+                        msg.audioBlobUrl = null;
+                        synthesizeTargetVoice();
+                    } else {
+                        finishStop();
+                    }
+                };
+                audioObj.play().catch(finishStop);
+                return;
+            }
+
+            // 2. 从 15GB IndexedDB 唤醒持久化原声 / 已合成语音
+            if (msg.audioDbKey) {
+                DossierDB.get(msg.audioDbKey).then(savedAsset => {
+                    if (myToken !== voicePlayToken) return;
+                    if (savedAsset instanceof Blob) {
+                        const freshUrl = URL.createObjectURL(savedAsset);
+                        runtimeAudioUrls.set(msg.id, freshUrl);
+                        audioObj.src = freshUrl;
+                        audioObj.onended = finishStop;
+                        audioObj.onerror = finishStop;
+                        audioObj.play().catch(finishStop);
+                        return;
+                    }
+                    if (typeof savedAsset === 'string' && savedAsset) {
+                        runtimeAudioUrls.set(msg.id, savedAsset);
+                        audioObj.src = savedAsset;
+                        audioObj.onended = finishStop;
+                        audioObj.onerror = finishStop;
+                        audioObj.play().catch(finishStop);
+                        return;
+                    }
+                    if (msg.role === 'target') {
+                        synthesizeTargetVoice();
+                    } else {
+                        setTimeout(finishStop, (msg.duration || 2) * 1000);
+                    }
+                }).catch(() => {
+                    if (msg.role === 'target') synthesizeTargetVoice();
+                    else finishStop();
+                });
+                return;
+            }
+
+            // 3. AI 语音条首次点击合成并落盘
+            if (msg.role === 'target') {
+                synthesizeTargetVoice();
+                return;
+            }
+
+            // 4. 纯文字虚拟语音条保持静默波纹
+            setTimeout(finishStop, (msg.duration || 2) * 1000);
+        };
+
+        // ================= 修复 3 & 4：增量只写新资源 + 全模块水合锁 + 安全还原 =================
+
+        // 3.1 聊天记录：增量存新图 + 自动剔除失效 blob 链接
+        saveChatToStorage = function() {
+            if (!isChatHistoriesHydrated) {
+                return chatSaveQueue;
+            }
+            chatSaveQueue = chatSaveQueue.then(async () => {
+                const cleanHistories = {};
+                const assetTasks = [];
+
+                Object.keys(chatHistories).forEach(cid => {
+                    const list = (chatHistories[cid] || []).filter(m => m && m.type !== 'typing');
+                    cleanHistories[cid] = list.map(m => {
+                        const copy = { ...m };
+                        if (copy.audioBlobUrl && typeof copy.audioBlobUrl === 'string' && copy.audioBlobUrl.startsWith('blob:')) {
+                            copy.audioBlobUrl = null;
+                        }
+                        if (copy.type === 'image' && copy.imageUrl && copy.imageUrl.startsWith('data:image')) {
+                            const dbKey = `chat_img_${copy.id}`;
+                            if (persistedAssetCache.get(dbKey) !== copy.imageUrl) {
+                                assetTasks.push(saveAssetIfChanged(dbKey, copy.imageUrl));
+                            }
+                            copy.imageUrl = `[DB_REF]:${dbKey}`;
+                        }
+                        if (copy.type === 'sticker' && copy.url && copy.url.startsWith('data:image')) {
+                            if (copy.stickerId) {
+                                copy.url = `[STK_REF]:${copy.stickerId}`;
+                            } else {
+                                const dbKey = `chat_stk_${copy.id}`;
+                                if (persistedAssetCache.get(dbKey) !== copy.url) {
+                                    assetTasks.push(saveAssetIfChanged(dbKey, copy.url));
+                                }
+                                copy.url = `[DB_REF]:${dbKey}`;
+                            }
+                        }
+                        return copy;
+                    });
+                });
+
+                if (assetTasks.length > 0) {
+                    await Promise.all(assetTasks);
+                }
+
+                const savedToDb = await DossierDB.save('dossier_chat_histories', cleanHistories);
+                if (!savedToDb) {
+                    alert('「存储提醒」\n本地数据库写入异常，请立即前往「个人中心 → 溯影」导出备份，以免记录丢失！');
+                    return;
+                }
+                try { localStorage.removeItem('dossier_chat_histories'); } catch (e) {}
+            }).catch(err => {
+                console.warn('聊天记录落盘队列异常:', err);
+            });
+            return chatSaveQueue;
+        };
+
+        hydrateChatHistoriesFromStorage = async function() {
+            let dbData = null;
+            let lsData = null;
+            const hasLsLegacy = Boolean(localStorage.getItem('dossier_chat_histories'));
+
+            try {
+                const rawDb = parseIfJsonString(await DossierDB.get('dossier_chat_histories'));
+                if (rawDb && typeof rawDb === 'object') dbData = rawDb;
+            } catch (e) {}
+
+            try {
+                const rawLs = localStorage.getItem('dossier_chat_histories');
+                if (rawLs) lsData = JSON.parse(rawLs);
+            } catch (e) {}
+
+            const allCharIds = new Set([
+                ...Object.keys(lsData || {}),
+                ...Object.keys(dbData || {}),
+                ...Object.keys(chatHistories || {})
+            ]);
+
+            const merged = {};
+            allCharIds.forEach(cid => {
+                const candidates = [
+                    Array.isArray(dbData?.[cid]) ? dbData[cid] : [],
+                    Array.isArray(lsData?.[cid]) ? lsData[cid] : [],
+                    Array.isArray(chatHistories?.[cid]) ? chatHistories[cid] : []
+                ];
+                candidates.sort((a, b) => b.length - a.length);
+                merged[cid] = candidates[0].filter(m => m && m.type !== 'typing');
+            });
+
+            let needsMigrationSave = !dbData || hasLsLegacy;
+
+            for (const cid of Object.keys(merged)) {
+                for (const msg of merged[cid]) {
+                    if (msg.audioBlobUrl && typeof msg.audioBlobUrl === 'string' && msg.audioBlobUrl.startsWith('blob:')) {
+                        msg.audioBlobUrl = null;
+                        needsMigrationSave = true;
+                    }
+                    if (msg.type === 'image') {
+                        if (msg.imageUrl && msg.imageUrl.startsWith('[DB_REF]:')) {
+                            const dbKey = msg.imageUrl.replace('[DB_REF]:', '');
+                            const restored = await DossierDB.get(dbKey);
+                            if (restored) {
+                                msg.imageUrl = restored;
+                                persistedAssetCache.set(dbKey, restored);
+                            }
+                        } else if (msg.imageUrl && msg.imageUrl.startsWith('data:image')) {
+                            needsMigrationSave = true;
+                        }
+                    } else if (msg.type === 'sticker') {
+                        if (msg.url && msg.url.startsWith('[STK_REF]:')) {
+                            const stkId = msg.url.replace('[STK_REF]:', '');
+                            const found = globalStickers.find(s => s.id === stkId);
+                            if (found && found.url && !found.url.startsWith('[DB_REF]:')) {
+                                msg.url = found.url;
+                            } else {
+                                const restoredStk = await DossierDB.get(`stk_img_${stkId}`);
+                                if (restoredStk) {
+                                    msg.url = restoredStk;
+                                    persistedAssetCache.set(`stk_img_${stkId}`, restoredStk);
+                                }
+                            }
+                        } else if (msg.url && msg.url.startsWith('[DB_REF]:')) {
+                            const dbKey = msg.url.replace('[DB_REF]:', '');
+                            const restoredStk = await DossierDB.get(dbKey);
+                            if (restoredStk) {
+                                msg.url = restoredStk;
+                                persistedAssetCache.set(dbKey, restoredStk);
+                            }
+                        } else if (msg.url && msg.url.startsWith('data:image')) {
+                            needsMigrationSave = true;
+                        }
+                    }
+                }
+            }
+
+            chatHistories = merged;
+            isChatHistoriesHydrated = true;
+
+            if (needsMigrationSave) {
+                await saveChatToStorage();
+            }
+
+            if (currentChatCharId && document.getElementById('view-chat-chamber')?.classList.contains('active')) {
+                renderChatStream();
+            }
+        };
+
+        // 3.2 特工名册：水合锁 + 增量只写变动媒体 + 顺序队列
+        saveCharactersToStorage = function() {
+            if (!isCharactersHydrated) return charactersSaveQueue;
+            charactersSaveQueue = charactersSaveQueue.then(async () => {
+                for (let c of characterList) {
+                    if (c.avatar && c.avatar.startsWith('data:image')) {
+                        await saveAssetIfChanged(`char_avatar_${c.id}`, c.avatar);
+                    }
+                    if (c.chatConfig && c.chatConfig.wallpaper && c.chatConfig.wallpaper.startsWith('data:image')) {
+                        await saveAssetIfChanged(`char_chatbg_${c.id}`, c.chatConfig.wallpaper);
+                    }
+                    if (c.chatConfig && c.chatConfig.videoMedia && c.chatConfig.videoMedia.startsWith('data:')) {
+                        await saveAssetIfChanged(`char_videomedia_${c.id}`, c.chatConfig.videoMedia);
+                    }
+                }
+
+                const safeList = characterList.map(c => {
+                    const copy = { ...c };
+                    copy.avatar = c.avatar && c.avatar.startsWith('data:image')
+                        ? `[DB_REF]:char_avatar_${c.id}`
+                        : c.avatar;
+                    if (c.chatConfig) {
+                        copy.chatConfig = {
+                            ...c.chatConfig,
+                            wallpaper: (c.chatConfig.wallpaper && c.chatConfig.wallpaper.startsWith('data:image'))
+                                ? `[DB_REF]:char_chatbg_${c.id}`
+                                : (c.chatConfig.wallpaper || ''),
+                            videoMedia: (c.chatConfig.videoMedia && c.chatConfig.videoMedia.startsWith('data:'))
+                                ? `[DB_REF]:char_videomedia_${c.id}`
+                                : (c.chatConfig.videoMedia || '')
+                        };
+                    }
+                    return copy;
+                });
+
+                const savedOk = await DossierDB.save('dossier_characters', safeList);
+                if (!savedOk) {
+                    alert('「存储提醒」\n特工名册写入数据库异常，请前往「溯影」导出备份！');
+                    return;
+                }
+                try { localStorage.removeItem('dossier_characters'); } catch (err) {}
+            }).catch(err => console.warn('特工名册落盘队列异常:', err));
+            return charactersSaveQueue;
+        };
+
+        hydrateCharactersFromStorage = async function() {
+            let needsMigrate = false;
+            try {
+                const dbChars = parseIfJsonString(await DossierDB.get('dossier_characters'));
+                if (Array.isArray(dbChars)) {
+                    characterList = dbChars;
+                    if (localStorage.getItem('dossier_characters')) {
+                        try { localStorage.removeItem('dossier_characters'); } catch (e) {}
+                    }
+                } else {
+                    const lsRaw = localStorage.getItem('dossier_characters');
+                    if (lsRaw) {
+                        const parsed = JSON.parse(lsRaw);
+                        if (Array.isArray(parsed)) characterList = parsed;
+                        needsMigrate = true;
+                    }
+                }
+            } catch (e) {}
+
+            for (let c of characterList) {
+                if (c.avatar && c.avatar.startsWith('[DB_REF]:')) {
+                    const dbKey = c.avatar.replace('[DB_REF]:', '');
+                    const restoredImg = await DossierDB.get(dbKey);
+                    if (restoredImg) {
+                        c.avatar = restoredImg;
+                        persistedAssetCache.set(dbKey, restoredImg);
+                    }
+                }
+                if (c.chatConfig && c.chatConfig.wallpaper && c.chatConfig.wallpaper.startsWith('[DB_REF]:')) {
+                    const bgKey = c.chatConfig.wallpaper.replace('[DB_REF]:', '');
+                    const restoredBg = await DossierDB.get(bgKey);
+                    c.chatConfig.wallpaper = restoredBg || '';
+                    if (restoredBg) persistedAssetCache.set(bgKey, restoredBg);
+                }
+                if (c.chatConfig && c.chatConfig.videoMedia && c.chatConfig.videoMedia.startsWith('[DB_REF]:')) {
+                    const vmKey = c.chatConfig.videoMedia.replace('[DB_REF]:', '');
+                    const restoredVm = await DossierDB.get(vmKey);
+                    c.chatConfig.videoMedia = restoredVm || '';
+                    if (restoredVm) persistedAssetCache.set(vmKey, restoredVm);
+                }
+            }
+
+            isCharactersHydrated = true;
+            if (needsMigrate) {
+                await saveCharactersToStorage();
+            }
+            activeCharIndex = restoreSavedActiveCharIndex();
+            renderActiveCharacterCard();
+            renderSectorsDeck();
+        };
+
+        // 3.3 面具谱系：水合锁 + 增量只写变动头像 + 顺序队列
+        savePersonaToStorage = function() {
+            if (!isPersonasHydrated) return personaSaveQueue;
+            personaSaveQueue = personaSaveQueue.then(async () => {
+                for (let p of personaList) {
+                    if (p.avatar && p.avatar.startsWith('data:image')) {
+                        await saveAssetIfChanged(`persona_avatar_${p.id}`, p.avatar);
+                    }
+                }
+                const safeList = personaList.map(p => ({
+                    ...p,
+                    avatar: (p.avatar && p.avatar.startsWith('data:image'))
+                        ? `[DB_REF]:persona_avatar_${p.id}`
+                        : (p.avatar || '')
+                }));
+                const savedOk = await DossierDB.save('dossier_persona_repository', safeList);
+                if (!savedOk) {
+                    alert('「存储提醒」\n面具谱系写入数据库异常，请前往「溯影」导出备份！');
+                    return;
+                }
+                try { localStorage.removeItem('dossier_persona_repository'); } catch (err) {}
+            }).catch(err => console.warn('面具谱系落盘队列异常:', err));
+            return personaSaveQueue;
+        };
+
+        hydratePersonasFromStorage = async function() {
+            let needsMigrate = false;
+            try {
+                const dbList = parseIfJsonString(await DossierDB.get('dossier_persona_repository'));
+                if (Array.isArray(dbList) && dbList.length > 0) {
+                    personaList = dbList;
+                    if (localStorage.getItem('dossier_persona_repository')) {
+                        try { localStorage.removeItem('dossier_persona_repository'); } catch (e) {}
+                    }
+                } else {
+                    const lsRaw = localStorage.getItem('dossier_persona_repository');
+                    if (lsRaw) {
+                        const parsed = JSON.parse(lsRaw);
+                        if (Array.isArray(parsed) && parsed.length > 0) personaList = parsed;
+                        needsMigrate = true;
+                    }
+                }
+            } catch (e) {}
+
+            for (let p of personaList) {
+                if (p.avatar && p.avatar.startsWith('[DB_REF]:')) {
+                    const dbKey = p.avatar.replace('[DB_REF]:', '');
+                    const restoredImg = await DossierDB.get(dbKey);
+                    p.avatar = restoredImg || '';
+                    if (restoredImg) persistedAssetCache.set(dbKey, restoredImg);
+                }
+            }
+
+            isPersonasHydrated = true;
+            if (needsMigrate) {
+                await savePersonaToStorage();
+            }
+            renderPersonaListDeck();
+        };
+
+        // 3.4 表情包：水合锁 + 增量只写新表情 + 顺序队列
+        saveStickersToStorage = function() {
+            if (!isStickersHydrated) return stickersSaveQueue;
+            stickersSaveQueue = stickersSaveQueue.then(async () => {
+                for (let s of globalStickers) {
+                    if (s.url && s.url.startsWith('data:image')) {
+                        await saveAssetIfChanged(`stk_img_${s.id}`, s.url);
+                    }
+                }
+                const safeList = globalStickers.map(s => ({
+                    ...s,
+                    url: s.url && s.url.startsWith('data:image') ? `[DB_REF]:stk_img_${s.id}` : s.url
+                }));
+                const savedOk = await DossierDB.save('dossier_stickers', safeList);
+                if (!savedOk) {
+                    alert('「存储提醒」\n表情包写入数据库异常，请前往「溯影」导出备份！');
+                    return;
+                }
+                try { localStorage.removeItem('dossier_stickers'); } catch (err) {}
+            }).catch(err => console.warn('表情包落盘队列异常:', err));
+            return stickersSaveQueue;
+        };
+
+        hydrateStickersFromStorage = async function() {
+            let needsMigrate = false;
+            try {
+                const dbStk = parseIfJsonString(await DossierDB.get('dossier_stickers'));
+                if (Array.isArray(dbStk)) {
+                    globalStickers = dbStk;
+                    if (localStorage.getItem('dossier_stickers')) {
+                        try { localStorage.removeItem('dossier_stickers'); } catch (e) {}
+                    }
+                } else {
+                    const lsStk = localStorage.getItem('dossier_stickers');
+                    if (lsStk) {
+                        const parsed = JSON.parse(lsStk);
+                        if (Array.isArray(parsed)) globalStickers = parsed;
+                        needsMigrate = true;
+                    }
+                }
+            } catch (e) {}
+
+            for (let s of globalStickers) {
+                if (s.url && s.url.startsWith('[DB_REF]:')) {
+                    const dbKey = s.url.replace('[DB_REF]:', '');
+                    const res = await DossierDB.get(dbKey);
+                    if (res) {
+                        s.url = res;
+                        persistedAssetCache.set(dbKey, res);
+                    }
+                }
+            }
+
+            isStickersHydrated = true;
+            if (needsMigrate) {
+                await saveStickersToStorage();
+            }
+        };
+
+        // 3.5 世界书 / 记忆库 / API 配置：水合锁与容错解析
+        const _origSaveWorldEntries = saveWorldEntriesToStorage;
+        saveWorldEntriesToStorage = function() {
+            if (!isWorldbookHydrated) return worldbookSaveQueue;
+            worldbookSaveQueue = worldbookSaveQueue.then(() => _origSaveWorldEntries());
+            return worldbookSaveQueue;
+        };
+
+        const _origHydrateWorldbook = hydrateWorldbookFromStorage;
+        hydrateWorldbookFromStorage = async function() {
+            try {
+                const rawE = parseIfJsonString(await DossierDB.get('dossier_worldbook_entries'));
+                if (Array.isArray(rawE)) await DossierDB.save('dossier_worldbook_entries', rawE);
+                const rawF = parseIfJsonString(await DossierDB.get('dossier_worldbook_folders'));
+                if (Array.isArray(rawF)) await DossierDB.save('dossier_worldbook_folders', rawF);
+            } catch (e) {}
+            return _origHydrateWorldbook();
+        };
+
+        const _origHydrateMemoryVault = hydrateMemoryVaultFromStorage;
+        hydrateMemoryVaultFromStorage = async function() {
+            try {
+                const rawM = parseIfJsonString(await DossierDB.get('dossier_memory_vault'));
+                if (rawM && typeof rawM === 'object') await DossierDB.save('dossier_memory_vault', rawM);
+            } catch (e) {}
+            return _origHydrateMemoryVault();
+        };
+
+        const _origSaveApiConfig = saveApiConfigToStorage;
+        saveApiConfigToStorage = function() {
+            if (!isApiConfigHydrated) return Promise.resolve();
+            return _origSaveApiConfig();
+        };
+
+        const _origHydrateApiConfig = hydrateApiConfigFromStorage;
+        hydrateApiConfigFromStorage = async function() {
+            try {
+                const rawA = parseIfJsonString(await DossierDB.get('dossier_api_config'));
+                if (rawA && typeof rawA === 'object') await DossierDB.save('dossier_api_config', rawA);
+            } catch (e) {}
+            return _origHydrateApiConfig();
+        };
+
+        // 4.1 修正「溯影」备份还原顺序：先恢复 IndexedDB，再归位 localStorage（旧版大键值直入数据库并还原为原生对象）
+        const IDB_PRIMARY_KEYS = new Set([
+            'dossier_chat_histories',
+            'dossier_characters',
+            'dossier_memory_vault',
+            'dossier_worldbook_entries',
+            'dossier_worldbook_folders',
+            'dossier_persona_repository',
+            'dossier_stickers',
+            'dossier_api_config',
+            'dossier_bubble_themes',
+            'dossier_app_font_config'
+        ]);
+        const SMALL_MIRROR_KEYS = new Set([
+            'dossier_api_config',
+            'dossier_bubble_themes',
+            'dossier_app_font_config'
+        ]);
+
+        handleRepositoryImportFile = async function(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+
+            const btn = document.getElementById('btn-repo-import');
+            const oldText = btn ? btn.innerText : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '正在解析并校验备份...';
+            }
+
+            try {
+                const rawText = await file.text();
+                const parsed = JSON.parse(rawText);
+
+                if (!parsed || typeof parsed !== 'object' || (!parsed.localStorage && !parsed.indexedDB)) {
+                    throw new Error('该文件不是有效的溯影备份文件。');
+                }
+
+                const lsKeysCount = parsed.localStorage ? Object.keys(parsed.localStorage).length : 0;
+                let idbItemsCount = 0;
+                if (parsed.indexedDB) {
+                    Object.values(parsed.indexedDB).forEach(arr => {
+                        if (Array.isArray(arr)) idbItemsCount += arr.length;
+                    });
+                }
+
+                const modeDesc = repositoryImportMode === 'overwrite'
+                    ? '【覆盖还原】将会先清空当前本地全部数据，再恢复此备份'
+                    : '【增量合并】将会保留当前数据并补入/更新此备份条目';
+                const exportTime = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('zh-CN') : '未知时间';
+
+                if (!confirm(`确认导入备份文件？\n\n备份时刻：${exportTime}\n包含数据：档案设置 ${lsKeysCount} 项，媒体图库 ${idbItemsCount} 项\n模式：${modeDesc}`)) {
+                    return;
+                }
+
+                if (btn) btn.innerText = '正在写入恢复数据...';
+                const isOverwrite = repositoryImportMode === 'overwrite';
+
+                // 第一步：优先还原 15GB IndexedDB，避免后续溢出兜底数据被二次清空
+                if (parsed.indexedDB && typeof parsed.indexedDB === 'object') {
+                    await DossierDB.importAllStores(parsed.indexedDB, isOverwrite);
+                }
+
+                // 第二步：恢复 localStorage（核心档案直入 IndexedDB，不再挤占 5MB）
+                if (isOverwrite) {
+                    localStorage.clear();
+                }
+                if (parsed.localStorage && typeof parsed.localStorage === 'object') {
+                    for (const [k, v] of Object.entries(parsed.localStorage)) {
+                        if (typeof v !== 'string') continue;
+
+                        if (IDB_PRIMARY_KEYS.has(k)) {
+                            const alreadyInDb = await DossierDB.get(k);
+                            if (!alreadyInDb) {
+                                await DossierDB.save(k, parseIfJsonString(v));
+                            }
+                            if (SMALL_MIRROR_KEYS.has(k)) {
+                                try { localStorage.setItem(k, v); } catch (e) {}
+                            }
+                            continue;
+                        }
+
+                        try {
+                            localStorage.setItem(k, v);
+                        } catch (lsErr) {
+                            await DossierDB.save(k, parseIfJsonString(v));
+                        }
+                    }
+                }
+
+                alert('数据已全部还原完毕！即将刷新工作台以使所有档案与设定即时生效。');
+                window.location.reload();
+            } catch (err) {
+                alert(`导入受阻：${err.message}`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = oldText;
+                }
+            }
+        };
+
+        // 确保一键迁库前全模块皆已完成水合
+        const _origMigrate = migrateLocalStorageToIndexedDB;
+        migrateLocalStorageToIndexedDB = async function() {
+            if (!isCharactersHydrated) await hydrateCharactersFromStorage();
+            if (!isPersonasHydrated) await hydratePersonasFromStorage();
+            if (!isStickersHydrated) await hydrateStickersFromStorage();
+            if (!isWorldbookHydrated) await hydrateWorldbookFromStorage();
+            if (!isApiConfigHydrated) await hydrateApiConfigFromStorage();
+            return _origMigrate();
+        };
+    })();
+    </script>
 </body>
 </html>
