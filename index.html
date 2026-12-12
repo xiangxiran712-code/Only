@@ -5825,6 +5825,272 @@
             margin: 5px 0 -2px 0;
             font-size: 7px;
         }
+
+        /* ================= 尺素 // TRANSCRIPTS 历史对话归档与展卷阅读 ================= */
+        #view-subpage-transcripts,
+        #view-subpage-transcript-reader {
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            background: rgba(242, 240, 235, 0.90);
+            backdrop-filter: blur(32px) saturate(160%);
+            -webkit-backdrop-filter: blur(32px) saturate(160%);
+            z-index: 1060;
+            overflow-y: auto;
+            padding: 20px 14px 60px 14px;
+            box-sizing: border-box;
+        }
+        #view-subpage-transcript-reader {
+            z-index: 1140;
+            padding: 0;
+            overflow: hidden;
+            flex-direction: column;
+        }
+        #view-subpage-transcripts.active {
+            display: block;
+        }
+        #view-subpage-transcript-reader.active {
+            display: flex;
+        }
+
+        .summary-dual-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 2px;
+        }
+        .summary-archive-btn {
+            width: 100%;
+            padding: 7px 12px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.55);
+            border: 1px solid rgba(26, 26, 26, 0.22);
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 8px;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+        .summary-archive-btn:hover {
+            background: rgba(255, 255, 255, 0.88);
+            border-color: var(--ink);
+        }
+
+        /* 尺素小存档卡片（ins 极简线条书笺风） */
+        .transcript-archive-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-bottom: 24px;
+        }
+        .transcript-card {
+            background: rgba(255, 255, 255, 0.58);
+            border: 1px solid rgba(255, 255, 255, 0.88);
+            border-radius: 12px;
+            padding: 13px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+        .transcript-card:hover {
+            background: rgba(255, 255, 255, 0.86);
+            border-color: rgba(26, 26, 26, 0.22);
+        }
+        .transcript-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .transcript-char-tag {
+            font-family: var(--font-sans);
+            font-size: 7.5px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            padding: 2px 7px;
+            border-radius: 10px;
+            background: rgba(26, 26, 26, 0.055);
+            color: var(--ink);
+            white-space: nowrap;
+        }
+        .transcript-date-tag {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            color: var(--ink-muted);
+            white-space: nowrap;
+        }
+        .transcript-card-title {
+            font-family: var(--font-sans);
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--ink);
+            letter-spacing: 0.4px;
+            line-height: 1.4;
+        }
+        .transcript-card-excerpt {
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+            line-height: 1.55;
+            color: var(--ink-muted);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .transcript-card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding-top: 7px;
+            margin-top: 1px;
+            border-top: 1px dashed rgba(0, 0, 0, 0.08);
+        }
+        .transcript-meta-range {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            color: var(--ink-muted);
+        }
+        .transcript-card-btns {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .transcript-mini-act {
+            background: none;
+            border: none;
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: var(--ink-muted);
+            cursor: pointer;
+            padding: 2px 4px;
+        }
+        .transcript-mini-act:hover {
+            color: var(--ink);
+        }
+        .transcript-mini-act.danger {
+            color: #b54a3f;
+        }
+
+        /* 尺素完整历史记录展卷阅读器 */
+        .tr-reader-shell {
+            width: 100%;
+            max-width: 440px;
+            height: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            padding: 16px 14px 18px 14px;
+            box-sizing: border-box;
+            gap: 10px;
+        }
+        .tr-reader-header-card {
+            background: rgba(255, 255, 255, 0.52);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            border-radius: 12px;
+            padding: 11px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .tr-reader-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        .tr-reader-title {
+            font-family: var(--font-sans);
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--ink);
+            line-height: 1.4;
+            word-break: break-word;
+        }
+        .tr-reader-meta {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: var(--ink-muted);
+        }
+        .tr-reader-stream {
+            flex: 1;
+            overflow-y: auto;
+            scrollbar-width: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 6px 2px 24px 2px;
+        }
+        .tr-reader-stream::-webkit-scrollbar { display: none; }
+
+        .tr-msg-item {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            max-width: 86%;
+        }
+        .tr-msg-item.is-target {
+            align-self: flex-start;
+            align-items: flex-start;
+        }
+        .tr-msg-item.is-self {
+            align-self: flex-end;
+            align-items: flex-end;
+        }
+        .tr-msg-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 2px;
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            color: var(--ink-muted);
+        }
+        .tr-msg-bubble {
+            padding: 8px 12px;
+            border-radius: 12px;
+            font-family: var(--font-typewriter);
+            font-size: var(--chat-font-size);
+            line-height: 1.62;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .tr-msg-item.is-target .tr-msg-bubble {
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.94);
+            color: var(--ink);
+            border-bottom-left-radius: 3px;
+        }
+        .tr-msg-item.is-self .tr-msg-bubble {
+            background: rgba(26, 26, 26, 0.80);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            border-bottom-right-radius: 3px;
+        }
+        .tr-msg-quote {
+            opacity: 0.7;
+            border-left: 1.5px solid currentColor;
+            padding-left: 6px;
+            margin-bottom: 5px;
+            font-size: calc(var(--chat-font-size) * 0.82);
+            line-height: 1.45;
+        }
+        .tr-call-lines {
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px dashed rgba(128, 128, 128, 0.28);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: calc(var(--chat-font-size) * 0.88);
+        }
     </style>
 </head>
 <body>
@@ -7459,7 +7725,10 @@
                     <textarea class="editor-textarea" id="summary-custom-prompt" style="min-height:92px;" oninput="saveSummaryCustomPrompt(this.value)" placeholder="输入希望大模型遵循的总结要求..."></textarea>
                 </div>
 
-                <button type="button" class="editor-primary-btn" id="btn-run-summary" onclick="executeConversationSummary()">凝练总结 // GENERATE SUMMARY</button>
+                <div class="summary-dual-actions">
+                    <button type="button" class="editor-primary-btn" id="btn-run-summary" onclick="executeConversationSummary()">凝练总结 // GENERATE SUMMARY</button>
+                    <button type="button" class="summary-archive-btn" id="btn-archive-to-transcripts" onclick="openTranscriptSaveModal()">封存入尺素 // SAVE CHAT ARCHIVE</button>
+                </div>
             </div>
 
             <!-- 3. 总结结果预览与归档至记忆库 -->
@@ -8130,6 +8399,94 @@
                 <button type="button" class="mini-ctrl-btn" onclick="dismissAcousticsMiniPill()" title="暂停并关闭">
                     <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 全局独立全屏二级页：尺素 (历史聊天记录小存档) ================= -->
+    <div id="view-subpage-transcripts">
+        <div class="subpage-container">
+            <!-- 顶栏导航 -->
+            <div class="subpage-masthead">
+                <button type="button" class="subpage-back-btn" onclick="closeTranscriptsSubpage()">← RETURN / 返回</button>
+                <span class="subpage-title">尺素 // TRANSCRIPTS</span>
+            </div>
+
+            <!-- 角色独立切换卷轴（含全部与各角色筛选） -->
+            <div class="memory-char-axis" id="transcript-char-axis"></div>
+
+            <!-- 极简搜索框与统计条 -->
+            <div class="memory-filter-bar">
+                <div class="memory-search-box">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="transcript-search-input" placeholder="按存档标题或摘录检索尺素..." oninput="renderTranscriptArchiveList()">
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:0 2px;">
+                    <span style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted);" id="transcript-summary-count">共 0 份归档尺素</span>
+                    <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); opacity:0.78;">可在「拾萃总结」中封存新存档</span>
+                </div>
+            </div>
+
+            <!-- 小存档卡片列表 -->
+            <div class="transcript-archive-list" id="transcript-archive-list"></div>
+        </div>
+    </div>
+
+    <!-- ================= 尺素展卷：单份存档完整历史记录阅读页 ================= -->
+    <div id="view-subpage-transcript-reader">
+        <div class="tr-reader-shell">
+            <div class="subpage-masthead" style="flex-shrink:0;">
+                <button type="button" class="subpage-back-btn" onclick="closeTranscriptReader()">← 尺素目录</button>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <button type="button" class="btn-sub-action" onclick="renameCurrentReadingTranscript()">改题</button>
+                    <button type="button" class="btn-sub-action" onclick="exportCurrentReadingTranscriptTxt()">导出手札</button>
+                </div>
+            </div>
+
+            <div class="tr-reader-header-card">
+                <div class="tr-reader-title-row">
+                    <span class="tr-reader-title" id="tr-reader-title">--</span>
+                </div>
+                <div class="tr-reader-meta" id="tr-reader-meta">--</div>
+                <div class="memory-search-box" style="margin-top:2px;">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="tr-reader-search" placeholder="在当前完整历史记录中搜寻字句..." oninput="renderTranscriptReaderMessages()">
+                </div>
+            </div>
+
+            <div class="tr-reader-stream" id="tr-reader-stream"></div>
+        </div>
+    </div>
+
+    <!-- ================= 封存入尺素：自定义标题与范围确认浮窗 ================= -->
+    <div class="memory-modal-overlay" id="transcript-save-modal" onclick="if(event.target === this) closeTranscriptSaveModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">封存入尺素 // SAVE ARCHIVE</span>
+                <button type="button" class="memory-modal-close" onclick="closeTranscriptSaveModal()">✕</button>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">ARCHIVE SCOPE / 封存范围</label>
+                <div class="memory-mode-segment">
+                    <button type="button" class="memory-mode-btn active" id="tr-scope-range" onclick="setTranscriptSaveScope('range')">当前所选区间</button>
+                    <button type="button" class="memory-mode-btn" id="tr-scope-all" onclick="setTranscriptSaveScope('all')">全部历史记录</button>
+                </div>
+                <div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted); margin-top:2px;" id="tr-save-scope-hint">--</div>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">ARCHIVE TITLE / 自定义存档标题</label>
+                <input type="text" class="editor-input" id="tr-save-title-input" placeholder="为这份历史记录起一个名字...">
+            </div>
+
+            <div style="font-family:var(--font-typewriter); font-size:7.5px; line-height:1.55; color:var(--ink-muted);">
+                封存后将成为独立小存档存入「个人中心 → 尺素」，即便日后清空聊天室，尺素中的完整记录仍会妥善保留。
+            </div>
+
+            <div style="display:flex; gap:8px; margin-top:4px;">
+                <button type="button" class="glass-btn" onclick="closeTranscriptSaveModal()">取消</button>
+                <button type="button" class="primary-glass-btn" style="flex:1;" id="btn-confirm-tr-save" onclick="confirmSaveTranscriptArchive()">确认封存入尺素</button>
             </div>
         </div>
     </div>
@@ -9221,6 +9578,10 @@
         function triggerProfileModule(type) {
             if (type === 'backup') {
                 openRepositorySubpage();
+                return;
+            }
+            if (type === 'history') {
+                openTranscriptsSubpage();
                 return;
             }
             console.log(`Accessing module: ${type}`);
@@ -22412,6 +22773,645 @@ ${blockedNote}
                 }
                 return _prevFetch(input, init);
             };
+        }
+    })();
+    </script>
+    <!-- ================= 尺素 // TRANSCRIPTS 历史聊天存档引擎 ================= -->
+    <script>
+    (function installTranscriptsArchiveModule() {
+        const TR_INDEX_DB_KEY = 'dossier_transcript_index';
+        let transcriptIndexList = [];
+        let isTranscriptsHydrated = false;
+        let currentTranscriptCharFilter = 'ALL'; // 'ALL' 或具体 charId
+        let currentReadingArchiveMeta = null;
+        let currentReadingArchiveBody = null;
+        let pendingSaveScope = 'range'; // 'range' | 'all'
+
+        function escTrHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatTrDateTime(ts) {
+            const d = new Date(ts || Date.now());
+            if (isNaN(d.getTime())) return '';
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function buildMsgPlainPreview(msg) {
+            if (!msg) return '';
+            if (msg.type === 'image') return '[图片]';
+            if (msg.type === 'sticker') return `[表情：${msg.desc || '逸趣'}]`;
+            if (msg.type === 'voice') return `[语音] ${msg.text || ''}`;
+            if (msg.type === 'transfer') return `[润资 ${msg.amount || ''} · ${msg.note || '无笺言'}]`;
+            if (msg.type === 'location') return `[寻踪 ${msg.locationName || ''} · ${msg.distance || '未知'}]`;
+            if (msg.type === 'call') return `[${msg.summaryLabel || (msg.callKind === 'video' ? '视频通话' : '语音通话')}]`;
+            return msg.text || '';
+        }
+
+        async function hydrateTranscriptsIndex() {
+            try {
+                let raw = await DossierDB.get(TR_INDEX_DB_KEY);
+                if (typeof raw === 'string') {
+                    try { raw = JSON.parse(raw); } catch (e) {}
+                }
+                transcriptIndexList = Array.isArray(raw) ? raw : [];
+            } catch (e) {
+                transcriptIndexList = [];
+            }
+            isTranscriptsHydrated = true;
+            return transcriptIndexList;
+        }
+
+        async function persistTranscriptsIndex() {
+            const ok = await DossierDB.save(TR_INDEX_DB_KEY, transcriptIndexList);
+            if (!ok) {
+                alert('「存储提醒」\n尺素目录写入数据库受阻，请及时前往「溯影」导出备份。');
+            }
+            return ok;
+        }
+
+        // 将要归档的消息列表做完整独立深拷贝（图片与表情包固化至存档正文，不受日后清空聊天影响）
+        async function buildStandaloneArchiveMessages(rawSlice) {
+            const clonedList = [];
+            for (const orig of rawSlice) {
+                if (!orig || orig.type === 'typing') continue;
+                const copy = JSON.parse(JSON.stringify(orig));
+
+                if (!copy.timestamp) {
+                    const inferredTs = typeof getMessageTimestamp === 'function' ? getMessageTimestamp(orig) : null;
+                    if (inferredTs) copy.timestamp = inferredTs;
+                }
+
+                if (copy.type === 'image' && copy.imageUrl && copy.imageUrl.startsWith('[DB_REF]:')) {
+                    const refKey = copy.imageUrl.replace('[DB_REF]:', '');
+                    const restored = await DossierDB.get(refKey);
+                    if (restored) copy.imageUrl = restored;
+                }
+
+                if (copy.type === 'sticker') {
+                    if (copy.url && copy.url.startsWith('[STK_REF]:')) {
+                        const stkId = copy.url.replace('[STK_REF]:', '');
+                        const found = (typeof globalStickers !== 'undefined' ? globalStickers : []).find(s => s.id === stkId);
+                        if (found && found.url && !found.url.startsWith('[DB_REF]:')) {
+                            copy.url = found.url;
+                        } else {
+                            const restoredStk = await DossierDB.get(`stk_img_${stkId}`);
+                            if (restoredStk) copy.url = restoredStk;
+                        }
+                    } else if (copy.url && copy.url.startsWith('[DB_REF]:')) {
+                        const refKey = copy.url.replace('[DB_REF]:', '');
+                        const restoredStk = await DossierDB.get(refKey);
+                        if (restoredStk) copy.url = restoredStk;
+                    }
+                }
+
+                if (copy.audioBlobUrl && typeof copy.audioBlobUrl === 'string' && copy.audioBlobUrl.startsWith('blob:')) {
+                    copy.audioBlobUrl = null;
+                }
+
+                clonedList.push(copy);
+            }
+            return clonedList;
+        }
+
+        // ================= 1. 总结界面：唤起「封存入尺素」标题弹窗 =================
+        function getResolvedSummarySliceRange(scopeMode) {
+            const validList = getValidChatListForSummary();
+            const total = validList.length;
+            if (total === 0) return { validList, startIdx: 0, endIdx: 0, count: 0 };
+
+            if (scopeMode === 'all') {
+                return { validList, startIdx: 1, endIdx: total, count: total };
+            }
+
+            const rawStart = parseInt(document.getElementById('summary-range-start')?.value) || 1;
+            const rawEnd = parseInt(document.getElementById('summary-range-end')?.value) || total;
+            const startIdx = Math.max(1, Math.min(total, rawStart));
+            const endIdx = Math.max(startIdx, Math.min(total, rawEnd));
+            return { validList, startIdx, endIdx, count: endIdx - startIdx + 1 };
+        }
+
+        function refreshTranscriptSaveScopeUI() {
+            document.getElementById('tr-scope-range')?.classList.toggle('active', pendingSaveScope === 'range');
+            document.getElementById('tr-scope-all')?.classList.toggle('active', pendingSaveScope === 'all');
+
+            const { startIdx, endIdx, count } = getResolvedSummarySliceRange(pendingSaveScope);
+            const hintEl = document.getElementById('tr-save-scope-hint');
+            if (hintEl) {
+                hintEl.innerText = count > 0
+                    ? `即将封存：第 ${startIdx} ~ ${endIdx} 条（共 ${count} 条对话）`
+                    : '当前暂无可封存的对话记录';
+            }
+        }
+
+        window.setTranscriptSaveScope = function(scope) {
+            pendingSaveScope = scope === 'all' ? 'all' : 'range';
+            refreshTranscriptSaveScopeUI();
+        };
+
+        window.openTranscriptSaveModal = function() {
+            const validList = getValidChatListForSummary();
+            if (!currentChatCharId || validList.length === 0) {
+                alert('当前暂无可封存的历史聊天记录。');
+                return;
+            }
+
+            pendingSaveScope = 'range';
+            refreshTranscriptSaveScopeUI();
+
+            const target = characterList.find(c => c.id === currentChatCharId);
+            const charName = target ? (target.chatConfig?.alias || target.name) : '对谈';
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const dateTag = `${pad(now.getMonth() + 1)}月${pad(now.getDate())}日`;
+            const { startIdx, endIdx } = getResolvedSummarySliceRange('range');
+
+            const titleInput = document.getElementById('tr-save-title-input');
+            if (titleInput) {
+                titleInput.value = `${charName} · ${dateTag}尺素（第 ${startIdx}~${endIdx} 条）`;
+            }
+
+            document.getElementById('transcript-save-modal')?.classList.add('active');
+            setTimeout(() => {
+                if (titleInput) {
+                    titleInput.focus();
+                    titleInput.select();
+                }
+            }, 80);
+        };
+
+        window.closeTranscriptSaveModal = function() {
+            document.getElementById('transcript-save-modal')?.classList.remove('active');
+        };
+
+        window.confirmSaveTranscriptArchive = async function() {
+            if (!currentChatCharId) return;
+            const titleInput = document.getElementById('tr-save-title-input');
+            const customTitle = (titleInput?.value || '').trim();
+            if (!customTitle) {
+                alert('请先为这份历史记录填写存档标题。');
+                return;
+            }
+
+            const { validList, startIdx, endIdx, count } = getResolvedSummarySliceRange(pendingSaveScope);
+            if (count <= 0) {
+                alert('所选区间内没有可封存的聊天记录。');
+                return;
+            }
+
+            const btn = document.getElementById('btn-confirm-tr-save');
+            const oldText = btn ? btn.innerText : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '正在封存...';
+            }
+
+            try {
+                if (!isTranscriptsHydrated) await hydrateTranscriptsIndex();
+
+                const target = characterList.find(c => c.id === currentChatCharId);
+                const activePersona = getEffectivePersonaForChar(currentChatCharId);
+                const charName = target ? (target.chatConfig?.alias || target.name) : '未知特工';
+                const selfName = activePersona ? activePersona.name : '我';
+
+                const slicedRaw = validList.slice(startIdx - 1, endIdx);
+                const standaloneMsgs = await buildStandaloneArchiveMessages(slicedRaw);
+
+                const archiveId = 'tr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                const firstMeaningful = standaloneMsgs.find(m => buildMsgPlainPreview(m).trim());
+                const lastMeaningful = [...standaloneMsgs].reverse().find(m => buildMsgPlainPreview(m).trim());
+                const excerptSample = lastMeaningful
+                    ? buildMsgPlainPreview(lastMeaningful)
+                    : (firstMeaningful ? buildMsgPlainPreview(firstMeaningful) : '（空白对谈）');
+
+                const metaRecord = {
+                    id: archiveId,
+                    charId: currentChatCharId,
+                    charNameSnapshot: charName,
+                    selfNameSnapshot: selfName,
+                    title: customTitle,
+                    rangeStart: startIdx,
+                    rangeEnd: endIdx,
+                    messageCount: standaloneMsgs.length,
+                    excerpt: excerptSample.slice(0, 90),
+                    createdAt: Date.now()
+                };
+
+                const bodyPayload = {
+                    id: archiveId,
+                    charId: currentChatCharId,
+                    charNameSnapshot: charName,
+                    selfNameSnapshot: selfName,
+                    messages: standaloneMsgs
+                };
+
+                const bodySaved = await DossierDB.save(`transcript_body_${archiveId}`, bodyPayload);
+                if (!bodySaved) throw new Error('存档正文写入本地库失败');
+
+                transcriptIndexList.unshift(metaRecord);
+                await persistTranscriptsIndex();
+
+                closeTranscriptSaveModal();
+                alert(`已成功封存为尺素小存档：\n「${customTitle}」\n\n可在「个人中心 → 尺素」中随时切角色展卷查阅。`);
+            } catch (err) {
+                alert(`封存受阻：${err.message}`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = oldText;
+                }
+            }
+        };
+
+        // ================= 2. 尺素二级页：角色切换与小存档目录 =================
+        window.openTranscriptsSubpage = async function() {
+            const subpage = document.getElementById('view-subpage-transcripts');
+            const dock = document.querySelector('.bottom-line-dock');
+            if (subpage) subpage.classList.add('active');
+            if (dock) dock.style.display = 'none';
+
+            await hydrateTranscriptsIndex();
+            renderTranscriptCharAxis();
+            renderTranscriptArchiveList();
+        };
+
+        window.closeTranscriptsSubpage = function() {
+            document.getElementById('view-subpage-transcripts')?.classList.remove('active');
+            const dock = document.querySelector('.bottom-line-dock');
+            if (dock) dock.style.display = 'flex';
+        };
+
+        function getTranscriptCharacterTabs() {
+            const seen = new Set();
+            const tabs = [];
+
+            (characterList || []).forEach(c => {
+                seen.add(c.id);
+                tabs.push({
+                    id: c.id,
+                    name: c.chatConfig?.alias || c.name,
+                    avatar: c.avatar || ''
+                });
+            });
+
+            // 若有旧角色已销毁但尺素中仍保留着历史存档，依然为其留出独立切换席位
+            (transcriptIndexList || []).forEach(item => {
+                if (item.charId && !seen.has(item.charId)) {
+                    seen.add(item.charId);
+                    tabs.push({
+                        id: item.charId,
+                        name: `${item.charNameSnapshot || '往昔旧档'}`,
+                        avatar: ''
+                    });
+                }
+            });
+
+            return tabs;
+        }
+
+        window.renderTranscriptCharAxis = function() {
+            const axis = document.getElementById('transcript-char-axis');
+            if (!axis) return;
+            axis.innerHTML = '';
+
+            // 首位：「全部角色」切换晶片
+            const allChip = document.createElement('div');
+            allChip.className = `memory-char-chip ${currentTranscriptCharFilter === 'ALL' ? 'active' : ''}`;
+            allChip.style.paddingLeft = '10px';
+            allChip.innerHTML = `<span>全部 // ALL (${transcriptIndexList.length})</span>`;
+            allChip.onclick = () => {
+                currentTranscriptCharFilter = 'ALL';
+                renderTranscriptCharAxis();
+                renderTranscriptArchiveList();
+            };
+            axis.appendChild(allChip);
+
+            const charTabs = getTranscriptCharacterTabs();
+            charTabs.forEach(char => {
+                const count = transcriptIndexList.filter(a => a.charId === char.id).length;
+                const chip = document.createElement('div');
+                chip.className = `memory-char-chip ${currentTranscriptCharFilter === char.id ? 'active' : ''}`;
+
+                const avatarHtml = (char.avatar && char.avatar.trim() !== '')
+                    ? `<img src="${char.avatar}">`
+                    : `<div class="chip-no-avatar"><svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:var(--ink);fill:none;"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg></div>`;
+
+                chip.innerHTML = `${avatarHtml}<span>${escTrHtml(char.name)}${count > 0 ? ' · ' + count : ''}</span>`;
+                chip.onclick = () => {
+                    currentTranscriptCharFilter = char.id;
+                    renderTranscriptCharAxis();
+                    renderTranscriptArchiveList();
+                };
+                axis.appendChild(chip);
+            });
+        };
+
+        window.renderTranscriptArchiveList = function() {
+            const host = document.getElementById('transcript-archive-list');
+            const countEl = document.getElementById('transcript-summary-count');
+            if (!host) return;
+
+            const kw = (document.getElementById('transcript-search-input')?.value || '').trim().toLowerCase();
+            let list = [...transcriptIndexList].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+            if (currentTranscriptCharFilter !== 'ALL') {
+                list = list.filter(item => item.charId === currentTranscriptCharFilter);
+            }
+            if (kw) {
+                list = list.filter(item =>
+                    (item.title && item.title.toLowerCase().includes(kw)) ||
+                    (item.excerpt && item.excerpt.toLowerCase().includes(kw)) ||
+                    (item.charNameSnapshot && item.charNameSnapshot.toLowerCase().includes(kw))
+                );
+            }
+
+            if (countEl) {
+                countEl.innerText = `当前视图 · 共 ${list.length} 份尺素存档`;
+            }
+
+            host.innerHTML = '';
+            if (list.length === 0) {
+                host.innerHTML = `
+                    <div style="text-align:center; padding:42px 12px; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted); line-height:1.8;">
+                        // 匣中尚素，暂无历史聊天存档 //<br>
+                        可在任意对话室 → ＋ →「拾萃总结」中将聊天记录封存入此
+                    </div>`;
+                return;
+            }
+
+            list.forEach(item => {
+                const liveChar = characterList.find(c => c.id === item.charId);
+                const displayCharName = liveChar ? (liveChar.chatConfig?.alias || liveChar.name) : (item.charNameSnapshot || '旧档');
+
+                const card = document.createElement('div');
+                card.className = 'transcript-card';
+                card.onclick = () => openTranscriptReader(item.id);
+
+                card.innerHTML = `
+                    <div class="transcript-card-top">
+                        <span class="transcript-char-tag">${escTrHtml(displayCharName)}</span>
+                        <span class="transcript-date-tag">${formatTrDateTime(item.createdAt)}</span>
+                    </div>
+                    <div class="transcript-card-title">${escTrHtml(item.title || '未命名尺素')}</div>
+                    <div class="transcript-card-excerpt">${escTrHtml(item.excerpt || '（无文字摘录）')}</div>
+                    <div class="transcript-card-footer">
+                        <span class="transcript-meta-range">第 ${item.rangeStart || 1}~${item.rangeEnd || item.messageCount || 0} 条 · 共 ${item.messageCount || 0} 句</span>
+                        <div class="transcript-card-btns" onclick="event.stopPropagation()">
+                            <button type="button" class="transcript-mini-act" onclick="renameTranscriptArchive('${escTrHtml(item.id)}')">[ 改题 ]</button>
+                            <button type="button" class="transcript-mini-act danger" onclick="deleteTranscriptArchive('${escTrHtml(item.id)}')">[ 销毁 ]</button>
+                        </div>
+                    </div>
+                `;
+                host.appendChild(card);
+            });
+        };
+
+        window.renameTranscriptArchive = async function(archiveId) {
+            const target = transcriptIndexList.find(a => a.id === archiveId);
+            if (!target) return;
+            const nextTitle = prompt('请输入新的存档标题：', target.title || '');
+            if (nextTitle === null) return;
+            const trimmed = nextTitle.trim();
+            if (!trimmed) {
+                alert('标题不可留白。');
+                return;
+            }
+            target.title = trimmed;
+            await persistTranscriptsIndex();
+            renderTranscriptArchiveList();
+
+            if (currentReadingArchiveMeta && currentReadingArchiveMeta.id === archiveId) {
+                currentReadingArchiveMeta.title = trimmed;
+                const titleEl = document.getElementById('tr-reader-title');
+                if (titleEl) titleEl.innerText = trimmed;
+            }
+        };
+
+        window.deleteTranscriptArchive = async function(archiveId) {
+            const target = transcriptIndexList.find(a => a.id === archiveId);
+            if (!target) return;
+            if (!confirm(`确认销毁尺素存档「${target.title}」？销毁后不可恢复。`)) return;
+
+            transcriptIndexList = transcriptIndexList.filter(a => a.id !== archiveId);
+            await persistTranscriptsIndex();
+            await DossierDB.delete(`transcript_body_${archiveId}`);
+
+            renderTranscriptCharAxis();
+            renderTranscriptArchiveList();
+        };
+
+        // ================= 3. 尺素展卷：单份完整历史记录阅读器 =================
+        window.openTranscriptReader = async function(archiveId) {
+            const meta = transcriptIndexList.find(a => a.id === archiveId);
+            if (!meta) return;
+
+            let body = await DossierDB.get(`transcript_body_${archiveId}`);
+            if (typeof body === 'string') {
+                try { body = JSON.parse(body); } catch (e) {}
+            }
+            if (!body || !Array.isArray(body.messages)) {
+                alert('该份尺素的正文记录未能读取，可能已损坏或已被清理。');
+                return;
+            }
+
+            currentReadingArchiveMeta = meta;
+            currentReadingArchiveBody = body;
+
+            const liveChar = characterList.find(c => c.id === meta.charId);
+            const charLabel = liveChar ? (liveChar.chatConfig?.alias || liveChar.name) : (meta.charNameSnapshot || '对方');
+
+            document.getElementById('tr-reader-title').innerText = meta.title || '未命名尺素';
+            document.getElementById('tr-reader-meta').innerText =
+                `${charLabel} · 封存于 ${formatTrDateTime(meta.createdAt)} · 共 ${body.messages.length} 条完整记录`;
+
+            const searchInp = document.getElementById('tr-reader-search');
+            if (searchInp) searchInp.value = '';
+
+            renderTranscriptReaderMessages();
+            document.getElementById('view-subpage-transcript-reader')?.classList.add('active');
+        };
+
+        window.closeTranscriptReader = function() {
+            document.getElementById('view-subpage-transcript-reader')?.classList.remove('active');
+            currentReadingArchiveMeta = null;
+            currentReadingArchiveBody = null;
+        };
+
+        window.renameCurrentReadingTranscript = function() {
+            if (!currentReadingArchiveMeta) return;
+            renameTranscriptArchive(currentReadingArchiveMeta.id);
+        };
+
+        window.openTranscriptImagePreview = function(imgSrc) {
+            if (!imgSrc) return;
+            let box = document.getElementById('dossier-img-lightbox');
+            if (!box) {
+                window.open(imgSrc);
+                return;
+            }
+            const img = document.getElementById('dossier-lightbox-img');
+            if (img) img.src = imgSrc;
+            box.classList.add('active');
+        };
+
+        window.renderTranscriptReaderMessages = function() {
+            const host = document.getElementById('tr-reader-stream');
+            if (!host || !currentReadingArchiveBody || !currentReadingArchiveMeta) return;
+
+            const kw = (document.getElementById('tr-reader-search')?.value || '').trim().toLowerCase();
+            const msgs = currentReadingArchiveBody.messages || [];
+
+            const liveChar = characterList.find(c => c.id === currentReadingArchiveMeta.charId);
+            const charName = liveChar ? (liveChar.chatConfig?.alias || liveChar.name) : (currentReadingArchiveMeta.charNameSnapshot || '对方');
+            const selfName = currentReadingArchiveMeta.selfNameSnapshot || '我';
+
+            const filtered = kw
+                ? msgs.filter(m => {
+                    const base = buildMsgPlainPreview(m).toLowerCase();
+                    const q = (m.quote || '').toLowerCase();
+                    const callLog = (m.type === 'call' && Array.isArray(m.transcript))
+                        ? m.transcript.map(t => t.text || '').join(' ').toLowerCase()
+                        : '';
+                    return base.includes(kw) || q.includes(kw) || callLog.includes(kw);
+                })
+                : msgs;
+
+            host.innerHTML = '';
+            if (filtered.length === 0) {
+                host.innerHTML = `<div style="text-align:center; padding:36px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 未检索到匹配字句 //</div>`;
+                return;
+            }
+
+            const frag = document.createDocumentFragment();
+
+            filtered.forEach(msg => {
+                const isSelf = msg.role === 'self';
+                const speaker = isSelf ? selfName : charName;
+                const ts = msg.timestamp || (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(msg) : null);
+                const timeStr = ts ? formatTrDateTime(ts) : '';
+
+                const itemEl = document.createElement('div');
+                itemEl.className = `tr-msg-item ${isSelf ? 'is-self' : 'is-target'}`;
+
+                const headEl = document.createElement('div');
+                headEl.className = 'tr-msg-head';
+                headEl.innerHTML = `<span>${escTrHtml(speaker)}</span>${timeStr ? `<span>${escTrHtml(timeStr)}</span>` : ''}${msg.blockedMark ? `<span style="color:#b54a3f;">[拉黑期间]</span>` : ''}`;
+
+                const bubbleEl = document.createElement('div');
+                bubbleEl.className = 'tr-msg-bubble';
+
+                if (msg.type === 'image') {
+                    if (msg.imageUrl && !msg.imageUrl.startsWith('[DB_REF]:')) {
+                        const img = document.createElement('img');
+                        img.src = msg.imageUrl;
+                        img.loading = 'lazy';
+                        img.className = 'chat-img-payload';
+                        img.onclick = () => openTranscriptImagePreview(msg.imageUrl);
+                        bubbleEl.appendChild(img);
+                    } else {
+                        bubbleEl.textContent = '[ 图片存档 ]';
+                    }
+                } else if (msg.type === 'sticker') {
+                    if (msg.url && !msg.url.startsWith('[STK_REF]:') && !msg.url.startsWith('[DB_REF]:')) {
+                        const img = document.createElement('img');
+                        img.src = msg.url;
+                        img.loading = 'lazy';
+                        img.className = 'chat-sticker-payload';
+                        img.title = msg.desc || '';
+                        bubbleEl.appendChild(img);
+                    } else {
+                        bubbleEl.textContent = `[ 表情：${msg.desc || '逸趣'} ]`;
+                    }
+                } else if (msg.type === 'voice') {
+                    const dur = msg.duration || Math.max(1, Math.min(15, Math.round((msg.text || '').length / 3)));
+                    bubbleEl.innerHTML = `<div style="font-size:0.86em; opacity:0.72; margin-bottom:3px;">[ 语音 · ${dur}" ]</div><div>${escTrHtml(msg.text || '（无转写文本）')}</div>`;
+                } else if (msg.type === 'transfer') {
+                    bubbleEl.innerHTML = `<div style="font-weight:700;">润资 // ${escTrHtml(msg.amount || '')}</div><div style="font-size:0.86em; opacity:0.8; margin-top:2px;">${escTrHtml(msg.note || '无笺言')}</div>`;
+                } else if (msg.type === 'location') {
+                    bubbleEl.innerHTML = `<div style="font-weight:700;">寻踪 // ${escTrHtml(msg.locationName || '')}</div><div style="font-size:0.86em; opacity:0.8; margin-top:2px;">距 ${escTrHtml(msg.distance || '未知')}</div>`;
+                } else if (msg.type === 'call') {
+                    const kindLabel = msg.callKind === 'video' ? '视频通话' : '语音通话';
+                    let html = `<div style="font-weight:700;">${escTrHtml(msg.summaryLabel || kindLabel)}</div>`;
+                    if (msg.status === 'completed' && Array.isArray(msg.transcript) && msg.transcript.length > 0) {
+                        html += `<div class="tr-call-lines">` +
+                            msg.transcript.map(t => `<div><span style="opacity:0.68;">${escTrHtml(t.role === 'self' ? selfName : charName)}：</span>${escTrHtml(t.text || '')}</div>`).join('') +
+                            `</div>`;
+                    } else if (msg.callHint) {
+                        html += `<div style="font-size:0.84em; opacity:0.75; margin-top:2px;">${escTrHtml(msg.callHint)}</div>`;
+                    }
+                    bubbleEl.innerHTML = html;
+                } else {
+                    const quoteHtml = msg.quote
+                        ? `<div class="tr-msg-quote">${escTrHtml(msg.quote)}</div>`
+                        : '';
+                    bubbleEl.innerHTML = `${quoteHtml}<div>${escTrHtml(msg.text || '')}</div>`;
+                }
+
+                itemEl.appendChild(headEl);
+                itemEl.appendChild(bubbleEl);
+                frag.appendChild(itemEl);
+            });
+
+            host.appendChild(frag);
+            host.scrollTop = 0;
+        };
+
+        // 一键导出当前尺素小存档为极简纯文本手札 (.txt)
+        window.exportCurrentReadingTranscriptTxt = function() {
+            if (!currentReadingArchiveMeta || !currentReadingArchiveBody) return;
+            const meta = currentReadingArchiveMeta;
+            const liveChar = characterList.find(c => c.id === meta.charId);
+            const charName = liveChar ? (liveChar.chatConfig?.alias || liveChar.name) : (meta.charNameSnapshot || '对方');
+            const selfName = meta.selfNameSnapshot || '我';
+
+            const header = [
+                `《${meta.title || '未命名尺素'}》`,
+                `对谈角色：${charName}`,
+                `封存时刻：${formatTrDateTime(meta.createdAt)}`,
+                `收录区间：第 ${meta.rangeStart || 1}~${meta.rangeEnd || meta.messageCount || 0} 条（共 ${currentReadingArchiveBody.messages.length} 条）`,
+                '----------------------------------------',
+                ''
+            ].join('\n');
+
+            const bodyText = (currentReadingArchiveBody.messages || []).map(m => {
+                const who = m.role === 'self' ? selfName : charName;
+                const ts = m.timestamp || (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(m) : null);
+                const tStr = ts ? `[${formatTrDateTime(ts)}] ` : '';
+                if (m.type === 'call' && Array.isArray(m.transcript) && m.transcript.length > 0) {
+                    const sub = m.transcript.map(t => `  ${t.role === 'self' ? selfName : charName}：${t.text}`).join('\n');
+                    return `${tStr}${who}：[${m.summaryLabel || '通话实录'}]\n${sub}`;
+                }
+                const q = m.quote ? `（引用：${m.quote}） ` : '';
+                return `${tStr}${who}：${q}${buildMsgPlainPreview(m)}`;
+            }).join('\n\n');
+
+            const blob = new Blob([header + bodyText], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${(meta.title || '尺素存档').replace(/[\\/:*?"<>|]/g, '_')}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+        };
+
+        // 点击全域顶部消息弹条跳转聊天室时，自动收起尺素页与阅读器
+        if (typeof openChatFromToast === 'function' && !openChatFromToast.__withTranscriptsClose) {
+            const _prevOpenFromToast = openChatFromToast;
+            openChatFromToast = function(...args) {
+                document.getElementById('view-subpage-transcripts')?.classList.remove('active');
+                document.getElementById('view-subpage-transcript-reader')?.classList.remove('active');
+                document.getElementById('transcript-save-modal')?.classList.remove('active');
+                return _prevOpenFromToast.apply(this, args);
+            };
+            openChatFromToast.__withTranscriptsClose = true;
         }
     })();
     </script>
