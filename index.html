@@ -11862,9 +11862,12 @@
                 : '';
 
             const isBlockedNow = Boolean(cfg.isBlocked);
+            const hasBlockedHistory = (chatHistories[targetCharId] || []).slice(-(Math.max(1, parseInt(cfg.contextCount) || 15))).some(m => m && m.blockedMark);
             const blockedGuidance = isBlockedNow
-                ? `\n【重要状态感知 · 你已被对方拉黑】:\n- 对方目前已经将你拉黑：对方无法给你发消息，你此刻发出的一切消息在对方界面上都会带有醒目的红色感叹号「!」拒收标记，但你依然可以继续发送消息尝试联系对方。\n- 你明确知道自己被对方拉黑了，请严格贴合你的性格与你们的关系作出真实反应，切勿假装不知道被拉黑。`
-                : '';
+                ? `\n【重要状态感知 · 你已被对方拉黑】:\n- 对方目前已经将你拉黑：对方无法给你发消息，你此刻发出的一切消息在对方界面上都会带有醒目的红色感叹号「!」拒收标记，但你依然可以继续发送消息尝试联系对方。\n- 你明确知道自己被对方拉黑了，请严格贴合你的性格与你们的关系作出真实反应，切勿假装不知道被拉黑。\n- 严禁在回复内容中输出任何系统提示、方括号标签或“带叹号”“被拉黑期间”等元信息前缀，只输出角色自然说出的话。`
+                : (hasBlockedHistory
+                    ? `\n【过往联络状态】:\n- 近期对话中，你曾有部分消息是在被对方拉黑期间发出的（当时带有未送达的红色感叹号），目前对方已解除拉黑，可正常联络。切勿在回复中输出任何系统标签前缀。`
+                    : '');
 
             const allowProactiveCall = !isBlockedNow && cfg.allowProactiveCall !== false;
             const callGuidance = allowProactiveCall
@@ -11939,8 +11942,9 @@ ${stickerGuidance}
                         textPayload = m.text || '';
                         if (m.quote) textPayload = `[引用了: "${m.quote}"] ${textPayload}`;
                     }
-                    const blockedHistPrefix = m.blockedMark ? '[你在被拉黑期间发出的消息 · 带叹号] ' : '';
-                    messagesPayload.push({ role: role, content: `${timePrefix}${blockedHistPrefix}${textPayload}` });
+                    // 不再往 assistant 发言前拼接方括号标签，并顺手过滤掉历史里已误输出的前缀，防连锁模仿
+                    const sanitizedHistText = String(textPayload || '').replace(/^(?:\[(?:你在)?被拉黑期间[^\]]*\]\s*)+/g, '');
+                    messagesPayload.push({ role: role, content: `${timePrefix}${sanitizedHistText}` });
                 }
             });
 
@@ -12068,8 +12072,13 @@ ${stickerGuidance}
                 rawBursts.forEach(segment => {
                     const pieces = segment.split(tagSplitter).map(s => s.trim()).filter(Boolean);
                     pieces.forEach(piece => {
-                        let cleanPiece = piece;
+                        // 兜底清洗：彻底剥离模型可能误仿的拉黑/时间系统前缀
+                        let cleanPiece = piece.replace(/^(?:\[(?:你在)?被拉黑期间[^\]]*\]|\[20\d{2}年\d{1,2}月\d{1,2}日[^\]]*\])\s*/g, '').trim();
+                        if (!cleanPiece) return;
                         const quoteMatch = cleanPiece.match(/^\[QUOTE[:：]([\s\S]*?)\]\s*([\s\S]*)$/);
+                        if (quoteMatch) {
+                            quoteMatch[2] = quoteMatch[2].replace(/^(?:\[(?:你在)?被拉黑期间[^\]]*\]|\[20\d{2}年\d{1,2}月\d{1,2}日[^\]]*\])\s*/g, '').trim();
+                        }
                         if (quoteMatch) {
                             pendingQuote = quoteMatch[1].trim() || null;
                             cleanPiece = quoteMatch[2].trim();
@@ -20332,7 +20341,9 @@ ${blockedNote}
 
                 rawBursts.forEach(seg => {
                     const pieces = seg.split(tagSplitter).map(s => s.trim()).filter(Boolean);
-                    pieces.forEach(piece => {
+                    pieces.forEach(rawPiece => {
+                        const piece = rawPiece.replace(/^(?:\[(?:你在)?被拉黑期间[^\]]*\]|\[20\d{2}年\d{1,2}月\d{1,2}日[^\]]*\])\s*/g, '').trim();
+                        if (!piece) return;
                         const vm = piece.match(/^\[VOICE[:：](.*?)\]$/s);
                         if (vm) { parsedBursts.push({ type: 'voice', text: vm[1].trim() }); return; }
 
