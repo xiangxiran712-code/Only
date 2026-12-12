@@ -6539,6 +6539,99 @@
         #view-group-chamber.batch-mode .msg-select-checkbox {
             display: flex;
         }
+
+        /* ================= 跨室互通 // 极简折叠栏与多选晶片 ================= */
+        .bridge-config-box {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 6px;
+            padding: 9px 10px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.36);
+            border: 1px solid rgba(255, 255, 255, 0.72);
+        }
+        .bridge-config-box.active {
+            display: flex;
+        }
+        .bridge-fold-trigger {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 7px 10px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.52);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 8.5px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            cursor: pointer;
+            box-sizing: border-box;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        .bridge-fold-trigger:hover {
+            background: rgba(255, 255, 255, 0.85);
+            border-color: rgba(26, 26, 26, 0.25);
+        }
+        .bridge-fold-panel {
+            display: none;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            max-height: 180px;
+            overflow-y: auto;
+            padding-top: 4px;
+        }
+        .bridge-fold-panel.open {
+            display: grid;
+        }
+        .bridge-check-chip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.52);
+            border: 1px solid rgba(0, 0, 0, 0.10);
+            cursor: pointer;
+            transition: all 0.18s ease;
+            min-width: 0;
+        }
+        .bridge-check-chip.selected {
+            background: #ffffff;
+            border-color: var(--ink);
+        }
+        .bridge-check-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 1.2px solid rgba(0, 0, 0, 0.28);
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .bridge-check-chip.selected .bridge-check-dot {
+            background: var(--ink);
+            border-color: var(--ink);
+        }
+        .bridge-check-chip.selected .bridge-check-dot::after {
+            content: '';
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: #ffffff;
+        }
+        .bridge-check-label {
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
     </style>
 </head>
 <body>
@@ -8032,6 +8125,30 @@
                     </div>
                 </div>
 
+                <!-- ⑩-b 跨室互通 // 读取群聊记录（单聊可勾选群聊） -->
+                <div class="editor-field" style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(0,0,0,0.08);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <div>
+                            <label class="editor-label">GROUP CONTEXT / 读取群聊记录</label>
+                            <div style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;" id="cfg-bridge-grp-tip">已关闭 · 单聊与群聊记忆彼此独立</div>
+                        </div>
+                        <div class="minimal-switch" id="cfg-bridge-grp-switch" onclick="toggleSingleBridgeGroupSwitch()"></div>
+                    </div>
+
+                    <div class="bridge-config-box" id="cfg-bridge-grp-box">
+                        <div class="cfg-range-group">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">每个群读取最近</span>
+                            <input type="number" class="cfg-num-input" id="cfg-bridge-grp-count" min="1" max="100" value="10" style="width:66px;">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">条消息</span>
+                        </div>
+                        <button type="button" class="bridge-fold-trigger" onclick="toggleBridgeFoldPanel('cfg-bridge-grp-fold', 'cfg-bridge-grp-arrow')">
+                            <span id="cfg-bridge-grp-summary">勾选要读取的群聊（已选 0 个）</span>
+                            <span id="cfg-bridge-grp-arrow">▾</span>
+                        </button>
+                        <div class="bridge-fold-panel" id="cfg-bridge-grp-fold"></div>
+                    </div>
+                </div>
+
                 <!-- ⑪ 黑名单 // 拉黑管理 -->
                 <div class="editor-field" style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(0,0,0,0.08);">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -9118,7 +9235,16 @@
                 </div>
 
                 <div class="editor-field">
-                    <label class="editor-label">REPLY SPEAKERS / 每轮回话发言人数 (随机挑选合适成员)</label>
+                    <label class="editor-label">SPEAKER MODE / 发言成员挑选方式</label>
+                    <div class="wb-segment-row">
+                        <button type="button" class="wb-seg-btn active" id="grp-mode-ai" onclick="setGroupSpeakerModeUI('ai')">AI 自主挑人</button>
+                        <button type="button" class="wb-seg-btn" id="grp-mode-random" onclick="setGroupSpeakerModeUI('random')">随机挑选</button>
+                    </div>
+                    <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);" id="grp-mode-tip">由 AI 结合当下话题与全员人设，在下方人数范围内自主决定谁开口。</span>
+                </div>
+
+                <div class="editor-field">
+                    <label class="editor-label">REPLY SPEAKERS / 每轮回话发言人数范围</label>
                     <div class="cfg-range-group">
                         <span style="font-family:var(--font-typewriter); font-size:9px; color:var(--ink-muted);">最少</span>
                         <input type="number" class="cfg-num-input" id="grp-cfg-min-speakers" min="1" max="8" value="1">
@@ -9149,6 +9275,30 @@
                         <button type="button" class="setting-btn" onclick="document.getElementById('grp-cfg-bg-file').click()">上传原图</button>
                         <button type="button" class="setting-btn outline" onclick="clearGroupWallpaperInput()">清除</button>
                         <input type="file" id="grp-cfg-bg-file" accept="image/*" style="display:none;" onchange="handleGroupWallpaperUpload(event)">
+                    </div>
+                </div>
+
+                <!-- 跨室互通 // 群聊读取指定角色的单聊记录 -->
+                <div class="editor-field" style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(0,0,0,0.08);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <div>
+                            <label class="editor-label">SINGLE CONTEXT / 读取单聊记录</label>
+                            <div style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;" id="grp-bridge-single-tip">已关闭 · 群聊不读取成员私聊记录</div>
+                        </div>
+                        <div class="minimal-switch" id="grp-bridge-single-switch" onclick="toggleGroupBridgeSingleSwitch()"></div>
+                    </div>
+
+                    <div class="bridge-config-box" id="grp-bridge-single-box">
+                        <div class="cfg-range-group">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">每位角色读取最近</span>
+                            <input type="number" class="cfg-num-input" id="grp-bridge-single-count" min="1" max="100" value="10" style="width:66px;">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">条单聊</span>
+                        </div>
+                        <button type="button" class="bridge-fold-trigger" onclick="toggleBridgeFoldPanel('grp-bridge-single-fold', 'grp-bridge-single-arrow')">
+                            <span id="grp-bridge-single-summary">勾选要读取单聊的角色（已选 0 位）</span>
+                            <span id="grp-bridge-single-arrow">▾</span>
+                        </button>
+                        <div class="bridge-fold-panel" id="grp-bridge-single-fold"></div>
                     </div>
                 </div>
             </div>
@@ -25756,6 +25906,7 @@ ${blockedNote}
             closeGroupAddonTray();
 
             document.getElementById('grp-cfg-name').value = grp.name || '';
+            setGroupSpeakerModeUI(grp.speakerMode === 'random' ? 'random' : 'ai');
             document.getElementById('grp-cfg-min-speakers').value = grp.minSpeakers || 1;
             document.getElementById('grp-cfg-max-speakers').value = grp.maxSpeakers || 3;
             document.getElementById('grp-cfg-context-count').value = grp.contextCount || 25;
@@ -26043,6 +26194,7 @@ ${blockedNote}
 
             const minS = Math.max(1, parseInt(document.getElementById('grp-cfg-min-speakers')?.value) || 1);
             const maxS = Math.max(minS, parseInt(document.getElementById('grp-cfg-max-speakers')?.value) || 3);
+            grp.speakerMode = document.getElementById('grp-mode-random')?.classList.contains('active') ? 'random' : 'ai';
             grp.minSpeakers = minS;
             grp.maxSpeakers = maxS;
             grp.contextCount = Math.max(5, Math.min(200, parseInt(document.getElementById('grp-cfg-context-count')?.value) || 25));
@@ -26086,43 +26238,49 @@ ${blockedNote}
             closeGroupChamber();
         };
 
-        // ================= 9. 多角色智能挑人回复引擎 =================
-        function pickResponsiveMembersForGroup(grp, eligibleIds, recentMsgs) {
-            if (eligibleIds.length === 0) return [];
-            const minS = Math.max(1, Math.min(eligibleIds.length, parseInt(grp.minSpeakers) || 1));
-            const maxS = Math.max(minS, Math.min(eligibleIds.length, parseInt(grp.maxSpeakers) || 3));
-            const targetCount = minS + Math.floor(Math.random() * (maxS - minS + 1));
+        // ================= 9. 双模挑人回复引擎（AI 自主 / 随机挑选）+ 跨室互通 + 群转私聊 =================
+        window.setGroupSpeakerModeUI = function(mode) {
+            const m = mode === 'random' ? 'random' : 'ai';
+            document.getElementById('grp-mode-ai')?.classList.toggle('active', m === 'ai');
+            document.getElementById('grp-mode-random')?.classList.toggle('active', m === 'random');
+            const tip = document.getElementById('grp-mode-tip');
+            if (tip) {
+                tip.innerText = m === 'ai'
+                    ? '由 AI 结合当下话题与全员人设，在下方人数范围内自主决定谁开口。'
+                    : '由系统按「点名优先 + 随机抽签」在下方人数范围内指定成员开口。';
+            }
+        };
 
+        function pickRandomMembersForGroup(grp, eligibleIds, recentMsgs, minS, maxS) {
+            if (eligibleIds.length === 0) return [];
+            const targetCount = minS + Math.floor(Math.random() * (maxS - minS + 1));
             const lastText = recentMsgs
                 .slice(-3)
                 .map(m => [m.text, m.note, m.quote].filter(Boolean).join(' '))
                 .join(' ');
 
-            // 优先纳入被直接点名提及的角色
             const mentioned = [];
             const others = [];
             eligibleIds.forEach(cid => {
                 const ch = characterList.find(c => c.id === cid);
                 const alias = ch?.chatConfig?.alias?.trim();
-                const fullName = ch?.name || '';
-                const shortName = fullName.split('//')[0].trim();
+                const shortName = (ch?.name || '').split('//')[0].trim();
                 const hit = (alias && lastText.includes(alias)) || (shortName && lastText.includes(shortName));
                 if (hit) mentioned.push(cid);
                 else others.push(cid);
             });
 
-            // 其余成员随机洗牌补足名额
             for (let i = others.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [others[i], others[j]] = [others[j], others[i]];
             }
 
-            const chosen = [...mentioned];
+            const chosen = [...mentioned.slice(0, maxS)];
             for (const cid of others) {
                 if (chosen.length >= targetCount) break;
                 chosen.push(cid);
             }
-            return chosen.slice(0, Math.max(targetCount, mentioned.length));
+            return chosen.slice(0, maxS);
         }
 
         function resolveGroupSpeakerId(rawName, speakerIds) {
@@ -26138,6 +26296,64 @@ ${blockedNote}
                 if (shortName && (clean.includes(shortName) || shortName.includes(clean))) return cid;
             }
             return null;
+        }
+
+        // 汇总群内所有成员的全局 + 角色专属世界书（按标题自动去重）
+        function evaluateWorldbookForGroupMembers(memberIds, validHistory) {
+            if (typeof evaluateWorldbookForChat !== 'function') {
+                return { beforeChar: '', afterChar: '', depthInjections: [] };
+            }
+            const beforeSet = new Set();
+            const afterSet = new Set();
+            const depthMap = new Map();
+            const targets = [null, ...(memberIds || [])];
+
+            targets.forEach(cid => {
+                const res = evaluateWorldbookForChat(cid, validHistory);
+                if (res.beforeChar) res.beforeChar.split('\n\n').filter(Boolean).forEach(b => beforeSet.add(b));
+                if (res.afterChar) res.afterChar.split('\n\n').filter(Boolean).forEach(a => afterSet.add(a));
+                (res.depthInjections || []).forEach(d => {
+                    const key = `${d.title}|${d.depth}|${d.role}`;
+                    if (!depthMap.has(key)) depthMap.set(key, d);
+                });
+            });
+
+            return {
+                beforeChar: [...beforeSet].join('\n\n'),
+                afterChar: [...afterSet].join('\n\n'),
+                depthInjections: [...depthMap.values()]
+            };
+        }
+
+        // 汇总群聊勾选的「单聊近期记录」（仅作背景认知，严禁反复重提）
+        function buildBridgedSingleContextForGroup(grp, selfName) {
+            if (!grp || !grp.bridgeSingleEnabled) return '';
+            const selectedIds = Array.isArray(grp.bridgeSingleCharIds) ? grp.bridgeSingleCharIds : [];
+            if (selectedIds.length === 0) return '';
+
+            const limit = Math.max(1, Math.min(100, parseInt(grp.bridgeSingleCount) || 10));
+            const blocks = [];
+
+            selectedIds.forEach(cid => {
+                if (!(grp.memberIds || []).includes(cid)) return;
+                const hist = (chatHistories[cid] || []).filter(m => m && m.type !== 'typing').slice(-limit);
+                if (hist.length === 0) return;
+                const cName = getCharDisplayName(cid);
+                const lines = hist.map(m => {
+                    const who = m.role === 'self' ? selfName : cName;
+                    if (m.type === 'image') return `  ${who}：[图片]`;
+                    if (m.type === 'voice') return `  ${who}：[语音] ${m.text || ''}`;
+                    if (m.type === 'sticker') return `  ${who}：[表情:${m.desc || ''}]`;
+                    if (m.type === 'transfer') return `  ${who}：[转账 ${m.amount || ''}]`;
+                    if (m.type === 'location') return `  ${who}：[定位 ${m.locationName || ''}]`;
+                    if (m.type === 'call') return `  ${who}：[${m.summaryLabel || '通话记录'}]`;
+                    return `  ${who}：${m.text || ''}`;
+                }).join('\n');
+                blocks.push(`· 与「${cName}」的近期私聊：\n${lines}`);
+            });
+
+            if (blocks.length === 0) return '';
+            return `\n【跨室通鉴 · 部分成员与主人的近期单聊背景（重要克制准则：仅作自然背景认知，严禁因为有这些记录就在群里主动反复重提或当众复述私聊内容；除非话题自然牵连，否则请专注眼前群聊）】:\n${blocks.join('\n')}`;
         }
 
         window.requestGroupAiResponse = async function() {
@@ -26163,25 +26379,26 @@ ${blockedNote}
                 return;
             }
 
+            const minS = Math.max(1, Math.min(eligibleIds.length, parseInt(grp.minSpeakers) || 1));
+            const maxS = Math.max(minS, Math.min(eligibleIds.length, parseInt(grp.maxSpeakers) || 3));
+
             if (!groupHistories[targetGid]) groupHistories[targetGid] = [];
             const validHistory = groupHistories[targetGid].filter(m => m && m.type !== 'typing');
 
-            // 1. 挑选本轮可能开口回复的几位群成员
-            const pickedIds = pickResponsiveMembersForGroup(grp, eligibleIds, validHistory);
-
-            // 2. 若近期存在尚未领完的拼手气红包，让本轮活跃成员先随机拼手气开抢（严格受剩余份数限制）
+            // 若近期存在尚未领完的拼手气红包，按剩余份数随机让未禁言成员开抢
             const recentOpenRp = [...validHistory].reverse().slice(0, 6).find(m =>
                 m.type === 'redpacket' && Array.isArray(m.remainingShares) && m.remainingShares.length > 0
             );
             const rpGrabEvents = [];
             if (recentOpenRp) {
-                const grabPool = [...pickedIds];
+                const grabPool = [...eligibleIds];
                 for (let i = grabPool.length - 1; i > 0; i--) {
                     const j = Math.floor(Math.random() * (i + 1));
                     [grabPool[i], grabPool[j]] = [grabPool[j], grabPool[i]];
                 }
-                for (const cid of grabPool) {
-                    if (recentOpenRp.remainingShares.length === 0) break;
+                const grabLimit = Math.min(recentOpenRp.remainingShares.length, maxS);
+                for (let k = 0; k < grabPool.length && rpGrabEvents.length < grabLimit; k++) {
+                    const cid = grabPool[k];
                     const rec = claimOneRedPacketShare(recentOpenRp, cid, getCharDisplayName(cid));
                     if (rec) {
                         const senderTxt = recentOpenRp.role === 'self'
@@ -26207,27 +26424,28 @@ ${blockedNote}
             const selfName = activePersona ? activePersona.name : '我';
             const ownerName = grp.ownerId === 'self' ? selfName : getCharDisplayName(grp.ownerId);
 
-            // 汇总选中角色的人设与各自有效记忆
-            const pickedProfiles = pickedIds.map(cid => {
-                const ch = characterList.find(c => c.id === cid);
-                const memTxt = typeof buildActiveMemoryPrompt === 'function' ? buildActiveMemoryPrompt(cid, validHistory) : '';
-                const isOwnerTag = grp.ownerId === cid ? '（本群群主）' : '';
-                return `【成员：${getCharDisplayName(cid)}${isOwnerTag}】\n- 人设：${ch?.desc || '保持自然鲜明的个人性格与说话方式。'}${memTxt ? '\n- 专属记忆：\n' + memTxt : ''}`;
-            }).join('\n\n');
+            // 按当前群设置决定挑人方式：'ai' 自主挑人 | 'random' 随机挑选
+            const speakerMode = grp.speakerMode === 'random' ? 'random' : 'ai';
+            const activeCandidateIds = speakerMode === 'random'
+                ? pickRandomMembersForGroup(grp, eligibleIds, validHistory, minS, maxS)
+                : eligibleIds;
+
+            window.__inGroupAiRequest = true;
+            let allCandidateProfiles = '';
+            try {
+                allCandidateProfiles = activeCandidateIds.map(cid => {
+                    const ch = characterList.find(c => c.id === cid);
+                    const memTxt = typeof buildActiveMemoryPrompt === 'function' ? buildActiveMemoryPrompt(cid, validHistory) : '';
+                    const isOwnerTag = grp.ownerId === cid ? '（本群群主）' : '';
+                    return `【候选成员：${getCharDisplayName(cid)}${isOwnerTag}】\n- 人设：${ch?.desc || '保持自然鲜明的个人性格与说话方式。'}${memTxt ? '\n- 专属记忆：\n' + memTxt : ''}`;
+                }).join('\n\n');
+            } finally {
+                window.__inGroupAiRequest = false;
+            }
 
             const mutedNames = [...mutedSet].filter(id => validMembers.includes(id)).map(getCharDisplayName);
-            const otherMemberNames = validMembers.map(cid => {
-                const n = getCharDisplayName(cid);
-                const tags = [];
-                if (grp.ownerId === cid) tags.push('群主');
-                if (mutedSet.has(cid)) tags.push('已禁言');
-                return tags.length ? `${n}(${tags.join('/')})` : n;
-            }).join('、');
-
-            // 汇总当前群聊可触发的全局世界书
-            const wbResult = typeof evaluateWorldbookForChat === 'function'
-                ? evaluateWorldbookForChat(null, validHistory)
-                : { beforeChar: '', afterChar: '', depthInjections: [] };
+            const wbResult = evaluateWorldbookForGroupMembers(activeCandidateIds, validHistory);
+            const bridgedSingleTxt = buildBridgedSingleContextForGroup(grp, selfName);
 
             let stickerRule = '';
             if (Array.isArray(globalStickers) && globalStickers.length > 0) {
@@ -26236,32 +26454,41 @@ ${blockedNote}
             }
 
             const rpContextTip = rpGrabEvents.length > 0
-                ? `\n【刚刚发生的抢红包结果（请对应角色在发言中自然提及自己抢到的金额或没抢到的心情）】：\n- ${rpGrabEvents.join('\n- ')}${recentOpenRp.remainingShares.length === 0 ? '\n- 该红包已被全部领完。' : `\n- 红包还剩 ${recentOpenRp.remainingShares.length} 份。`}`
+                ? `\n【刚刚发生的抢红包结果（请对应角色在发言中自然提及）】：\n- ${rpGrabEvents.join('\n- ')}${recentOpenRp.remainingShares.length === 0 ? '\n- 该红包已被全部领完。' : `\n- 红包还剩 ${recentOpenRp.remainingShares.length} 份。`}`
                 : '';
+
+            const candidateHeader = speakerMode === 'random'
+                ? '【本轮已抽定发言的群成员（仅允许以下成员发言）】：'
+                : '【本群全部可发言候选成员（请由你根据当下话题、@点名、人物关系与性格，自主决定本轮谁最适合开口）】：';
+
+            const speakerCountRule = speakerMode === 'random'
+                ? `1. 本轮请安排上方已抽定的 ${activeCandidateIds.length} 位成员依次或穿插发言，总计输出 ${activeCandidateIds.length}~${Math.max(activeCandidateIds.length + 1, activeCandidateIds.length * 2)} 条简短自然的群聊消息。`
+                : `1. 本轮请由你自主挑选 **最少 ${minS} 位、最多 ${maxS} 位** 最合适的角色发言（严禁超过 ${maxS} 位不同角色，避免群聊杂乱）；总计输出 ${minS}~${Math.max(minS + 1, maxS * 2)} 条简短自然的群聊消息。`;
 
             const systemPrompt = `
 ${wbResult.beforeChar ? '【世界书 · 前置法则】:\n' + wbResult.beforeChar + '\n\n' : ''}你正在导演一个名为「${grp.name}」的多人实时聊天群。
 【群室概况】：
 - 群主：${ownerName}
-- 全部群成员：${selfName}（主人）、${otherMemberNames}
 ${mutedNames.length > 0 ? `- 已被禁言成员（绝对不可发言）：${mutedNames.join('、')}` : ''}
 ${grp.notice ? `- 群公告/场景：${grp.notice}` : ''}
 - 主人面具设定：${selfName}（${activePersona?.desc || '群内核心成员'}）
 ${wbResult.afterChar ? '\n【世界书 · 设定补充】:\n' + wbResult.afterChar : ''}
 
-【本轮将开口发言的候选角色（请精准贴合各自语气，互相之间可自然接话、吐槽或附和，不要千篇一律）】：
-${pickedProfiles}
+${candidateHeader}
+${allCandidateProfiles}
+${bridgedSingleTxt}
 ${rpContextTip}
 
-【严格输出格式要求】：
-1. 本轮请安排上述候选角色中的 ${pickedIds.length} 位（总计 2~${Math.max(3, pickedIds.length * 2)} 条简短手机群聊气泡）自然对话。
+【严格人数与输出格式要求】：
+${speakerCountRule}
 2. 每一条消息必须独占一行，且严格以「角色称谓:::消息内容」开头（使用三个英文冒号 ::: 分隔）。
    示例：
-   ${getCharDisplayName(pickedIds[0])}:::刚才那句话可算说到点子上了。
-   ${pickedIds[1] ? getCharDisplayName(pickedIds[1]) + ':::我刚点开就晚了一步。' : ''}
+   ${getCharDisplayName(eligibleIds[0])}:::刚才那句话可算说到点子上了。
+   ${eligibleIds[1] ? getCharDisplayName(eligibleIds[1]) + ':::我刚点开就晚了一步。' : ''}
 3. 角色名必须严格使用上面给出的准确称谓；禁止输出任何旁白解释、序号或系统前缀。
 4. 若某位角色想发语音条，可写成：角色称谓:::[VOICE:要说的口语内容]${stickerRule}
-5. 角色也可以偶尔在群里发拼手气红包，格式：角色称谓:::[REDPACKET:总金额|份数|留言]
+5. 角色可偶尔在群里发拼手气红包：角色称谓:::[REDPACKET:总金额|份数|留言]
+6. 【群转私聊能力】：若某位角色在群聊过程中有不方便当众说的悄悄话，想偷偷跑到单聊窗口私聊主人，可额外输出一行：角色称谓:::[DM:你想私下对主人说的话]（不要滥用，仅在确有私下想说的话时自然触发）。
 `.trim();
 
             const ctxLimit = Math.max(5, parseInt(grp.contextCount) || 25);
@@ -26293,8 +26520,15 @@ ${rpContextTip}
                 } else if (m.type === 'voice') txt = `[语音] "${m.text || ''}"`;
                 else if (m.type === 'sticker') txt = `[表情包：${m.desc || ''}]`;
                 else if (m.type === 'location') txt = `[共享定位：${m.locationName || ''}]`;
-                else if (m.type === 'call') txt = `[与 ${m.targetName || '成员'} 通话记录：${m.summaryLabel || ''}]`;
-                else txt = (m.quote ? `[引用：${m.quote}] ` : '') + (m.text || '');
+                else if (m.type === 'call') {
+                    const cTarget = m.targetName || getCharDisplayName(m.targetId);
+                    if (m.status === 'completed' && Array.isArray(m.transcript) && m.transcript.length > 0) {
+                        const sub = m.transcript.map(t => `${t.role === 'self' ? selfName : cTarget}：${t.text}`).join(' / ');
+                        txt = `[与 ${cTarget} 通话实录 · ${m.summaryLabel || ''}] ${sub}`;
+                    } else {
+                        txt = `[与 ${cTarget} 通话记录：${m.summaryLabel || ''}]`;
+                    }
+                } else txt = (m.quote ? `[引用：${m.quote}] ` : '') + (m.text || '');
 
                 messagesPayload.push({
                     role: m.role === 'self' ? 'user' : 'assistant',
@@ -26311,8 +26545,8 @@ ${rpContextTip}
             groupHistories[targetGid].push({
                 id: typingId,
                 role: 'target',
-                senderId: pickedIds[0],
-                senderName: pickedIds.map(getCharDisplayName).slice(0, 2).join('、') + (pickedIds.length > 2 ? ' 等' : ''),
+                senderId: eligibleIds[0],
+                senderName: '群成员正在输入',
                 type: 'typing'
             });
             if (currentGroupId === targetGid) renderGroupStream();
@@ -26363,17 +26597,13 @@ ${rpContextTip}
                 }
 
                 groupHistories[targetGid] = (groupHistories[targetGid] || []).filter(m => m.id !== typingId);
-
                 if (!meta.text) throw new Error('模型未返回群聊正文');
 
-                // 按行解析「角色称谓:::消息内容」
-                const lines = meta.text
-                    .split(/\n+/)
-                    .map(s => s.trim())
-                    .filter(Boolean);
-
+                const lines = meta.text.split(/\n+/).map(s => s.trim()).filter(Boolean);
                 const parsedEvents = [];
-                let lastSpeakerId = pickedIds[0];
+                const dmEvents = [];
+                const spokenSpeakerSet = new Set();
+                let lastSpeakerId = eligibleIds[0];
 
                 lines.forEach(rawLine => {
                     let speakerId = null;
@@ -26399,11 +26629,22 @@ ${rpContextTip}
                         contentStr = rawLine;
                     }
                     if (!contentStr || mutedSet.has(speakerId)) return;
+
+                    // 严格卡死发言人数上限 maxS，超出范围的额外角色直接过滤
+                    if (!spokenSpeakerSet.has(speakerId) && spokenSpeakerSet.size >= maxS) {
+                        return;
+                    }
+                    spokenSpeakerSet.add(speakerId);
                     lastSpeakerId = speakerId;
 
-                    // 支持单行内再按 ||| 拆分短句
                     const segs = contentStr.split('|||').map(x => x.trim()).filter(Boolean);
                     segs.forEach(seg => {
+                        // 捕获群聊中途跑去单聊的私信 [DM:...]
+                        const dmM = seg.match(/^\[DM[:：]([\s\S]*?)\]$/i);
+                        if (dmM && dmM[1].trim()) {
+                            dmEvents.push({ charId: speakerId, text: dmM[1].trim() });
+                            return;
+                        }
                         const voiceM = seg.match(/^\[VOICE[:：](.*?)\]$/s);
                         if (voiceM) {
                             parsedEvents.push({ senderId: speakerId, type: 'voice', text: voiceM[1].trim() });
@@ -26442,7 +26683,6 @@ ${rpContextTip}
                     });
                 });
 
-                // 模拟群内角色错落有致地接连发言
                 for (let i = 0; i < parsedEvents.length; i++) {
                     await new Promise(r => setTimeout(r, i === 0 ? 280 : 620));
                     const ev = parsedEvents[i];
@@ -26464,6 +26704,28 @@ ${rpContextTip}
                         renderGroupStream();
                     }
                 }
+
+                // 若有角色在群聊中途跑去单聊私信主人，落盘至其单聊记录并弹出顶部消息弹条
+                for (let j = 0; j < dmEvents.length; j++) {
+                    const dm = dmEvents[j];
+                    if (!chatHistories[dm.charId]) chatHistories[dm.charId] = [];
+                    const blockedMark = typeof isCharBlocked === 'function' ? isCharBlocked(dm.charId) : false;
+                    const dmMsg = {
+                        id: 'm_dm_' + Date.now() + '_' + j,
+                        role: 'target',
+                        type: 'text',
+                        text: dm.text,
+                        blockedMark,
+                        timestamp: Date.now()
+                    };
+                    chatHistories[dm.charId].push(dmMsg);
+                    if (typeof markCharInteraction === 'function') markCharInteraction(dm.charId);
+                    saveChatToStorage();
+                    if (typeof showGlobalMessageToast === 'function') {
+                        showGlobalMessageToast(dm.charId, dmMsg, blockedMark);
+                    }
+                }
+
                 renderGroupConclavesList();
             } catch (err) {
                 groupHistories[targetGid] = (groupHistories[targetGid] || []).filter(m => m.id !== typingId);
@@ -26485,29 +26747,46 @@ ${rpContextTip}
             openChatFromToast.__withGroupClose = true;
         }
 
-        // ================= 10. 群聊「拾萃总结」与「尺素封存」桥接 =================
-        window.__DossierSummaryMode = 'single'; // 'single' | 'group'
+        // ================= 10. 群聊「拾萃总结」「尺素封存」「通话与跨室互通」统一桥接 =================
+        window.__DossierSummaryMode = 'single';
 
         window.__DossierGroupBridge = {
+            getActiveCallGroupId() {
+                return activeGroupCallOriginId;
+            },
             getCurrentGroupInfo() {
                 const grp = getCurrentGroup();
-                if (!grp) return null;
-                return {
-                    id: grp.id,
-                    name: grp.name || '聚落会商',
-                    memberIds: [...(grp.memberIds || [])]
-                };
+                return grp ? { ...grp } : null;
+            },
+            getGroupInfoById(gid) {
+                const grp = groupList.find(g => g.id === gid);
+                return grp ? { ...grp } : null;
             },
             getGroupNameById(gid) {
                 const grp = groupList.find(g => g.id === gid);
                 return grp ? grp.name : null;
             },
             getAllGroups() {
-                return groupList.map(g => ({ id: g.id, name: g.name || '聚落会商' }));
+                return groupList.map(g => ({
+                    id: g.id,
+                    name: g.name || '聚落会商',
+                    memberIds: [...(g.memberIds || [])]
+                }));
             },
             getCurrentGroupMessages() {
                 if (!currentGroupId) return [];
                 return (groupHistories[currentGroupId] || []).filter(m => m && m.type !== 'typing');
+            },
+            getGroupMessagesById(gid) {
+                if (!gid) return [];
+                return (groupHistories[gid] || []).filter(m => m && m.type !== 'typing');
+            },
+            updateCurrentGroupBridge(enabled, count, charIds) {
+                const grp = getCurrentGroup();
+                if (!grp) return;
+                grp.bridgeSingleEnabled = Boolean(enabled);
+                grp.bridgeSingleCount = Math.max(1, Math.min(100, parseInt(count) || 10));
+                grp.bridgeSingleCharIds = Array.isArray(charIds) ? [...charIds] : [];
             }
         };
 
@@ -26711,6 +26990,334 @@ ${rpContextTip}
             await DossierDB.init();
             await hydrateGroupsFromStorage();
         })();
+    })();
+    </script>
+<!-- ================= 群聊通话上下文隔离 & 单群跨室互通折叠控制 ================= -->
+    <script>
+    (function installCallIsolationAndContextBridge() {
+        let singleSelectedBridgeGroupIds = [];
+        let groupSelectedBridgeCharIds = [];
+
+        function escHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // 1. 通用折叠栏展开 / 收起
+        window.toggleBridgeFoldPanel = function(panelId, arrowId) {
+            const panel = document.getElementById(panelId);
+            const arrow = document.getElementById(arrowId);
+            if (!panel) return;
+            const willOpen = !panel.classList.contains('open');
+            panel.classList.toggle('open', willOpen);
+            if (arrow) arrow.innerText = willOpen ? '▴' : '▾';
+        };
+
+        // ================= 2. 单聊设置：读取群聊记录 UI 与保存 =================
+        function renderSingleBridgeGroupFoldList() {
+            const fold = document.getElementById('cfg-bridge-grp-fold');
+            const summaryEl = document.getElementById('cfg-bridge-grp-summary');
+            if (!fold) return;
+
+            const allGroups = window.__DossierGroupBridge?.getAllGroups?.() || [];
+            singleSelectedBridgeGroupIds = singleSelectedBridgeGroupIds.filter(gid => allGroups.some(g => g.id === gid));
+
+            if (summaryEl) {
+                summaryEl.innerText = `勾选要读取的群聊（已选 ${singleSelectedBridgeGroupIds.length} 个）`;
+            }
+
+            fold.innerHTML = '';
+            if (allGroups.length === 0) {
+                fold.innerHTML = `<span style="grid-column:span 2; text-align:center; padding:10px 0; font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted);">暂无可勾选的群聊</span>`;
+                return;
+            }
+
+            allGroups.forEach(g => {
+                const isSel = singleSelectedBridgeGroupIds.includes(g.id);
+                const chip = document.createElement('div');
+                chip.className = `bridge-check-chip ${isSel ? 'selected' : ''}`;
+                chip.innerHTML = `<span class="bridge-check-dot"></span><span class="bridge-check-label">${escHtml(g.name)}</span>`;
+                chip.onclick = () => {
+                    const idx = singleSelectedBridgeGroupIds.indexOf(g.id);
+                    if (idx > -1) singleSelectedBridgeGroupIds.splice(idx, 1);
+                    else singleSelectedBridgeGroupIds.push(g.id);
+                    renderSingleBridgeGroupFoldList();
+                };
+                fold.appendChild(chip);
+            });
+        }
+
+        function refreshSingleBridgeGroupUI() {
+            const sw = document.getElementById('cfg-bridge-grp-switch');
+            const box = document.getElementById('cfg-bridge-grp-box');
+            const tip = document.getElementById('cfg-bridge-grp-tip');
+            const on = Boolean(sw && sw.classList.contains('active'));
+            if (box) box.classList.toggle('active', on);
+            if (tip) {
+                tip.innerText = on
+                    ? '已开启 · 单聊将作为背景知晓所选群聊的近期动态'
+                    : '已关闭 · 单聊与群聊记忆彼此独立';
+            }
+        }
+
+        window.toggleSingleBridgeGroupSwitch = function() {
+            const sw = document.getElementById('cfg-bridge-grp-switch');
+            if (!sw) return;
+            sw.classList.toggle('active');
+            refreshSingleBridgeGroupUI();
+            if (sw.classList.contains('active')) renderSingleBridgeGroupFoldList();
+        };
+
+        const _origTriggerChatCfg = triggerChatSettings;
+        triggerChatSettings = function() {
+            _origTriggerChatCfg();
+            const target = characterList.find(c => c.id === currentChatCharId);
+            const cfg = target?.chatConfig || {};
+
+            const sw = document.getElementById('cfg-bridge-grp-switch');
+            const cnt = document.getElementById('cfg-bridge-grp-count');
+            const fold = document.getElementById('cfg-bridge-grp-fold');
+            const arrow = document.getElementById('cfg-bridge-grp-arrow');
+
+            if (sw) sw.classList.toggle('active', Boolean(cfg.bridgeGroupEnabled));
+            if (cnt) cnt.value = Math.max(1, Math.min(100, parseInt(cfg.bridgeGroupCount) || 10));
+            singleSelectedBridgeGroupIds = Array.isArray(cfg.bridgeGroupIds) ? [...cfg.bridgeGroupIds] : [];
+
+            if (fold) fold.classList.remove('open');
+            if (arrow) arrow.innerText = '▾';
+            refreshSingleBridgeGroupUI();
+            renderSingleBridgeGroupFoldList();
+        };
+
+        const _origSaveChatCfg = saveCurrentChatSettings;
+        saveCurrentChatSettings = async function() {
+            const target = characterList.find(c => c.id === currentChatCharId);
+            const enabled = Boolean(document.getElementById('cfg-bridge-grp-switch')?.classList.contains('active'));
+            const count = Math.max(1, Math.min(100, parseInt(document.getElementById('cfg-bridge-grp-count')?.value) || 10));
+            const selectedIds = [...singleSelectedBridgeGroupIds];
+
+            await _origSaveChatCfg();
+            if (target && target.chatConfig) {
+                target.chatConfig.bridgeGroupEnabled = enabled;
+                target.chatConfig.bridgeGroupCount = count;
+                target.chatConfig.bridgeGroupIds = selectedIds;
+                await saveCharactersToStorage();
+            }
+        };
+
+        // 单聊请求时，自动把勾选的群聊近期记录注入角色背景认知（附带严禁反复重提准则）
+        const _origBuildMemPrompt = buildActiveMemoryPrompt;
+        buildActiveMemoryPrompt = function(charId, historyList = []) {
+            const baseMem = _origBuildMemPrompt(charId, historyList);
+            if (window.__inGroupAiRequest) return baseMem;
+            if (typeof voiceCallState !== 'undefined' && voiceCallState.active) return baseMem;
+            if (typeof videoCallState !== 'undefined' && videoCallState.active) return baseMem;
+
+            const target = characterList.find(c => c.id === charId);
+            const cfg = target?.chatConfig;
+            if (!cfg || !cfg.bridgeGroupEnabled || !Array.isArray(cfg.bridgeGroupIds) || cfg.bridgeGroupIds.length === 0) {
+                return baseMem;
+            }
+
+            const limit = Math.max(1, Math.min(100, parseInt(cfg.bridgeGroupCount) || 10));
+            const activeP = getEffectivePersonaForChar(charId);
+            const selfName = activeP ? activeP.name : '用户';
+            const blocks = [];
+
+            cfg.bridgeGroupIds.forEach(gid => {
+                const gName = window.__DossierGroupBridge?.getGroupNameById?.(gid);
+                const gMsgs = window.__DossierGroupBridge?.getGroupMessagesById?.(gid) || [];
+                if (!gName || gMsgs.length === 0) return;
+
+                const lines = gMsgs.slice(-limit).map(m => {
+                    if (m.type === 'system') return `  [群动态] ${m.text || ''}`;
+                    const who = m.role === 'self' ? selfName : (m.senderName || '群成员');
+                    if (m.type === 'redpacket') return `  ${who}：[拼手气红包 ¥${Number(m.totalAmount || 0).toFixed(2)} · ${m.note || ''}]`;
+                    if (m.type === 'image') return `  ${who}：[图片]`;
+                    if (m.type === 'voice') return `  ${who}：[语音] ${m.text || ''}`;
+                    if (m.type === 'sticker') return `  ${who}：[表情:${m.desc || ''}]`;
+                    if (m.type === 'location') return `  ${who}：[定位:${m.locationName || ''}]`;
+                    if (m.type === 'call') return `  ${who}：[${m.summaryLabel || '群内通话'}]`;
+                    return `  ${who}：${m.text || ''}`;
+                }).join('\n');
+
+                blocks.push(`· 群聊「${gName}」近期片段：\n${lines}`);
+            });
+
+            if (blocks.length === 0) return baseMem;
+            const bridgeBlock = `\n【跨室通鉴 · 近期群聊背景（重要克制准则：仅作为你的自然背景记忆，严禁在单聊中因为看到这些记录就主动反复重提或复述群里的事；除非对方先提起或语境确有自然关联，否则请专注眼前的私下对话）】:\n${blocks.join('\n')}`;
+            return baseMem ? `${baseMem}\n${bridgeBlock}` : bridgeBlock;
+        };
+
+        // ================= 3. 群聊设置：读取单聊记录 UI 与保存 =================
+        function renderGroupBridgeSingleFoldList() {
+            const fold = document.getElementById('grp-bridge-single-fold');
+            const summaryEl = document.getElementById('grp-bridge-single-summary');
+            const grp = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
+            if (!fold || !grp) return;
+
+            const memberChars = (grp.memberIds || [])
+                .map(cid => characterList.find(c => c.id === cid))
+                .filter(Boolean);
+
+            groupSelectedBridgeCharIds = groupSelectedBridgeCharIds.filter(cid => memberChars.some(c => c.id === cid));
+
+            if (summaryEl) {
+                summaryEl.innerText = `勾选要读取单聊的角色（已选 ${groupSelectedBridgeCharIds.length} 位）`;
+            }
+
+            fold.innerHTML = '';
+            if (memberChars.length === 0) {
+                fold.innerHTML = `<span style="grid-column:span 2; text-align:center; padding:10px 0; font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted);">当前群内暂无角色成员</span>`;
+                return;
+            }
+
+            memberChars.forEach(ch => {
+                const isSel = groupSelectedBridgeCharIds.includes(ch.id);
+                const label = (ch.chatConfig && ch.chatConfig.alias && ch.chatConfig.alias.trim()) ? ch.chatConfig.alias.trim() : ch.name;
+                const chip = document.createElement('div');
+                chip.className = `bridge-check-chip ${isSel ? 'selected' : ''}`;
+                chip.innerHTML = `<span class="bridge-check-dot"></span><span class="bridge-check-label">${escHtml(label)}</span>`;
+                chip.onclick = () => {
+                    const idx = groupSelectedBridgeCharIds.indexOf(ch.id);
+                    if (idx > -1) groupSelectedBridgeCharIds.splice(idx, 1);
+                    else groupSelectedBridgeCharIds.push(ch.id);
+                    renderGroupBridgeSingleFoldList();
+                };
+                fold.appendChild(chip);
+            });
+        }
+
+        function refreshGroupBridgeSingleUI() {
+            const sw = document.getElementById('grp-bridge-single-switch');
+            const box = document.getElementById('grp-bridge-single-box');
+            const tip = document.getElementById('grp-bridge-single-tip');
+            const on = Boolean(sw && sw.classList.contains('active'));
+            if (box) box.classList.toggle('active', on);
+            if (tip) {
+                tip.innerText = on
+                    ? '已开启 · 群聊将作为背景知晓所选角色的近期单聊'
+                    : '已关闭 · 群聊不读取成员私聊记录';
+            }
+        }
+
+        window.toggleGroupBridgeSingleSwitch = function() {
+            const sw = document.getElementById('grp-bridge-single-switch');
+            if (!sw) return;
+            sw.classList.toggle('active');
+            refreshGroupBridgeSingleUI();
+            if (sw.classList.contains('active')) renderGroupBridgeSingleFoldList();
+        };
+
+        const _origOpenGroupCfg = openGroupSettingsSubpage;
+        openGroupSettingsSubpage = function() {
+            _origOpenGroupCfg();
+            const grp = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
+            if (!grp) return;
+
+            const sw = document.getElementById('grp-bridge-single-switch');
+            const cnt = document.getElementById('grp-bridge-single-count');
+            const fold = document.getElementById('grp-bridge-single-fold');
+            const arrow = document.getElementById('grp-bridge-single-arrow');
+
+            if (sw) sw.classList.toggle('active', Boolean(grp.bridgeSingleEnabled));
+            if (cnt) cnt.value = Math.max(1, Math.min(100, parseInt(grp.bridgeSingleCount) || 10));
+            groupSelectedBridgeCharIds = Array.isArray(grp.bridgeSingleCharIds) ? [...grp.bridgeSingleCharIds] : [];
+
+            if (fold) fold.classList.remove('open');
+            if (arrow) arrow.innerText = '▾';
+            refreshGroupBridgeSingleUI();
+            renderGroupBridgeSingleFoldList();
+        };
+
+        const _origSaveGroupCfg = saveCurrentGroupSettings;
+        saveCurrentGroupSettings = async function() {
+            const enabled = Boolean(document.getElementById('grp-bridge-single-switch')?.classList.contains('active'));
+            const count = Math.max(1, Math.min(100, parseInt(document.getElementById('grp-bridge-single-count')?.value) || 10));
+            window.__DossierGroupBridge?.updateCurrentGroupBridge?.(enabled, count, groupSelectedBridgeCharIds);
+            return _origSaveGroupCfg();
+        };
+
+        // ================= 4. 群聊发起语音 / 视频通话时，上下文严格只读群聊记录 =================
+        if (typeof buildSharedCallPayload === 'function' && !buildSharedCallPayload.__withGroupIsolation) {
+            const _origBuildCallPayload = buildSharedCallPayload;
+            buildSharedCallPayload = function(target, currentTranscript, mode, frameDataUrl = null) {
+                const originGid = window.__DossierGroupBridge?.getActiveCallGroupId?.();
+                if (!originGid) {
+                    return _origBuildCallPayload(target, currentTranscript, mode, frameDataUrl);
+                }
+
+                const grp = window.__DossierGroupBridge.getGroupInfoById(originGid);
+                const grpMsgs = window.__DossierGroupBridge.getGroupMessagesById(originGid) || [];
+                const cfg = target.chatConfig || {};
+                const activePersona = getEffectivePersonaForChar(null);
+                const selfName = activePersona?.name || '用户';
+                const charName = cfg.alias || target.name;
+                const ctxLimit = Math.max(5, parseInt(grp?.contextCount) || 20);
+                const historyWindow = grpMsgs.slice(-ctxLimit);
+
+                const scanCombined = [
+                    ...historyWindow,
+                    ...(currentTranscript || []).map(t => ({ role: t.role, type: 'text', text: t.text }))
+                ];
+                const wbResult = evaluateWorldbookForChat(target.id, scanCombined);
+                const memoryInject = _origBuildMemPrompt(target.id, scanCombined);
+                const isVideo = mode === 'video';
+
+                const modeRules = isVideo
+                    ? `【群内视频通话准则】：\n1. ${frameDataUrl ? '对方摄像头已开启，附带了实时画面，请自然提及画面内容。' : '对方暂未开启摄像头。'}\n2. 这是你们从群聊「${grp?.name || '群室'}」中单独连线的实时视频电话，请以群聊近期语境为主自然口语对话（1~3句），不要与私聊混淆。`
+                    : `【群内语音通话准则】：\n1. 这是你们从群聊「${grp?.name || '群室'}」中单独连线的实时语音电话，请以群聊近期语境为主自然口语应答（1~3句），禁止使用 ||| 或 [VOICE] 等文本标签。`;
+
+                const sysPrompt = `
+${wbResult.beforeChar ? '【世界书 · 前置法则】:\n' + wbResult.beforeChar + '\n\n' : ''}[你正在扮演角色: ${target.name}，目前正在群聊「${grp?.name || '群室'}」中与【${selfName}】进行实时${isVideo ? '视频通话' : '语音通话'}]
+【角色深层设定准则】:
+${target.desc || '保持自然语调。'}
+${wbResult.afterChar ? '\n【世界书 · 设定补充】:\n' + wbResult.afterChar : ''}
+${memoryInject ? '\n【识海拾遗 · 专属记忆】:\n' + memoryInject : ''}
+【对方（主人）面具】：${selfName}（${activePersona?.desc || '群内核心成员'}）
+${modeRules}
+`.trim();
+
+                const payload = [{ role: 'system', content: sysPrompt }];
+                if (historyWindow.length > 0) {
+                    const grpDigest = historyWindow.map(m => {
+                        if (m.type === 'system') return `[群动态] ${m.text || ''}`;
+                        const who = m.role === 'self' ? selfName : (m.senderName || charName);
+                        if (m.type === 'redpacket') return `${who}：[拼手气红包 ¥${Number(m.totalAmount || 0).toFixed(2)} · ${m.note || ''}]`;
+                        if (m.type === 'voice') return `${who}：[语音] ${m.text || ''}`;
+                        if (m.type === 'image') return `${who}：[图片]`;
+                        if (m.type === 'sticker') return `${who}：[表情:${m.desc || ''}]`;
+                        if (m.type === 'location') return `${who}：[定位:${m.locationName || ''}]`;
+                        if (m.type === 'call') return `${who}：[${m.summaryLabel || '通话记录'}]`;
+                        return `${who}：${m.text || ''}`;
+                    }).join('\n');
+                    payload.push({ role: 'user', content: `【刚才群聊「${grp?.name || '群室'}」的近期记录（供本次通话参考）】:\n${grpDigest}` });
+                }
+
+                const tList = currentTranscript || [];
+                tList.forEach((t, idx) => {
+                    const isLatestSelf = (idx === tList.length - 1) && t.role === 'self';
+                    if (isVideo && isLatestSelf && frameDataUrl) {
+                        payload.push({
+                            role: 'user',
+                            content: [
+                                { type: 'text', text: `${t.text}\n（附：此刻视频通话中对方摄像头传来的实时画面）` },
+                                { type: 'image_url', image_url: { url: frameDataUrl, detail: 'auto' } }
+                            ]
+                        });
+                    } else {
+                        payload.push({ role: t.role === 'self' ? 'user' : 'assistant', content: t.text });
+                    }
+                });
+
+                applyWorldbookDepthInjections(payload, wbResult.depthInjections);
+                return payload;
+            };
+            buildSharedCallPayload.__withGroupIsolation = true;
+        }
     })();
     </script>
 </body>
