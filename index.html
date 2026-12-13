@@ -8483,6 +8483,646 @@
             opacity: 0;
             pointer-events: none;
         }
+        /* ================= 角色卡重塑：双面名刺 + 横向景深画廊 + 双视图名录 ================= */
+        .msg-top-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .msg-view-toggle-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(255, 255, 255, 0.36);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.68);
+            border-radius: 6px;
+            padding: 5px 9px;
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 8px;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+        .msg-view-toggle-btn:hover {
+            background: rgba(255, 255, 255, 0.68);
+            border-color: #ffffff;
+        }
+        .msg-view-toggle-btn svg {
+            width: 11px;
+            height: 11px;
+            stroke: currentColor;
+            stroke-width: 1.6;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* 画卡视图容器 */
+        #operatives-gallery-view {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        /* 横向景深画廊舞台 */
+        .folio-gallery-stage {
+            position: relative;
+            width: 100%;
+            height: 432px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            perspective: 1200px;
+            touch-action: pan-y;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .folio-track {
+            position: relative;
+            width: 268px;
+            height: 406px;
+        }
+
+        /* 单张卡片槽位（控制横向景深位姿） */
+        .folio-card-slot {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            perspective: 1200px;
+            transition:
+                transform 0.48s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.42s ease,
+                filter 0.42s ease;
+            pointer-events: none;
+        }
+        .folio-card-slot.state-active {
+            transform: translateX(0) scale(1);
+            opacity: 1;
+            z-index: 6;
+            filter: blur(0px);
+            pointer-events: auto;
+        }
+        .folio-card-slot.state-prev {
+            transform: translateX(-82%) scale(0.86);
+            opacity: 0.44;
+            z-index: 3;
+            filter: blur(1px);
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .folio-card-slot.state-next {
+            transform: translateX(82%) scale(0.86);
+            opacity: 0.44;
+            z-index: 3;
+            filter: blur(1px);
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .folio-card-slot.state-hidden-left {
+            transform: translateX(-142%) scale(0.76);
+            opacity: 0;
+            z-index: 1;
+        }
+        .folio-card-slot.state-hidden-right {
+            transform: translateX(142%) scale(0.76);
+            opacity: 0;
+            z-index: 1;
+        }
+
+        /* 3D 双面翻转核心层 */
+        .folio-card-flipper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            -webkit-transform-style: preserve-3d;
+            transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .folio-card-slot.is-flipped .folio-card-flipper {
+            transform: rotateY(180deg);
+        }
+
+        /* 正反双面共用的新中式清透磨砂名刺 */
+        .folio-face {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.34);
+            backdrop-filter: blur(20px) saturate(145%);
+            -webkit-backdrop-filter: blur(20px) saturate(145%);
+            border: 1px solid rgba(255, 255, 255, 0.72);
+            border-radius: 14px;
+            padding: 11px 12px;
+            display: flex;
+            flex-direction: column;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            box-shadow: none !important;
+        }
+        /* 内嵌极细装帧框线（呼应阅微/寸景的东方留白感） */
+        .folio-face::before {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border: 0.6px solid rgba(26, 26, 26, 0.08);
+            border-radius: 10px;
+            pointer-events: none;
+        }
+        .folio-front {
+            transform: rotateY(0deg) translateZ(1px);
+        }
+        .folio-back {
+            transform: rotateY(180deg) translateZ(1px);
+            background: rgba(252, 251, 248, 0.56);
+            gap: 10px;
+        }
+        .folio-card-slot.is-flipped .folio-front { pointer-events: none; }
+        .folio-card-slot:not(.is-flipped) .folio-back { pointer-events: none; }
+
+        /* 卡片顶部眉栏：序号分组 + 翻笺按钮 */
+        .folio-top-meta {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 0 2px 7px 2px;
+        }
+        .folio-index-tag {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            letter-spacing: 0.6px;
+            color: var(--ink-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .folio-flip-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            background: rgba(255, 255, 255, 0.42);
+            border: 1px solid rgba(26, 26, 26, 0.12);
+            border-radius: 12px;
+            padding: 2.5px 8px;
+            font-family: var(--font-sans);
+            font-size: 7px;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            color: var(--ink);
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        .folio-flip-btn:hover {
+            background: rgba(255, 255, 255, 0.82);
+            border-color: rgba(26, 26, 26, 0.28);
+        }
+        .folio-flip-btn svg {
+            width: 9.5px;
+            height: 9.5px;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            fill: none;
+        }
+
+        /* 正面：大比例竖向立绘取景窗 */
+        .folio-portrait-frame {
+            position: relative;
+            z-index: 2;
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.20);
+            border: 1px solid rgba(255, 255, 255, 0.56);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+        }
+        .folio-portrait-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+            transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .folio-portrait-frame:hover img {
+            transform: scale(1.025);
+        }
+        .folio-portrait-frame.has-img img { display: block; }
+        .folio-portrait-frame.has-img .folio-empty-state { display: none; }
+
+        /* 立绘四角纤细取景角标 */
+        .folio-corner {
+            position: absolute;
+            width: 7px;
+            height: 7px;
+            border-color: rgba(26, 26, 26, 0.28);
+            border-style: solid;
+            pointer-events: none;
+            z-index: 3;
+        }
+        .folio-portrait-frame.has-img .folio-corner {
+            border-color: rgba(255, 255, 255, 0.72);
+        }
+        .folio-corner.tl { top: 7px; left: 7px; border-width: 1px 0 0 1px; }
+        .folio-corner.tr { top: 7px; right: 7px; border-width: 1px 1px 0 0; }
+        .folio-corner.bl { bottom: 7px; left: 7px; border-width: 0 0 1px 1px; }
+        .folio-corner.br { bottom: 7px; right: 7px; border-width: 0 1px 1px 0; }
+
+        .folio-empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+        .folio-empty-state svg {
+            width: 24px;
+            height: 24px;
+            stroke: var(--ink-muted);
+            stroke-width: 1.15;
+            fill: none;
+            opacity: 0.55;
+        }
+        .folio-empty-state span {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            letter-spacing: 0.9px;
+            color: var(--ink-muted);
+            opacity: 0.78;
+        }
+
+        /* 正面底部：雅致名帖签 + 一行留白语 */
+        .folio-front-footer {
+            position: relative;
+            z-index: 2;
+            padding: 10px 4px 2px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            text-align: center;
+        }
+        .folio-front-name {
+            font-family: var(--font-serif);
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--ink);
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .folio-front-sub {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: var(--ink-muted);
+            max-width: 96%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            opacity: 0.85;
+        }
+        .folio-status-chip {
+            font-family: var(--font-sans);
+            font-size: 6.5px;
+            font-weight: 600;
+            color: #9e443b;
+            border: 1px solid rgba(158, 68, 59, 0.35);
+            padding: 0.5px 5px;
+            border-radius: 8px;
+            margin-left: 4px;
+            vertical-align: middle;
+        }
+
+        /* 背面：名刺档案详览 */
+        .folio-back-header {
+            position: relative;
+            z-index: 2;
+            padding: 2px 2px 8px 2px;
+            border-bottom: 1px dashed rgba(26, 26, 26, 0.12);
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .folio-back-name {
+            font-family: var(--font-serif);
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: var(--ink);
+        }
+        .folio-back-sector {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: var(--ink-muted);
+        }
+        .folio-metrics-grid {
+            position: relative;
+            z-index: 2;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+        .folio-metric-box {
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.48);
+            border: 1px solid rgba(26, 26, 26, 0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .folio-metric-label {
+            font-family: var(--font-sans);
+            font-size: 7px;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            color: var(--ink-muted);
+        }
+        .folio-metric-val {
+            font-family: var(--font-typewriter);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .folio-back-synopsis {
+            position: relative;
+            z-index: 2;
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            scrollbar-width: none;
+            padding: 8px 2px;
+            border-top: 1px dashed rgba(26, 26, 26, 0.10);
+            border-bottom: 1px dashed rgba(26, 26, 26, 0.10);
+            font-family: var(--font-typewriter);
+            font-size: 8.2px;
+            line-height: 1.72;
+            color: #3f3d39;
+            white-space: pre-wrap;
+        }
+        .folio-back-synopsis::-webkit-scrollbar { display: none; }
+
+        .folio-back-actions {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            gap: 6px;
+            padding-top: 2px;
+        }
+        .folio-act-primary {
+            flex: 1.3;
+            background: rgba(26, 26, 26, 0.86);
+            border: 1px solid rgba(26, 26, 26, 0.86);
+            border-radius: 8px;
+            color: #ffffff;
+            font-family: var(--font-sans);
+            font-size: 8.5px;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            padding: 8px 0;
+            cursor: pointer;
+            transition: background 0.18s ease;
+        }
+        .folio-act-primary:hover { background: #000000; }
+        .folio-act-line {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.56);
+            border: 1px solid rgba(26, 26, 26, 0.16);
+            border-radius: 8px;
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 8.5px;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            padding: 8px 0;
+            cursor: pointer;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        .folio-act-line:hover {
+            background: #ffffff;
+            border-color: var(--ink);
+        }
+
+        /* 画廊底部极细线条刻度进度条 */
+        .folio-indicator-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            width: 240px;
+            padding: 2px 0;
+        }
+        .folio-nav-arrow {
+            background: none;
+            border: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--ink-muted);
+            cursor: pointer;
+            transition: color 0.18s ease, background 0.18s ease;
+        }
+        .folio-nav-arrow:hover {
+            color: var(--ink);
+            background: rgba(255, 255, 255, 0.45);
+        }
+        .folio-nav-arrow svg {
+            width: 13px;
+            height: 13px;
+            stroke: currentColor;
+            stroke-width: 1.6;
+            fill: none;
+        }
+        .folio-progress-meta {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+            color: var(--ink-muted);
+            letter-spacing: 0.6px;
+        }
+        .folio-progress-track {
+            flex: 1;
+            height: 1.5px;
+            background: rgba(26, 26, 26, 0.14);
+            border-radius: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+        .folio-progress-thumb {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            background: var(--ink);
+            border-radius: 2px;
+            transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* ================= 素笺名录 · 极简列表视图 ================= */
+        #operatives-list-view {
+            display: none;
+            flex-direction: column;
+            gap: 9px;
+            width: 100%;
+            padding-top: 2px;
+            padding-bottom: 18px;
+        }
+        #operatives-list-view.active {
+            display: flex;
+        }
+        .roster-item-card {
+            background: rgba(255, 255, 255, 0.34);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            border: 1px solid rgba(255, 255, 255, 0.66);
+            border-radius: 12px;
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+        }
+        .roster-item-card:hover {
+            background: rgba(255, 255, 255, 0.62);
+            border-color: #ffffff;
+            transform: translateX(2px);
+        }
+        .roster-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .roster-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .roster-avatar svg {
+            width: 19px;
+            height: 19px;
+            stroke: var(--ink-muted);
+            stroke-width: 1.3;
+            fill: none;
+        }
+        .roster-main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .roster-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .roster-name-wrap {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            min-width: 0;
+        }
+        .roster-name {
+            font-family: var(--font-sans);
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .roster-sector-pill {
+            font-family: var(--font-typewriter);
+            font-size: 6.5px;
+            color: var(--ink-muted);
+            border: 1px solid rgba(26, 26, 26, 0.12);
+            border-radius: 8px;
+            padding: 0.5px 5px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .roster-time {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            color: var(--ink-muted);
+            opacity: 0.78;
+            flex-shrink: 0;
+        }
+        .roster-preview {
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+            color: var(--ink-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .roster-quick-ops {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .roster-icon-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.45);
+            border: 1px solid rgba(26, 26, 26, 0.10);
+            color: var(--ink-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+        }
+        .roster-icon-btn:hover {
+            background: #ffffff;
+            color: var(--ink);
+            border-color: rgba(26, 26, 26, 0.28);
+        }
+        .roster-icon-btn svg {
+            width: 13px;
+            height: 13px;
+            stroke: currentColor;
+            stroke-width: 1.5;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
     </style>
 </head>
 <body>
@@ -8633,9 +9273,6 @@
                 <div class="pure-bubbles-stream">
                     <!-- 对话气泡 1 (角色方) -->
                     <div class="pure-bubble-row incoming">
-                        <div class="pure-bubble-avatar">
-                            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
-                        </div>
                         <div class="pure-bubble-content">
                             <div class="pure-bubble-name">VERITAS</div>
                             <div class="pure-bubble-msg">“若见浮云遮望眼，便知清风正当时。”</div>
@@ -8700,45 +9337,53 @@
             <section class="view-panel" id="view-messages">
                 <!-- 顶栏公文头条 -->
                 <div class="msg-top-bar">
-                    <span class="msg-bar-title">ARCHIVE CHANNELS // 讯息名册</span>
-                    <button class="msg-create-btn" id="msg-master-add-btn" onclick="openCharacterEditor()">
-                        + NEW CONTACT
-                    </button>
+                    <span class="msg-bar-title">讯息名册 // ARCHIVE CHANNELS</span>
+                    <div class="msg-top-actions">
+                        <button type="button" class="msg-view-toggle-btn" id="msg-view-toggle-btn" onclick="toggleOperativesViewMode()" title="切换画卡 / 名录视图">
+                            <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                            <span>名录</span>
+                        </button>
+                        <button class="msg-create-btn" id="msg-master-add-btn" onclick="openCharacterEditor()">
+                            + 拓立角色
+                        </button>
+                    </div>
                 </div>
 
                 <!-- 三段式极简磨砂选项卡：角色卡 – 分组 – 群聊 -->
                 <nav class="msg-subnav-dock">
-                    <button class="msg-subnav-btn active" onclick="switchMessageSubtab('operatives', this)">角色卡 // OPERATIVES</button>
+                    <button class="msg-subnav-btn active" onclick="switchMessageSubtab('operatives', this)">角色卡 // FOLIO</button>
                     <button class="msg-subnav-btn" onclick="switchMessageSubtab('sectors', this)">分组 // SECTORS</button>
                     <button class="msg-subnav-btn" onclick="switchMessageSubtab('conclaves', this)">群聊 // CONCLAVES</button>
                 </nav>
 
-                <!-- 1. 角色卡片舞台区 (自然下沉，避免顶端挤压) -->
+                <!-- 1. 角色卡区（支持横向双面名刺画廊 ⇄ 素笺名录双视图切换） -->
                 <div id="pane-operatives-stage">
-                    <div class="card-carousel-stage">
-                        <!-- 上翻切换钮 -->
-                        <button class="carousel-nav-btn prev" onclick="navigateCharacter(-1)" title="Previous Contact">
-                            <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
-                        </button>
-
-                        <!-- 动态瞄准镜层 -->
-                        <div class="scope-layer" id="reticle-scope">
-                            <div class="scope-circle">
-                                <div class="scope-corner scope-tl"></div>
-                                <div class="scope-corner scope-tr"></div>
-                                <div class="scope-corner scope-bl"></div>
-                                <div class="scope-corner scope-br"></div>
-                            </div>
+                    <!-- 视图 A：横向景深画廊 + 3D 双面名刺 -->
+                    <div id="operatives-gallery-view">
+                        <div class="folio-gallery-stage" id="folio-gallery-stage">
+                            <div class="folio-track" id="char-active-card"></div>
                         </div>
 
-                        <!-- 角色卡片承载轨道 -->
-                        <div class="char-card-wrap" id="char-active-card"></div>
-
-                        <!-- 下翻切换钮 -->
-                        <button class="carousel-nav-btn next" onclick="navigateCharacter(1)" title="Next Contact">
-                            <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
+                        <!-- 底部极细线性进度指示标 -->
+                        <div class="folio-indicator-bar" id="folio-indicator-bar">
+                            <button type="button" class="folio-nav-arrow" onclick="navigateCharacter(-1)" title="上一位">
+                                <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                            </button>
+                            <div class="folio-progress-meta">
+                                <span id="folio-idx-now">01</span>
+                                <div class="folio-progress-track">
+                                    <div class="folio-progress-thumb" id="folio-progress-thumb"></div>
+                                </div>
+                                <span id="folio-idx-total">01</span>
+                            </div>
+                            <button type="button" class="folio-nav-arrow" onclick="navigateCharacter(1)" title="下一位">
+                                <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+                            </button>
+                        </div>
                     </div>
+
+                    <!-- 视图 B：素笺名录极简列表 -->
+                    <div id="operatives-list-view"></div>
                 </div>
 
                 <!-- 2. 分组 (部曲) 管理区 -->
@@ -13607,13 +14252,14 @@
 
         // 通讯名录三段选项卡切换：角色卡 – 分组 – 群聊
         function switchMessageSubtab(tabType, btnEl) {
-            document.querySelectorAll('.msg-subnav-btn').forEach(b => b.classList.remove('active'));
-            btnEl.classList.add('active');
+            document.querySelectorAll('#view-messages .msg-subnav-btn').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
 
             const stageOperatives = document.getElementById('pane-operatives-stage');
             const stageSectors = document.getElementById('pane-sectors-stage');
             const stageConclaves = document.getElementById('pane-conclaves-stage');
             const masterAddBtn = document.getElementById('msg-master-add-btn');
+            const viewToggleBtn = document.getElementById('msg-view-toggle-btn');
 
             stageOperatives.style.display = 'none';
             stageSectors.classList.remove('active');
@@ -13621,20 +14267,23 @@
 
             if (tabType === 'operatives') {
                 stageOperatives.style.display = 'flex';
+                if (viewToggleBtn) viewToggleBtn.style.display = 'inline-flex';
                 masterAddBtn.style.display = 'inline-block';
-                masterAddBtn.innerText = '+ NEW CONTACT';
+                masterAddBtn.innerText = '+ 拓立角色';
                 masterAddBtn.onclick = () => openCharacterEditor();
-                triggerReticleLockOn();
+                renderActiveCharacterCard();
             } else if (tabType === 'sectors') {
                 stageSectors.classList.add('active');
+                if (viewToggleBtn) viewToggleBtn.style.display = 'none';
                 masterAddBtn.style.display = 'inline-block';
-                masterAddBtn.innerText = '+ NEW SECTOR';
+                masterAddBtn.innerText = '+ 拓立分组';
                 masterAddBtn.onclick = () => promptCreateSector();
                 renderSectorsDeck();
             } else if (tabType === 'conclaves') {
                 stageConclaves.classList.add('active');
+                if (viewToggleBtn) viewToggleBtn.style.display = 'none';
                 masterAddBtn.style.display = 'inline-block';
-                masterAddBtn.innerText = '+ NEW CONCLAVE';
+                masterAddBtn.innerText = '+ 启立群聊';
                 masterAddBtn.onclick = () => openCreateGroupModal();
                 if (typeof renderGroupConclavesList === 'function') {
                     renderGroupConclavesList();
@@ -13723,29 +14372,128 @@
             }
         }
 
-        function triggerReticleLockOn() {
-            const scope = document.getElementById('reticle-scope');
-            if (!scope) return;
-            scope.classList.remove('aiming');
-            void scope.offsetWidth;
-            scope.classList.add('aiming');
+        let operativesViewMode = localStorage.getItem('dossier_operatives_view_mode') === 'list' ? 'list' : 'gallery';
+
+        function escFolioHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
-        // ================= 抽屉式层叠渲染体系 (含部曲印记) =================
-        function renderActiveCharacterCard() {
-            const stage = document.querySelector('.card-carousel-stage');
-            if (!stage) return;
+        // 保留同名钩子：切回名册页或刷新档案时自动同步最新消息摘录与条数
+        function triggerReticleLockOn() {
+            renderActiveCharacterCard();
+        }
 
-            let track = document.getElementById('char-active-card');
+        // 提炼某角色的最新一句对谈摘录、时刻与统计数
+        function getCharacterCardLiveMeta(char) {
+            const hist = (typeof chatHistories === 'object' && Array.isArray(chatHistories[char.id]))
+                ? chatHistories[char.id].filter(m => m && m.type !== 'typing')
+                : [];
+            const mems = (typeof memoryVault === 'object' && Array.isArray(memoryVault[char.id]))
+                ? memoryVault[char.id]
+                : [];
+
+            let latestPreview = '';
+            let latestTime = '';
+            if (hist.length > 0) {
+                const last = hist[hist.length - 1];
+                if (last.type === 'image') latestPreview = '[图片]';
+                else if (last.type === 'voice') latestPreview = `[语音] ${last.text || ''}`;
+                else if (last.type === 'sticker') latestPreview = `[表情：${last.desc || '逸趣'}]`;
+                else if (last.type === 'transfer') latestPreview = `[润资 ${last.amount || ''}]`;
+                else if (last.type === 'location') latestPreview = `[寻踪 ${last.locationName || ''}]`;
+                else if (last.type === 'call') latestPreview = `[${last.summaryLabel || '通话记录'}]`;
+                else latestPreview = last.text || '';
+
+                const ts = typeof getMessageTimestamp === 'function' ? getMessageTimestamp(last) : (last.timestamp || null);
+                if (ts && typeof formatCompactBubbleTime === 'function') {
+                    latestTime = formatCompactBubbleTime(ts);
+                }
+            }
+
+            const displayName = (char.chatConfig && char.chatConfig.alias && char.chatConfig.alias.trim())
+                ? char.chatConfig.alias.trim()
+                : char.name;
+            const shortSector = String(char.sector || '未归属').split('//')[0].trim();
+
+            return {
+                displayName,
+                shortSector,
+                msgCount: hist.length,
+                memCount: mems.length,
+                latestPreview,
+                latestTime,
+                isBlocked: Boolean(char.chatConfig && char.chatConfig.isBlocked)
+            };
+        }
+
+        // 同步画卡 / 名录双视图显示与切换图标
+        function syncOperativesViewModeUI() {
+            const galleryView = document.getElementById('operatives-gallery-view');
+            const listView = document.getElementById('operatives-list-view');
+            const toggleBtn = document.getElementById('msg-view-toggle-btn');
+
+            const isList = operativesViewMode === 'list';
+            if (galleryView) galleryView.style.display = isList ? 'none' : 'flex';
+            if (listView) listView.classList.toggle('active', isList);
+
+            if (toggleBtn) {
+                toggleBtn.innerHTML = isList
+                    ? `<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="15" x2="16" y2="15"/></svg><span>画卡</span>`
+                    : `<svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>名录</span>`;
+            }
+        }
+
+        function toggleOperativesViewMode() {
+            operativesViewMode = operativesViewMode === 'list' ? 'gallery' : 'list';
+            try { localStorage.setItem('dossier_operatives_view_mode', operativesViewMode); } catch (e) {}
+            renderActiveCharacterCard();
+        }
+
+        function toggleFolioCardFlip(slotId, e) {
+            if (e) e.stopPropagation();
+            const slot = document.getElementById(slotId);
+            if (!slot || !slot.classList.contains('state-active')) return;
+            slot.classList.toggle('is-flipped');
+        }
+
+        // 从角色卡或名录直接步入「临境」线下剧情
+        function openStoryDirectFromCard(charId, e) {
+            if (e) e.stopPropagation();
+            if (!charId) return;
+            currentChatCharId = charId;
+            if (typeof openOfflineStoryChamber === 'function') {
+                openOfflineStoryChamber();
+            }
+        }
+
+        // ================= 双面名刺 · 横向画廊与素笺名录双视图渲染 =================
+        function renderActiveCharacterCard() {
+            syncOperativesViewModeUI();
+            renderFolioGalleryView();
+            renderRosterListView();
+        }
+
+        function renderFolioGalleryView() {
+            const track = document.getElementById('char-active-card');
+            const indBar = document.getElementById('folio-indicator-bar');
             if (!track) return;
-            track.className = 'stack-track-container';
+
+            track.className = 'folio-track';
             track.innerHTML = '';
 
-            if (characterList.length === 0) {
+            if (!Array.isArray(characterList) || characterList.length === 0) {
+                if (indBar) indBar.style.display = 'none';
                 track.innerHTML = `
-                    <div class="drawer-char-card state-active" style="align-items: center; justify-content: center; text-align: center;">
-                        <span style="font-family: var(--font-typewriter); font-size: 10px; color: var(--ink-muted);">// 暂无特工档案 //</span>
-                        <button class="msg-create-btn" style="margin-top: 14px;" onclick="openCharacterEditor()">+ 新建特工</button>
+                    <div class="folio-card-slot state-active">
+                        <div class="folio-face folio-front" style="align-items:center; justify-content:center; gap:12px; text-align:center;">
+                            <span style="font-family:var(--font-typewriter); font-size:9px; color:var(--ink-muted);">// 匣中尚空，暂无角色档案 //</span>
+                            <button type="button" class="folio-act-primary" style="flex:none; padding:7px 18px;" onclick="openCharacterEditor()">+ 拓立新角色</button>
+                        </div>
                     </div>
                 `;
                 return;
@@ -13755,86 +14503,208 @@
             if (activeCharIndex >= total) activeCharIndex = 0;
             if (activeCharIndex < 0) activeCharIndex = total - 1;
 
-            characterList.forEach((char, idx) => {
-                const card = document.createElement('div');
-                card.className = 'drawer-char-card';
+            if (indBar) {
+                indBar.style.display = 'flex';
+                const nowEl = document.getElementById('folio-idx-now');
+                const totEl = document.getElementById('folio-idx-total');
+                const thumbEl = document.getElementById('folio-progress-thumb');
+                if (nowEl) nowEl.innerText = String(activeCharIndex + 1).padStart(2, '0');
+                if (totEl) totEl.innerText = String(total).padStart(2, '0');
+                if (thumbEl) {
+                    const segW = 100 / total;
+                    thumbEl.style.width = `${segW}%`;
+                    thumbEl.style.transform = `translateX(${activeCharIndex * 100}%)`;
+                }
+            }
 
-                let offset = idx - activeCharIndex;
-                if (offset === 0) {
-                    card.classList.add('state-active');
-                } else if (offset === -1 || (offset === total - 1 && total > 2)) {
-                    card.classList.add('state-prev');
-                } else if (offset === 1 || (offset === -(total - 1) && total > 2)) {
-                    card.classList.add('state-next');
-                } else if (offset < 0) {
-                    card.classList.add('state-hidden-top');
-                } else {
-                    card.classList.add('state-hidden-bottom');
+            characterList.forEach((char, idx) => {
+                const slot = document.createElement('div');
+                const slotId = `folio-slot-${char.id}`;
+                slot.id = slotId;
+                slot.className = 'folio-card-slot';
+
+                let diff = idx - activeCharIndex;
+                if (total > 2) {
+                    if (diff > total / 2) diff -= total;
+                    if (diff < -total / 2) diff += total;
                 }
 
-                const hasAvatar = char.avatar && char.avatar.trim() !== '';
-                const sectorTag = char.sector || '执行组 // TACTICAL';
+                if (diff === 0) {
+                    slot.classList.add('state-active');
+                } else if (diff === -1) {
+                    slot.classList.add('state-prev');
+                    slot.onclick = () => navigateCharacter(-1);
+                } else if (diff === 1) {
+                    slot.classList.add('state-next');
+                    slot.onclick = () => navigateCharacter(1);
+                } else if (diff < -1) {
+                    slot.classList.add('state-hidden-left');
+                } else {
+                    slot.classList.add('state-hidden-right');
+                }
 
-                card.innerHTML = `
-                    <div class="char-avatar-box ${hasAvatar ? 'has-img' : ''}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.3"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
-                        <span>PORTRAIT PENDING</span>
-                        <img src="${char.avatar || ''}" alt="${char.name}">
-                    </div>
-                    <div class="char-info-box">
-                        <div class="char-name-row">
-                            <span class="char-card-name">${char.name}</span>
-                            <span class="char-card-id" style="background:rgba(0,0,0,0.06); padding:1px 4px; border-radius:2px;">${sectorTag}</span>
+                const meta = getCharacterCardLiveMeta(char);
+                const hasAvatar = Boolean(char.avatar && char.avatar.trim() !== '');
+                const safeId = escFolioHtml(char.id);
+                const indexNum = String(idx + 1).padStart(2, '0');
+                const frontSub = meta.latestPreview || char.brief || '轻触右上翻笺 · 阅览详档';
+                const blockedChip = meta.isBlocked ? `<span class="folio-status-chip">已拉黑</span>` : '';
+
+                slot.innerHTML = `
+                    <div class="folio-card-flipper">
+                        <!-- 正面：清透竖幅立绘 + 雅致名帖 -->
+                        <div class="folio-face folio-front">
+                            <div class="folio-top-meta">
+                                <span class="folio-index-tag">NO.${indexNum} · ${escFolioHtml(meta.shortSector)}</span>
+                                <button type="button" class="folio-flip-btn" onclick="toggleFolioCardFlip('${slotId}', event)">
+                                    <span>翻笺</span>
+                                    <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                                </button>
+                            </div>
+
+                            <div class="folio-portrait-frame ${hasAvatar ? 'has-img' : ''}">
+                                <span class="folio-corner tl"></span>
+                                <span class="folio-corner tr"></span>
+                                <span class="folio-corner bl"></span>
+                                <span class="folio-corner br"></span>
+                                <div class="folio-empty-state">
+                                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+                                    <span>虚位待绘 // PORTRAIT</span>
+                                </div>
+                                <img src="${char.avatar || ''}" alt="${escFolioHtml(meta.displayName)}">
+                            </div>
+
+                            <div class="folio-front-footer">
+                                <div class="folio-front-name">${escFolioHtml(meta.displayName)}${blockedChip}</div>
+                                <div class="folio-front-sub">${escFolioHtml(frontSub)}</div>
+                            </div>
                         </div>
-                        <div class="char-card-desc">${char.brief || char.desc || '暂无卡片简介。'}</div>
-                    </div>
-                    <div class="char-card-actions">
-                        <button class="btn-action-contact" onclick="initiateContactShatter('${char.id}')">
-                            <span>INITIATE CONTACT</span>
-                            <span>⚡</span>
-                        </button>
-                        <button class="btn-sub-action" onclick="openCharacterEditor('${char.id}')">EDIT / 调整</button>
+
+                        <!-- 背面：名刺详档 + 数据指标 + 快捷入口 -->
+                        <div class="folio-face folio-back">
+                            <div class="folio-top-meta">
+                                <span class="folio-index-tag">名刺背面 // FOLIO ${indexNum}</span>
+                                <button type="button" class="folio-flip-btn" onclick="toggleFolioCardFlip('${slotId}', event)">
+                                    <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                                    <span>正面</span>
+                                </button>
+                            </div>
+
+                            <div class="folio-back-header">
+                                <div class="folio-back-name">${escFolioHtml(meta.displayName)}${blockedChip}</div>
+                                <div class="folio-back-sector">${escFolioHtml(char.sector || '未归属 // UNASSIGNED')}</div>
+                            </div>
+
+                            <div class="folio-metrics-grid">
+                                <div class="folio-metric-box">
+                                    <span class="folio-metric-label">对谈留痕</span>
+                                    <span class="folio-metric-val">${meta.msgCount} 句</span>
+                                </div>
+                                <div class="folio-metric-box">
+                                    <span class="folio-metric-label">识海记忆</span>
+                                    <span class="folio-metric-val">${meta.memCount} 篇</span>
+                                </div>
+                            </div>
+
+                            <div class="folio-back-synopsis">${escFolioHtml(char.brief || char.desc || '暂未落笔卡片简介，轻触下方「修纂」即可补录。')}</div>
+
+                            <div class="folio-back-actions">
+                                <button type="button" class="folio-act-primary" onclick="openChatChamber('${safeId}')">私语</button>
+                                <button type="button" class="folio-act-line" onclick="openStoryDirectFromCard('${safeId}', event)">临境</button>
+                                <button type="button" class="folio-act-line" onclick="openCharacterEditor('${safeId}')">修纂</button>
+                            </div>
+                        </div>
                     </div>
                 `;
-                track.appendChild(card);
+                track.appendChild(slot);
             });
         }
 
-        // 上下抽屉滑动切换
+        function renderRosterListView() {
+            const host = document.getElementById('operatives-list-view');
+            if (!host) return;
+            host.innerHTML = '';
+
+            if (!Array.isArray(characterList) || characterList.length === 0) {
+                host.innerHTML = `<div style="text-align:center; padding:38px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 暂无收录角色，请点击右上角「+ 拓立角色」 //</div>`;
+                return;
+            }
+
+            characterList.forEach((char, idx) => {
+                const meta = getCharacterCardLiveMeta(char);
+                const hasAvatar = Boolean(char.avatar && char.avatar.trim() !== '');
+                const safeId = escFolioHtml(char.id);
+                const avHtml = hasAvatar
+                    ? `<img src="${char.avatar}" alt="${escFolioHtml(meta.displayName)}">`
+                    : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`;
+                const previewTxt = meta.latestPreview || char.brief || '尚无往来 · 轻触入室对谈';
+                const blockedChip = meta.isBlocked ? `<span class="folio-status-chip">已拉黑</span>` : '';
+
+                const item = document.createElement('div');
+                item.className = 'roster-item-card';
+                item.onclick = () => {
+                    activeCharIndex = idx;
+                    persistActiveCharSelection();
+                    document.getElementById('view-story-chamber')?.classList.remove('active');
+                    openChatChamber(char.id);
+                };
+
+                item.innerHTML = `
+                    <div class="roster-avatar">${avHtml}</div>
+                    <div class="roster-main">
+                        <div class="roster-top-row">
+                            <div class="roster-name-wrap">
+                                <span class="roster-name">${escFolioHtml(meta.displayName)}${blockedChip}</span>
+                                <span class="roster-sector-pill">${escFolioHtml(meta.shortSector)}</span>
+                            </div>
+                            ${meta.latestTime ? `<span class="roster-time">${escFolioHtml(meta.latestTime)}</span>` : ''}
+                        </div>
+                        <div class="roster-preview">${escFolioHtml(previewTxt)}</div>
+                    </div>
+                `;
+                host.appendChild(item);
+            });
+        }
+
+        // 左右横向丝滑切换画廊（切换时自动复位正反面）
         function navigateCharacter(direction) {
             if (isTransitioning || characterList.length <= 1) return;
             isTransitioning = true;
 
             activeCharIndex = (activeCharIndex + direction + characterList.length) % characterList.length;
             persistActiveCharSelection();
-            renderActiveCharacterCard();
-            triggerReticleLockOn();
+            renderFolioGalleryView();
 
             setTimeout(() => {
                 isTransitioning = false;
-            }, 350);
+            }, 340);
         }
 
-        // 触控手势滑动监听 (支持手机端上下轻扫抽屉)
-        (function initTouchGesture() {
+        // 横向轻扫与滚轮手势监听（兼容手机左右滑屏与桌面触控板）
+        (function initHorizontalFolioGesture() {
+            let startX = 0;
             let startY = 0;
-            const stage = document.querySelector('.card-carousel-stage');
+            const stage = document.getElementById('folio-gallery-stage');
             if (!stage) return;
 
             stage.addEventListener('touchstart', (e) => {
+                startX = e.touches[0].clientX;
                 startY = e.touches[0].clientY;
             }, { passive: true });
 
             stage.addEventListener('touchend', (e) => {
+                const diffX = e.changedTouches[0].clientX - startX;
                 const diffY = e.changedTouches[0].clientY - startY;
-                if (Math.abs(diffY) > 40) {
-                    navigateCharacter(diffY < 0 ? 1 : -1);
+                if (Math.abs(diffX) > 36 && Math.abs(diffX) > Math.abs(diffY)) {
+                    navigateCharacter(diffX < 0 ? 1 : -1);
                 }
             }, { passive: true });
 
             stage.addEventListener('wheel', (e) => {
-                if (Math.abs(e.deltaY) > 20) {
-                    navigateCharacter(e.deltaY > 0 ? 1 : -1);
+                if (e.target && e.target.closest('.folio-back-synopsis')) return;
+                const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+                if (Math.abs(delta) > 22) {
+                    navigateCharacter(delta > 0 ? 1 : -1);
                 }
             }, { passive: true });
         })();
@@ -14096,6 +14966,7 @@
             const dock = document.querySelector('.bottom-line-dock');
             if (chamber) chamber.classList.remove('active');
             if (dock) dock.style.display = 'flex';
+            renderActiveCharacterCard();
         }
 
         // 向上加载更早的一轮消息（每轮 30 条，仅展示不修改存档）
