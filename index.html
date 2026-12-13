@@ -6632,6 +6632,845 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
+        /* ================= 阅微 // READING 新中式极简阅读馆与共读悬浮窗 ================= */
+        #view-reading,
+        #yw-reader-view {
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            background: #f4f1ea;
+            z-index: 1055;
+            flex-direction: column;
+            overflow: hidden;
+            box-sizing: border-box;
+            color: var(--ink);
+        }
+        #view-reading.active,
+        #yw-reader-view.active {
+            display: flex;
+        }
+        #yw-reader-view {
+            z-index: 1070;
+            transition: background 0.25s ease, color 0.25s ease;
+        }
+
+        /* 阅读器四款素雅纸底主题 */
+        #yw-reader-view[data-paper="paper"] { background: #f6f3ec; color: #24221e; }
+        #yw-reader-view[data-paper="white"] { background: #fcfcfa; color: #1c1b18; }
+        #yw-reader-view[data-paper="sage"]  { background: #ebf0ec; color: #202a24; }
+        #yw-reader-view[data-paper="ink"]   { background: #191a1d; color: #d6d3cb; }
+
+        .yw-shell {
+            width: 100%;
+            max-width: 440px;
+            height: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            padding: 16px 14px 18px 14px;
+            box-sizing: border-box;
+            gap: 11px;
+        }
+
+        .yw-top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(26, 26, 26, 0.08);
+            flex-shrink: 0;
+        }
+        .yw-title-mark {
+            font-family: var(--font-sans);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            color: var(--ink);
+        }
+
+        /* 分类筛选胶囊轴 */
+        .yw-cat-strip {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            padding: 2px 0;
+            flex-shrink: 0;
+        }
+        .yw-cat-strip::-webkit-scrollbar { display: none; }
+        .yw-cat-pill {
+            font-family: var(--font-sans);
+            font-size: 8px;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            padding: 4px 11px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.56);
+            border: 1px solid rgba(26, 26, 26, 0.10);
+            color: var(--ink-muted);
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: all 0.2s ease;
+        }
+        .yw-cat-pill.active {
+            background: #1c1b18;
+            border-color: #1c1b18;
+            color: #ffffff;
+        }
+
+        /* 书城 / 书架滚动画布 */
+        .yw-scroll-stage {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            scrollbar-width: none;
+            padding-bottom: 24px;
+        }
+        .yw-scroll-stage::-webkit-scrollbar { display: none; }
+
+        .yw-status-strip {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding: 7px 10px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.52);
+            border: 1px solid rgba(26, 26, 26, 0.07);
+        }
+        .yw-status-text {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: var(--ink-muted);
+            line-height: 1.4;
+        }
+
+        /* 推荐书城：2 列 ins 线条书籍网格 */
+        .yw-book-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .yw-book-card {
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(26, 26, 26, 0.08);
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+        }
+        .yw-book-card:hover {
+            background: #ffffff;
+            border-color: rgba(26, 26, 26, 0.24);
+            transform: translateY(-1px);
+        }
+
+        /* 新中式素雅纸本封面（零艳俗彩绘，纯低饱和纸色 + 极细装帧框） */
+        .yw-book-cover {
+            width: 100%;
+            aspect-ratio: 3 / 4;
+            border-radius: 7px;
+            padding: 10px 9px;
+            box-sizing: border-box;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            border: 1px solid rgba(26, 26, 26, 0.08);
+        }
+        .yw-book-cover::before {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border: 0.6px solid currentColor;
+            opacity: 0.20;
+            border-radius: 4px;
+            pointer-events: none;
+        }
+        .yw-book-cover::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 10px;
+            width: 1px;
+            background: currentColor;
+            opacity: 0.12;
+            pointer-events: none;
+        }
+        .yw-cover-paper { background: #ebe6dc; color: #262420; }
+        .yw-cover-sage  { background: #dfe5e0; color: #242e27; }
+        .yw-cover-slate { background: #e1e5ea; color: #232830; }
+        .yw-cover-tea   { background: #e9e2d8; color: #2e2822; }
+        .yw-cover-mist  { background: #e8e4e2; color: #2c2726; }
+        .yw-cover-ink   { background: #262523; color: #ece7dc; }
+
+        .yw-cover-cat {
+            font-family: var(--font-typewriter);
+            font-size: 6.8px;
+            letter-spacing: 0.8px;
+            opacity: 0.72;
+            padding-left: 6px;
+        }
+        .yw-cover-title {
+            font-family: var(--font-serif);
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.38;
+            letter-spacing: 0.6px;
+            padding-left: 6px;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .yw-cover-author {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            opacity: 0.68;
+            padding-left: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .yw-card-blurb {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            line-height: 1.5;
+            color: var(--ink-muted);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            min-height: 22px;
+        }
+        .yw-card-foot {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 4px;
+            padding-top: 6px;
+            border-top: 1px dashed rgba(26, 26, 26, 0.08);
+            margin-top: auto;
+        }
+        .yw-card-meta {
+            font-family: var(--font-typewriter);
+            font-size: 6.8px;
+            color: var(--ink-muted);
+        }
+        .yw-shelf-mini-btn {
+            padding: 2.5px 7px;
+            border-radius: 10px;
+            border: 1px solid rgba(26, 26, 26, 0.16);
+            background: rgba(255, 255, 255, 0.72);
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 7px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .yw-shelf-mini-btn.in-shelf {
+            background: #1c1b18;
+            border-color: #1c1b18;
+            color: #ffffff;
+        }
+
+        /* 书架横式藏书卡片 */
+        .yw-shelf-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .yw-shelf-row {
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(26, 26, 26, 0.08);
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            gap: 11px;
+            align-items: stretch;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+        .yw-shelf-row:hover {
+            background: #ffffff;
+            border-color: rgba(26, 26, 26, 0.22);
+        }
+        .yw-shelf-thumb {
+            width: 58px;
+            height: 78px;
+            flex-shrink: 0;
+            border-radius: 6px;
+            padding: 6px 5px;
+            box-sizing: border-box;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border: 1px solid rgba(26, 26, 26, 0.08);
+        }
+        .yw-shelf-thumb::before {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border: 0.5px solid currentColor;
+            opacity: 0.22;
+            border-radius: 3px;
+            pointer-events: none;
+        }
+        .yw-shelf-thumb-title {
+            font-family: var(--font-serif);
+            font-size: 8.5px;
+            font-weight: 700;
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .yw-shelf-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 4px;
+        }
+        .yw-shelf-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 6px;
+        }
+        .yw-shelf-title {
+            font-family: var(--font-sans);
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .yw-source-badge {
+            font-family: var(--font-typewriter);
+            font-size: 6.5px;
+            padding: 1.5px 6px;
+            border-radius: 8px;
+            border: 1px solid rgba(26, 26, 26, 0.14);
+            color: var(--ink-muted);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        /* ================= 沉浸式阅读视界 ================= */
+        .yw-reader-header {
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 12px 14px 9px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid rgba(128, 124, 114, 0.16);
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+        .yw-reader-book-meta {
+            min-width: 0;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        .yw-reader-book-name {
+            font-family: var(--font-sans);
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .yw-reader-chap-progress {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            opacity: 0.62;
+        }
+        .yw-reader-top-actions {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .yw-reader-chip-btn {
+            padding: 4px 9px;
+            border-radius: 14px;
+            border: 1px solid rgba(128, 124, 114, 0.28);
+            background: transparent;
+            color: inherit;
+            font-family: var(--font-sans);
+            font-size: 7.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s ease, background 0.2s ease;
+        }
+        .yw-reader-chip-btn:hover {
+            background: rgba(128, 124, 114, 0.12);
+        }
+        .yw-reader-chip-btn.is-active {
+            background: #1c1b18;
+            border-color: #1c1b18;
+            color: #ffffff;
+        }
+        #yw-reader-view[data-paper="ink"] .yw-reader-chip-btn.is-active {
+            background: #ece7dc;
+            border-color: #ece7dc;
+            color: #191a1d;
+        }
+
+        .yw-reader-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            scrollbar-width: none;
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 20px 20px 44px 20px;
+            box-sizing: border-box;
+        }
+        .yw-reader-scroll::-webkit-scrollbar { display: none; }
+
+        .yw-chapter-heading {
+            font-family: var(--font-serif);
+            font-size: 18px;
+            font-weight: 700;
+            line-height: 1.45;
+            letter-spacing: 0.6px;
+            margin-bottom: 18px;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed rgba(128, 124, 114, 0.24);
+        }
+        .yw-chapter-body {
+            font-family: var(--font-sans);
+            font-size: var(--yw-font-size, 15px);
+            line-height: 1.95;
+            letter-spacing: 0.35px;
+            word-break: break-word;
+        }
+        .yw-chapter-body p {
+            text-indent: 2em;
+            margin-bottom: 0.95em;
+        }
+
+        .yw-writing-state {
+            padding: 46px 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            text-align: center;
+            opacity: 0.8;
+        }
+        .yw-writing-pulse {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 1px solid currentColor;
+            border-top-color: transparent;
+            animation: ywSpin 1.1s linear infinite;
+        }
+        @keyframes ywSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .yw-chapter-end-nav {
+            margin-top: 28px;
+            padding-top: 16px;
+            border-top: 1px dashed rgba(128, 124, 114, 0.24);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .yw-page-btn {
+            flex: 1;
+            padding: 9px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(128, 124, 114, 0.28);
+            background: transparent;
+            color: inherit;
+            font-family: var(--font-sans);
+            font-size: 9px;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+        .yw-page-btn:hover {
+            background: rgba(128, 124, 114, 0.12);
+        }
+        .yw-page-btn.primary {
+            background: #1c1b18;
+            border-color: #1c1b18;
+            color: #ffffff;
+        }
+        #yw-reader-view[data-paper="ink"] .yw-page-btn.primary {
+            background: #ece7dc;
+            border-color: #ece7dc;
+            color: #191a1d;
+        }
+        .yw-page-btn:disabled {
+            opacity: 0.36;
+            cursor: not-allowed;
+        }
+
+        .yw-reader-footer {
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 8px 16px 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid rgba(128, 124, 114, 0.15);
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+        .yw-foot-tool-btn {
+            background: none;
+            border: none;
+            color: inherit;
+            opacity: 0.78;
+            font-family: var(--font-sans);
+            font-size: 8.5px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            padding: 4px 8px;
+            cursor: pointer;
+        }
+        .yw-foot-tool-btn:hover { opacity: 1; }
+
+        /* ================= 共读悬浮消息图标 & 单聊浮窗 ================= */
+        #yw-float-fab {
+            display: none;
+            position: fixed;
+            right: 16px;
+            bottom: 72px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(252, 251, 248, 0.94);
+            border: 1px solid rgba(26, 26, 26, 0.18);
+            color: #1c1b18;
+            z-index: 1160;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            overflow: visible;
+            box-sizing: border-box;
+        }
+        #yw-float-fab.active {
+            display: flex;
+        }
+        .yw-fab-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(26, 26, 26, 0.06);
+        }
+        .yw-fab-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+        .yw-fab-avatar.has-img img { display: block; }
+        .yw-fab-avatar.has-img svg { display: none; }
+        .yw-fab-avatar svg {
+            width: 17px;
+            height: 17px;
+            stroke: #1c1b18;
+            stroke-width: 1.5;
+            fill: none;
+        }
+        .yw-fab-unread {
+            display: none;
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #b54a3f;
+            border: 1.5px solid #fcfbf8;
+        }
+        #yw-float-fab.has-unread .yw-fab-unread {
+            display: block;
+        }
+
+        /* 展开态：悬浮在阅读页上方的极简单聊小窗 */
+        #yw-float-chat {
+            display: none;
+            position: fixed;
+            left: 50%;
+            bottom: 62px;
+            transform: translateX(-50%);
+            width: min(358px, calc(100vw - 24px));
+            height: min(410px, 56dvh);
+            background: rgba(250, 248, 243, 0.94);
+            backdrop-filter: blur(22px) saturate(150%);
+            -webkit-backdrop-filter: blur(22px) saturate(150%);
+            border: 1px solid rgba(26, 26, 26, 0.14);
+            border-radius: 16px;
+            z-index: 1165;
+            flex-direction: column;
+            overflow: hidden;
+            box-sizing: border-box;
+            color: var(--ink);
+        }
+        #yw-float-chat.active {
+            display: flex;
+        }
+        .yw-fc-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 11px;
+            border-bottom: 1px solid rgba(26, 26, 26, 0.08);
+            background: rgba(255, 255, 255, 0.56);
+            flex-shrink: 0;
+        }
+        .yw-fc-char-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+        .yw-fc-avatar {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.06);
+            border: 1px solid rgba(26, 26, 26, 0.10);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .yw-fc-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+        .yw-fc-avatar.has-img img { display: block; }
+        .yw-fc-avatar.has-img svg { display: none; }
+        .yw-fc-avatar svg {
+            width: 13px;
+            height: 13px;
+            stroke: var(--ink-muted);
+            fill: none;
+        }
+        .yw-fc-name-col {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .yw-fc-name {
+            font-family: var(--font-sans);
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .yw-fc-sub {
+            font-family: var(--font-typewriter);
+            font-size: 6.5px;
+            color: var(--ink-muted);
+        }
+        .yw-fc-head-btns {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .yw-fc-mini-btn {
+            padding: 3px 7px;
+            border-radius: 10px;
+            border: 1px solid rgba(26, 26, 26, 0.12);
+            background: rgba(255, 255, 255, 0.72);
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 7px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .yw-fc-stream {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            scrollbar-width: none;
+            padding: 10px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+        .yw-fc-stream::-webkit-scrollbar { display: none; }
+        .yw-fc-row {
+            display: flex;
+            align-items: flex-end;
+            gap: 7px;
+        }
+        .yw-fc-row.self {
+            justify-content: flex-end;
+        }
+        .yw-fc-bubble {
+            max-width: 82%;
+            padding: 7px 10px;
+            border-radius: 11px;
+            font-family: var(--font-typewriter);
+            font-size: 11px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .yw-fc-row.target .yw-fc-bubble {
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(26, 26, 26, 0.08);
+            color: #1c1b18;
+            border-bottom-left-radius: 3px;
+        }
+        .yw-fc-row.self .yw-fc-bubble {
+            background: #1f1e1b;
+            border: 1px solid #1f1e1b;
+            color: #ffffff;
+            border-bottom-right-radius: 3px;
+        }
+
+        .yw-fc-composer {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 7px 8px;
+            border-top: 1px solid rgba(26, 26, 26, 0.08);
+            background: rgba(255, 255, 255, 0.62);
+            flex-shrink: 0;
+        }
+        .yw-fc-input {
+            flex: 1;
+            min-width: 0;
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(26, 26, 26, 0.12);
+            border-radius: 14px;
+            padding: 6px 10px;
+            font-family: var(--font-typewriter);
+            font-size: 10.5px;
+            color: var(--ink);
+            outline: none;
+        }
+        .yw-fc-send {
+            padding: 5px 10px;
+            border-radius: 13px;
+            border: none;
+            background: #1c1b18;
+            color: #ffffff;
+            font-family: var(--font-sans);
+            font-size: 7.5px;
+            font-weight: 600;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .yw-fc-reply {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 1px solid rgba(26, 26, 26, 0.16);
+            background: #ffffff;
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .yw-fc-reply svg {
+            width: 12px;
+            height: 12px;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            fill: none;
+        }
+
+        /* 目录与排版浮窗 */
+        .yw-toc-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.62);
+            border: 1px solid rgba(26, 26, 26, 0.07);
+            cursor: pointer;
+            font-family: var(--font-sans);
+            font-size: 9.5px;
+            color: var(--ink);
+        }
+        .yw-toc-item.is-current {
+            background: #1c1b18;
+            color: #ffffff;
+            border-color: #1c1b18;
+        }
+        .yw-toc-tag {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            opacity: 0.68;
+            flex-shrink: 0;
+        }
+        .yw-paper-swatch-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 7px;
+        }
+        .yw-paper-swatch {
+            padding: 8px 4px;
+            border-radius: 8px;
+            border: 1px solid rgba(26, 26, 26, 0.16);
+            font-family: var(--font-sans);
+            font-size: 8px;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+        }
+        .yw-paper-swatch.active {
+            outline: 1.5px solid #1c1b18;
+            outline-offset: 1px;
+        }
     </style>
 </head>
 <body>
@@ -9443,6 +10282,184 @@
             <div id="rp-detail-action-row" style="display:flex; gap:8px;"></div>
             <div id="rp-detail-claims-list" style="display:flex; flex-direction:column; gap:6px; max-height:40dvh; overflow-y:auto;"></div>
             <button type="button" class="glass-btn" onclick="closeGroupRedPacketDetailModal()">合上明细</button>
+        </div>
+    </div>
+    <!-- ================= 阅微 // READING 书城与书架主界面 ================= -->
+    <div id="view-reading">
+        <input type="file" id="yw-local-txt-input" accept=".txt,text/plain" style="display:none;" onchange="handleYueweiTxtUpload(event)">
+        <div class="yw-shell">
+            <!-- 顶栏 -->
+            <header class="yw-top-bar">
+                <button type="button" class="subpage-back-btn" onclick="closeYueweiReadingHub()">← 归室</button>
+                <span class="yw-title-mark">阅微 // YUEWEI</span>
+                <button type="button" class="glass-btn" id="yw-top-action-btn" onclick="handleYueweiTopAction()">↻ 换一批</button>
+            </header>
+
+            <!-- 双段切换：推荐书城 / 我的书架 -->
+            <nav class="msg-subnav-dock">
+                <button type="button" class="msg-subnav-btn active" id="yw-tab-store" onclick="switchYueweiMainTab('store')">推荐书城 // STORE</button>
+                <button type="button" class="msg-subnav-btn" id="yw-tab-shelf" onclick="switchYueweiMainTab('shelf')">我的书架 // SHELF</button>
+            </nav>
+
+            <!-- 1. 推荐书城面板 -->
+            <div id="yw-pane-store" style="display:flex; flex-direction:column; flex:1; min-height:0; gap:9px;">
+                <div class="yw-cat-strip" id="yw-cat-strip">
+                    <button type="button" class="yw-cat-pill active" data-cat="全部" onclick="selectYueweiCategory('全部', this)">全部</button>
+                    <button type="button" class="yw-cat-pill" data-cat="现言" onclick="selectYueweiCategory('现言', this)">现言</button>
+                    <button type="button" class="yw-cat-pill" data-cat="古言" onclick="selectYueweiCategory('古言', this)">古言</button>
+                    <button type="button" class="yw-cat-pill" data-cat="悬疑" onclick="selectYueweiCategory('悬疑', this)">悬疑</button>
+                    <button type="button" class="yw-cat-pill" data-cat="都市" onclick="selectYueweiCategory('都市', this)">都市</button>
+                    <button type="button" class="yw-cat-pill" data-cat="奇幻" onclick="selectYueweiCategory('奇幻', this)">奇幻</button>
+                    <button type="button" class="yw-cat-pill" data-cat="民国" onclick="selectYueweiCategory('民国', this)">民国</button>
+                    <button type="button" class="yw-cat-pill" data-cat="无限流" onclick="selectYueweiCategory('无限流', this)">无限流</button>
+                </div>
+
+                <div class="yw-scroll-stage">
+                    <div class="yw-status-strip">
+                        <span class="yw-status-text" id="yw-store-status">短篇精选 · 开卷即自动执笔，十章落幕</span>
+                        <button type="button" class="yw-shelf-mini-btn" id="yw-ai-gen-store-btn" onclick="generateAiBookstoreBatch()">AI 另拟书单</button>
+                    </div>
+                    <div class="yw-book-grid" id="yw-store-grid"></div>
+                </div>
+            </div>
+
+            <!-- 2. 我的书架面板 -->
+            <div id="yw-pane-shelf" style="display:none; flex-direction:column; flex:1; min-height:0; gap:9px;">
+                <div class="yw-scroll-stage">
+                    <div class="yw-status-strip">
+                        <span class="yw-status-text" id="yw-shelf-status">收录书城藏书与本地导入小说</span>
+                        <button type="button" class="yw-shelf-mini-btn" onclick="document.getElementById('yw-local-txt-input').click()">+ 导入本地 TXT</button>
+                    </div>
+                    <div class="yw-shelf-list" id="yw-shelf-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 阅微 // 沉浸式书籍阅读器 ================= -->
+    <div id="yw-reader-view" data-paper="paper">
+        <header class="yw-reader-header">
+            <button type="button" class="yw-reader-chip-btn" onclick="closeYueweiReader()">← 返回</button>
+            <div class="yw-reader-book-meta">
+                <span class="yw-reader-book-name" id="yw-reader-book-title">书名</span>
+                <span class="yw-reader-chap-progress" id="yw-reader-chap-progress">第 1 / 10 章</span>
+            </div>
+            <div class="yw-reader-top-actions">
+                <button type="button" class="yw-reader-chip-btn" id="yw-reader-shelf-btn" onclick="toggleCurrentBookInShelf()">收藏</button>
+                <button type="button" class="yw-reader-chip-btn" id="yw-reader-companion-btn" onclick="openYueweiCompanionModal()">共读</button>
+            </div>
+        </header>
+
+        <main class="yw-reader-scroll" id="yw-reader-scroll">
+            <div class="yw-chapter-heading" id="yw-reader-chap-title">第一章</div>
+            <article class="yw-chapter-body" id="yw-reader-body"></article>
+
+            <div class="yw-chapter-end-nav" id="yw-reader-end-nav">
+                <button type="button" class="yw-page-btn" id="yw-btn-prev-chap" onclick="turnYueweiChapter(-1)">上一章</button>
+                <button type="button" class="yw-page-btn primary" id="yw-btn-next-chap" onclick="turnYueweiChapter(1)">下一章</button>
+            </div>
+        </main>
+
+        <footer class="yw-reader-footer">
+            <button type="button" class="yw-foot-tool-btn" onclick="openYueweiTocModal()">书目</button>
+            <button type="button" class="yw-foot-tool-btn" id="yw-btn-rewrite-chap" onclick="rewriteCurrentYueweiChapter()">重写本章</button>
+            <button type="button" class="yw-foot-tool-btn" onclick="openYueweiStyleModal()">纸韵 · 字号</button>
+        </footer>
+    </div>
+
+    <!-- ================= 共读悬浮消息图标（缩拢态，可自由拖拽） ================= -->
+    <div id="yw-float-fab" title="轻触展开共读单聊窗，按住可拖动位置">
+        <div class="yw-fab-avatar" id="yw-fab-avatar">
+            <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+            <img id="yw-fab-avatar-img" src="" alt="">
+        </div>
+        <span class="yw-fab-unread"></span>
+    </div>
+
+    <!-- ================= 共读悬浮单聊小窗（展开态，与原单聊实时互通） ================= -->
+    <div id="yw-float-chat">
+        <div class="yw-fc-head">
+            <div class="yw-fc-char-info">
+                <div class="yw-fc-avatar" id="yw-fc-avatar">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+                    <img id="yw-fc-avatar-img" src="" alt="">
+                </div>
+                <div class="yw-fc-name-col">
+                    <span class="yw-fc-name" id="yw-fc-name">共读伴侣</span>
+                    <span class="yw-fc-sub" id="yw-fc-sub">同步可见当前页文字</span>
+                </div>
+            </div>
+            <div class="yw-fc-head-btns">
+                <button type="button" class="yw-fc-mini-btn" onclick="openYueweiCompanionModal()">换人</button>
+                <button type="button" class="yw-fc-mini-btn" onclick="minimizeYueweiFloatChat()" title="缩为消息图标">收起</button>
+            </div>
+        </div>
+
+        <div class="yw-fc-stream" id="yw-fc-stream"></div>
+
+        <div class="yw-fc-composer">
+            <input type="text" class="yw-fc-input" id="yw-fc-input" placeholder="聊聊此刻这一页..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendYueweiMiniChatMsg();}">
+            <button type="button" class="yw-fc-send" onclick="sendYueweiMiniChatMsg()">发信</button>
+            <button type="button" class="yw-fc-reply" onclick="triggerYueweiMiniChatReply()" title="流思 // 请对方回应">
+                <svg viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= 阅微浮窗：选择共读角色 ================= -->
+    <div class="memory-modal-overlay" id="yw-companion-modal" style="z-index:1230;" onclick="if(event.target===this) closeYueweiCompanionModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">共读伴侣 // READ TOGETHER</span>
+                <button type="button" class="memory-modal-close" onclick="closeYueweiCompanionModal()">✕</button>
+            </div>
+            <div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted); line-height:1.55;">
+                选择一位角色与您同阅此书。单聊将以悬浮小窗浮于书页之上，对方会同步看到您此刻屏幕正读的文字。
+            </div>
+            <div class="grp-member-list" id="yw-companion-list" style="max-height:260px; overflow-y:auto;"></div>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="editor-delete-btn" id="yw-btn-stop-companion" style="display:none;" onclick="stopYueweiCompanion()">结束共读</button>
+                <button type="button" class="glass-btn" style="flex:1;" onclick="closeYueweiCompanionModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 阅微浮窗：书籍目录 ================= -->
+    <div class="memory-modal-overlay" id="yw-toc-modal" style="z-index:1230;" onclick="if(event.target===this) closeYueweiTocModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;" id="yw-toc-book-title">书目 // CONTENTS</span>
+                <button type="button" class="memory-modal-close" onclick="closeYueweiTocModal()">✕</button>
+            </div>
+            <div id="yw-toc-list" style="display:flex; flex-direction:column; gap:6px; max-height:54dvh; overflow-y:auto;"></div>
+            <button type="button" class="glass-btn" onclick="closeYueweiTocModal()">合上书目</button>
+        </div>
+    </div>
+
+    <!-- ================= 阅微浮窗：纸韵与字号调节 ================= -->
+    <div class="memory-modal-overlay" id="yw-style-modal" style="z-index:1230;" onclick="if(event.target===this) closeYueweiStyleModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">纸韵调节 // TYPOGRAPHY</span>
+                <button type="button" class="memory-modal-close" onclick="closeYueweiStyleModal()">✕</button>
+            </div>
+            <div class="editor-field">
+                <div class="api-range-row">
+                    <label class="editor-label">FONT SIZE / 正文字号</label>
+                    <span class="api-val-badge" id="yw-font-size-val">15px</span>
+                </div>
+                <input type="range" class="api-slider" id="yw-font-size-slider" min="12" max="22" step="1" value="15" oninput="setYueweiFontSize(this.value)">
+            </div>
+            <div class="editor-field">
+                <label class="editor-label">PAPER TONE / 纸底色韵</label>
+                <div class="yw-paper-swatch-row" id="yw-paper-swatches">
+                    <div class="yw-paper-swatch active" data-paper="paper" style="background:#f6f3ec; color:#24221e;" onclick="setYueweiPaperTheme('paper')">素宣</div>
+                    <div class="yw-paper-swatch" data-paper="white" style="background:#fcfcfa; color:#1c1b18;" onclick="setYueweiPaperTheme('white')">净白</div>
+                    <div class="yw-paper-swatch" data-paper="sage"  style="background:#ebf0ec; color:#202a24;" onclick="setYueweiPaperTheme('sage')">玉青</div>
+                    <div class="yw-paper-swatch" data-paper="ink"   style="background:#191a1d; color:#d6d3cb;" onclick="setYueweiPaperTheme('ink')">墨夜</div>
+                </div>
+            </div>
+            <button type="button" class="glass-btn" onclick="closeYueweiStyleModal()">完成</button>
         </div>
     </div>
 
@@ -16659,6 +17676,12 @@ ${stickerGuidance}
 
         function handleChamberAction(type, e) {
             if (e) e.stopPropagation();
+            if (type === 'reading') {
+                if (typeof openYueweiReadingHub === 'function') {
+                    openYueweiReadingHub();
+                    return;
+                }
+            }
             const titles = {
                 reading: '「阅微 // READING」\n素笺展卷，墨香浮动。',
                 forum: '「清谈 // FORUM」\n长廊聚首，畅叙幽情。',
@@ -27658,6 +28681,1375 @@ ${modeRules}
                 }
             }
         };
+    })();
+    </script>
+    <!-- ================= 阅微 // YUEWEI 书城、执笔续写、本地导书与共读悬浮窗引擎 ================= -->
+    <script>
+    (function installYueweiReadingEngine() {
+        const YW_LIBRARY_DB_KEY = 'dossier_yuewei_library';
+        const YW_PREFS_LS_KEY = 'dossier_yuewei_prefs';
+        const COVER_TONES = ['paper', 'sage', 'slate', 'tea', 'mist', 'ink'];
+
+        const DEFAULT_SEED_BOOKS = [
+            {
+                id: 'yw_seed_01',
+                title: '雨季借伞指南',
+                author: '沈既白',
+                category: '现言',
+                blurb: '江南梅雨第三周，她在旧书店廊下借走一把竹骨长伞，却在伞柄刻字里认出七年前不告而别的旧友。',
+                outline: '都市旧书修复师与归国建筑师重逢于梅雨季，因一把旧伞牵出年少误会与未寄出的信件，十章内解开心结破镜重圆。',
+                totalChapters: 10,
+                coverTone: 'paper',
+                source: 'ai',
+                inShelf: false,
+                currentChapter: 1,
+                writtenCount: 0,
+                isFinished: false
+            },
+            {
+                id: 'yw_seed_02',
+                title: '长安画骨录',
+                author: '谢清晏',
+                category: '古言',
+                blurb: '京兆府新来的画师只凭半片枯骨便能描出亡人生前容貌，直到一桩御赐玉簪案指向了深宫最静的那座冷院。',
+                outline: '女画师与大理寺少卿携手侦破三起环环相扣的京城奇案，拨开十年前旧案迷雾，十章收官。',
+                totalChapters: 10,
+                coverTone: 'sage',
+                source: 'ai',
+                inShelf: false,
+                currentChapter: 1,
+                writtenCount: 0,
+                isFinished: false
+            },
+            {
+                id: 'yw_seed_03',
+                title: '第十三班夜车',
+                author: '陈屿',
+                category: '悬疑',
+                blurb: '末班地铁明明只有十二趟，可每逢雾夜十一点五十八分，站台总会无声驶入一列灯火通明的空车。',
+                outline: '夜班记者登上神秘的第十三班列车，与车厢里五位各怀秘密的乘客共同拼出三年前隧道事故真相，十章反转结局。',
+                totalChapters: 10,
+                coverTone: 'slate',
+                source: 'ai',
+                inShelf: false,
+                currentChapter: 1,
+                writtenCount: 0,
+                isFinished: false
+            },
+            {
+                id: 'yw_seed_04',
+                title: '玻璃花房合伙人',
+                author: '林疏影',
+                category: '都市',
+                blurb: '精算师辞去投行高薪，接手外婆留下的顶楼玻璃花房，却发现隔壁建筑事务所的合伙人正想买下整层天台。',
+                outline: '两位理念截然相反的职场成年人从商业博弈到共同改造老城花房，在克制试探中彼此动心，十章完结。',
+                totalChapters: 10,
+                coverTone: 'tea',
+                source: 'ai',
+                inShelf: false,
+                currentChapter: 1,
+                writtenCount: 0,
+                isFinished: false
+            },
+            {
+                id: 'yw_seed_05',
+                title: '姑苏旧梦笺',
+                author: '顾晚舟',
+                category: '民国',
+                blurb: '一卷遗落在评弹茶楼的旧戏单，牵出洋行二公子与留洋女药师在动荡年岁里各守一方的十年暗约。',
+                outline: '民国江南烟雨背景，围绕一箱紧缺西药与失窃密电展开暗线博弈与克制深情，十章落幕。',
+                totalChapters: 10,
+                coverTone: 'mist',
+                source: 'ai',
+                inShelf: false,
+                currentChapter: 1,
+                writtenCount: 0,
+                isFinished: false
+            },
+            {
+                id: 'yw_seed_06',
+                title: '白昼博物馆逃生指南',
+                author: '陆停云',
+                category: '无限流',
+                blurb: '闭馆钟声响起时，所有展柜里的古董都会苏醒，唯有听懂它们遗言的人，才能拿到天亮前的通行证。',
+                outline: '冷静文物修复员误入规则异境博物馆，连续通关三场高智商规则怪谈并揭开馆长真实身份，十章完美通关。',
+                totalChapters: 10,
+                coverTone: 'ink',
+                source: 'ai',
+                inShelf: false,
+                currentChapter: 1,
+                writtenCount: 0,
+                isFinished: false
+            }
+        ];
+
+        const ywState = {
+            hydrated: false,
+            books: [],                  // 全部书目元数据（书城 + 书架）
+            chaptersCache: {},          // bookId -> [{ index, title, content, summary }]
+            mainTab: 'store',           // 'store' | 'shelf'
+            category: '全部',
+            activeBookId: null,
+            activeChapterNum: 1,        // 1-based
+            isGeneratingStore: false,
+            writingLockKey: null,
+            // 共读悬浮小窗状态
+            companionCharId: null,
+            isFloatExpanded: false,
+            hasUnreadMini: false,
+            prevSingleCharId: null,
+            // 排版偏好
+            fontSize: 15,
+            paperTheme: 'paper'
+        };
+
+        let ywSaveQueue = Promise.resolve();
+        window.__yueweiInternalLlmReq = 0;
+
+        function escYw(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function loadYueweiPrefs() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(YW_PREFS_LS_KEY) || '{}');
+                if (raw.fontSize) ywState.fontSize = Math.max(12, Math.min(22, Number(raw.fontSize) || 15));
+                if (['paper', 'white', 'sage', 'ink'].includes(raw.paperTheme)) ywState.paperTheme = raw.paperTheme;
+            } catch (e) {}
+            applyYueweiReaderPrefs();
+        }
+
+        function saveYueweiPrefs() {
+            try {
+                localStorage.setItem(YW_PREFS_LS_KEY, JSON.stringify({
+                    fontSize: ywState.fontSize,
+                    paperTheme: ywState.paperTheme
+                }));
+            } catch (e) {}
+        }
+
+        function applyYueweiReaderPrefs() {
+            const view = document.getElementById('yw-reader-view');
+            if (view) {
+                view.setAttribute('data-paper', ywState.paperTheme);
+                view.style.setProperty('--yw-font-size', `${ywState.fontSize}px`);
+            }
+            const slider = document.getElementById('yw-font-size-slider');
+            const valEl = document.getElementById('yw-font-size-val');
+            if (slider) slider.value = ywState.fontSize;
+            if (valEl) valEl.innerText = `${ywState.fontSize}px`;
+            document.querySelectorAll('#yw-paper-swatches .yw-paper-swatch').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-paper') === ywState.paperTheme);
+            });
+        }
+
+        // ================= 1. 数据库读写（自动纳入溯影全量备份） =================
+        async function hydrateYueweiLibrary() {
+            if (ywState.hydrated) return;
+            await DossierDB.init();
+            try {
+                let raw = await DossierDB.get(YW_LIBRARY_DB_KEY);
+                if (typeof raw === 'string') {
+                    try { raw = JSON.parse(raw); } catch (e) {}
+                }
+                if (Array.isArray(raw) && raw.length > 0) {
+                    ywState.books = raw;
+                } else {
+                    ywState.books = JSON.parse(JSON.stringify(DEFAULT_SEED_BOOKS));
+                    await DossierDB.save(YW_LIBRARY_DB_KEY, ywState.books);
+                }
+            } catch (e) {
+                ywState.books = JSON.parse(JSON.stringify(DEFAULT_SEED_BOOKS));
+            }
+            ywState.hydrated = true;
+            loadYueweiPrefs();
+        }
+
+        function saveYueweiLibraryMeta() {
+            ywSaveQueue = ywSaveQueue.then(async () => {
+                await DossierDB.save(YW_LIBRARY_DB_KEY, ywState.books);
+            }).catch(err => console.warn('阅微书库落盘异常:', err));
+            return ywSaveQueue;
+        }
+
+        async function loadBookChapters(bookId) {
+            if (Array.isArray(ywState.chaptersCache[bookId])) {
+                return ywState.chaptersCache[bookId];
+            }
+            let raw = await DossierDB.get(`yuewei_book_chapters_${bookId}`);
+            if (typeof raw === 'string') {
+                try { raw = JSON.parse(raw); } catch (e) {}
+            }
+            const list = Array.isArray(raw) ? raw : [];
+            ywState.chaptersCache[bookId] = list;
+            return list;
+        }
+
+        async function saveBookChapters(bookId, chaptersArr) {
+            ywState.chaptersCache[bookId] = chaptersArr;
+            await DossierDB.save(`yuewei_book_chapters_${bookId}`, chaptersArr);
+        }
+
+        // ================= 2. 大模型纯净调用器（隔离一起听歌，不污染小说） =================
+        if (typeof buildListenTogetherPromptBlock === 'function' && !buildListenTogetherPromptBlock.__withYueweiSuppress) {
+            const _prevListenBlock = buildListenTogetherPromptBlock;
+            buildListenTogetherPromptBlock = function() {
+                if (window.__yueweiInternalLlmReq > 0) return '';
+                return _prevListenBlock();
+            };
+            buildListenTogetherPromptBlock.__withYueweiSuppress = true;
+        }
+
+        async function callYueweiPureLlm(messagesPayload, minTokens = 2400) {
+            const apiUrl = (appApiConfig.llm.baseUrl || 'https://api.openai.com/v1').trim();
+            const apiKey = (appApiConfig.llm.apiKey || '').trim();
+            const chosenModel = (appApiConfig.llm.model || 'gpt-4o').trim();
+            if (!apiKey) {
+                throw new Error('请先在「个人中心 → 接口枢纽」填写 API KEY。');
+            }
+
+            const lowerModel = chosenModel.toLowerCase();
+            const isClaude = lowerModel.includes('claude');
+            const isGemini = lowerModel.includes('gemini');
+            const isReasoning = /(^|[\/\-_])(o1|o3|o4|gpt-5)|reasoner|deepseek-r1|thinking|qwq/.test(lowerModel);
+            const configuredMax = parseInt(appApiConfig.llm.max_tokens) || 2048;
+            const finalMax = (isGemini || isReasoning || isClaude)
+                ? Math.max(4096, configuredMax)
+                : Math.max(minTokens, configuredMax);
+
+            const body = { model: chosenModel, messages: messagesPayload, max_tokens: finalMax };
+            if (isClaude) {
+                body.temperature = Math.min(1.0, appApiConfig.llm.temperature ?? 0.88);
+            } else if (isGemini) {
+                body.temperature = appApiConfig.llm.temperature ?? 0.88;
+                body.top_p = appApiConfig.llm.top_p ?? 0.95;
+            } else if (!isReasoning) {
+                body.temperature = appApiConfig.llm.temperature ?? 0.88;
+                body.top_p = appApiConfig.llm.top_p ?? 0.95;
+            }
+
+            const endpoint = apiUrl.replace(/\/+$/, '') + '/chat/completions';
+            window.__yueweiInternalLlmReq++;
+            try {
+                const post = (b) => fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                    body: JSON.stringify(b)
+                });
+                let resp = await post(body);
+                if (resp.status === 400) {
+                    resp = await post({ model: chosenModel, messages: messagesPayload });
+                }
+                if (!resp.ok) {
+                    const errTxt = await resp.text().catch(() => '');
+                    throw new Error(`HTTP ${resp.status} ${errTxt.slice(0, 120)}`);
+                }
+                let data = await resp.json();
+                let meta = extractLlmResponseMeta(data);
+                if (!meta.text && (meta.finishReason === 'length' || meta.hasReasoning)) {
+                    const retry = await post({ model: chosenModel, messages: messagesPayload, max_tokens: 16384 });
+                    if (retry.ok) {
+                        data = await retry.json();
+                        meta = extractLlmResponseMeta(data);
+                    }
+                }
+                if (!meta.text) throw new Error('模型未返回有效文本');
+                return meta.text;
+            } finally {
+                window.__yueweiInternalLlmReq = Math.max(0, window.__yueweiInternalLlmReq - 1);
+            }
+        }
+
+        // ================= 3. 阅微书馆进出、书城与书架视图 =================
+        window.openYueweiReadingHub = async function() {
+            await hydrateYueweiLibrary();
+            document.getElementById('view-reading')?.classList.add('active');
+            const dock = document.querySelector('.bottom-line-dock');
+            if (dock) dock.style.display = 'none';
+            renderYueweiStoreGrid();
+            renderYueweiShelfList();
+        };
+
+        window.closeYueweiReadingHub = function() {
+            closeYueweiReader();
+            document.getElementById('view-reading')?.classList.remove('active');
+            const dock = document.querySelector('.bottom-line-dock');
+            if (dock) dock.style.display = 'flex';
+        };
+
+        window.switchYueweiMainTab = function(tab) {
+            ywState.mainTab = tab === 'shelf' ? 'shelf' : 'store';
+            document.getElementById('yw-tab-store')?.classList.toggle('active', ywState.mainTab === 'store');
+            document.getElementById('yw-tab-shelf')?.classList.toggle('active', ywState.mainTab === 'shelf');
+            document.getElementById('yw-pane-store').style.display = ywState.mainTab === 'store' ? 'flex' : 'none';
+            document.getElementById('yw-pane-shelf').style.display = ywState.mainTab === 'shelf' ? 'flex' : 'none';
+
+            const topBtn = document.getElementById('yw-top-action-btn');
+            if (topBtn) {
+                topBtn.innerText = ywState.mainTab === 'store' ? '↻ 换一批' : '+ 导入小说';
+            }
+
+            if (ywState.mainTab === 'store') renderYueweiStoreGrid();
+            else renderYueweiShelfList();
+        };
+
+        window.handleYueweiTopAction = function() {
+            if (ywState.mainTab === 'store') {
+                generateAiBookstoreBatch();
+            } else {
+                document.getElementById('yw-local-txt-input')?.click();
+            }
+        };
+
+        window.selectYueweiCategory = function(cat, btnEl) {
+            ywState.category = cat;
+            document.querySelectorAll('#yw-cat-strip .yw-cat-pill').forEach(b => {
+                b.classList.toggle('active', b.getAttribute('data-cat') === cat);
+            });
+            if (btnEl) btnEl.classList.add('active');
+            renderYueweiStoreGrid();
+        };
+
+        function renderYueweiStoreGrid() {
+            const grid = document.getElementById('yw-store-grid');
+            if (!grid) return;
+
+            let storeBooks = ywState.books.filter(b => b.source !== 'local');
+            if (ywState.category !== '全部') {
+                storeBooks = storeBooks.filter(b => b.category === ywState.category);
+            }
+
+            grid.innerHTML = '';
+            if (storeBooks.length === 0) {
+                grid.innerHTML = `
+                    <div style="grid-column:span 2; text-align:center; padding:38px 12px; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted); line-height:1.8;">
+                        当前分类「${escYw(ywState.category)}」暂无推荐书目<br>点击上方「AI 另拟书单」即刻为您执笔构思新书
+                    </div>`;
+                return;
+            }
+
+            storeBooks.forEach(book => {
+                const tone = COVER_TONES.includes(book.coverTone) ? book.coverTone : 'paper';
+                const statusTag = book.isFinished
+                    ? `已完结 · ${book.totalChapters}章`
+                    : (book.writtenCount > 0 ? `已写 ${book.writtenCount}/${book.totalChapters}章` : `短篇 · ${book.totalChapters}章`);
+
+                const card = document.createElement('div');
+                card.className = 'yw-book-card';
+                card.onclick = () => openYueweiBook(book.id);
+                card.innerHTML = `
+                    <div class="yw-book-cover yw-cover-${tone}">
+                        <span class="yw-cover-cat">${escYw(book.category || '短篇')} // SHORT</span>
+                        <div class="yw-cover-title">${escYw(book.title)}</div>
+                        <span class="yw-cover-author">${escYw(book.author || '佚名')} 著</span>
+                    </div>
+                    <div class="yw-card-blurb">${escYw(book.blurb || '开卷即展新章。')}</div>
+                    <div class="yw-card-foot">
+                        <span class="yw-card-meta">${escYw(statusTag)}</span>
+                        <button type="button" class="yw-shelf-mini-btn ${book.inShelf ? 'in-shelf' : ''}" onclick="toggleYueweiBookShelf('${escYw(book.id)}', event)">${book.inShelf ? '已在书架' : '+ 书架'}</button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderYueweiShelfList() {
+            const host = document.getElementById('yw-shelf-list');
+            const statusEl = document.getElementById('yw-shelf-status');
+            if (!host) return;
+
+            const shelfBooks = ywState.books.filter(b => b.inShelf || b.source === 'local');
+            if (statusEl) {
+                statusEl.innerText = `书架藏书 ${shelfBooks.length} 本 · 支持本地 TXT 导入与书城收藏`;
+            }
+
+            host.innerHTML = '';
+            if (shelfBooks.length === 0) {
+                host.innerHTML = `
+                    <div style="text-align:center; padding:42px 14px; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted); line-height:1.9;">
+                        // 书架空寂，尚无藏书 //<br>
+                        可在「推荐书城」收藏心仪短篇，或点击右上角导入本地 TXT 小说
+                    </div>`;
+                return;
+            }
+
+            shelfBooks.forEach(book => {
+                const tone = COVER_TONES.includes(book.coverTone) ? book.coverTone : 'paper';
+                const isLocal = book.source === 'local';
+                const progText = book.isFinished
+                    ? `已完结 · 读至第 ${book.currentChapter || 1}/${book.totalChapters} 章`
+                    : `读至第 ${book.currentChapter || 1} / ${book.totalChapters || 10} 章`;
+
+                const row = document.createElement('div');
+                row.className = 'yw-shelf-row';
+                row.onclick = () => openYueweiBook(book.id);
+                row.innerHTML = `
+                    <div class="yw-shelf-thumb yw-cover-${tone}">
+                        <span style="font-family:var(--font-typewriter); font-size:6px; opacity:0.65;">${escYw(book.category || '藏书')}</span>
+                        <div class="yw-shelf-thumb-title">${escYw(book.title)}</div>
+                    </div>
+                    <div class="yw-shelf-info">
+                        <div class="yw-shelf-head">
+                            <span class="yw-shelf-title">${escYw(book.title)}</span>
+                            <span class="yw-source-badge">${isLocal ? '本地导入' : '书城收藏'}</span>
+                        </div>
+                        <div style="font-family:var(--font-typewriter); font-size:7.2px; color:var(--ink-muted);">${escYw(book.author || '佚名')} · ${escYw(book.category || '小说')}</div>
+                        <div class="yw-card-blurb" style="-webkit-line-clamp:1; min-height:auto;">${escYw(book.blurb || '轻触继续翻阅')}</div>
+                        <div class="yw-card-foot" style="padding-top:4px;">
+                            <span class="yw-card-meta">${escYw(progText)}</span>
+                            <button type="button" class="entry-del-btn" onclick="removeYueweiFromShelf('${escYw(book.id)}', event)">[ 移出 ]</button>
+                        </div>
+                    </div>
+                `;
+                host.appendChild(row);
+            });
+        }
+
+        window.toggleYueweiBookShelf = async function(bookId, e) {
+            if (e) e.stopPropagation();
+            const book = ywState.books.find(b => b.id === bookId);
+            if (!book) return;
+            book.inShelf = !book.inShelf;
+            await saveYueweiLibraryMeta();
+            renderYueweiStoreGrid();
+            renderYueweiShelfList();
+            syncReaderShelfButton();
+        };
+
+        window.toggleCurrentBookInShelf = async function() {
+            if (!ywState.activeBookId) return;
+            await toggleYueweiBookShelf(ywState.activeBookId);
+        };
+
+        window.removeYueweiFromShelf = async function(bookId, e) {
+            if (e) e.stopPropagation();
+            const book = ywState.books.find(b => b.id === bookId);
+            if (!book) return;
+            if (book.source === 'local') {
+                if (!confirm(`确认从书架永久删除本地小说《${book.title}》？`)) return;
+                ywState.books = ywState.books.filter(b => b.id !== bookId);
+                delete ywState.chaptersCache[bookId];
+                await DossierDB.delete(`yuewei_book_chapters_${bookId}`);
+            } else {
+                book.inShelf = false;
+            }
+            await saveYueweiLibraryMeta();
+            renderYueweiStoreGrid();
+            renderYueweiShelfList();
+            syncReaderShelfButton();
+        };
+
+        // ================= 4. AI 实时生成书城推荐书单 =================
+        window.generateAiBookstoreBatch = async function() {
+            if (ywState.isGeneratingStore) return;
+            const statusEl = document.getElementById('yw-store-status');
+            const btn = document.getElementById('yw-ai-gen-store-btn');
+            const topBtn = document.getElementById('yw-top-action-btn');
+
+            ywState.isGeneratingStore = true;
+            if (btn) { btn.disabled = true; btn.innerText = '构思中...'; }
+            if (topBtn && ywState.mainTab === 'store') topBtn.disabled = true;
+            if (statusEl) statusEl.innerText = '正在为您另拟全新短篇书单，请稍候...';
+
+            const catScope = ywState.category === '全部'
+                ? '涵盖现言、古言、悬疑、都市、奇幻、民国、无限流等不同热门网文题材'
+                : `全部聚焦于「${ywState.category}」题材，但每本设定、人设与悬念完全不同`;
+
+            const promptText = `请你作为一位品味克制、叙事抓人的网文书城主编，构思 6 本高质量的短篇网文小说（每本适合 8~10 章讲完并迎来完整大结局）。
+要求：
+1. 题材范围：${catScope}。
+2. 书名雅致且有网文钩子感，拒绝中二拗口，拒绝套话堆砌。
+3. 严格只输出一个 JSON 数组，不要输出任何额外说明或 Markdown 标记。
+数组内每个对象字段如下：
+[
+  {
+    "title": "书名（4~10字）",
+    "author": "笔名（2~4字）",
+    "category": "题材标签（从 现言/古言/悬疑/都市/奇幻/民国/无限流 中选一个）",
+    "blurb": "一句抓人的简介（30~55字）",
+    "outline": "供后续10章执笔用的主线脉络与核心结局方向（60~100字）",
+    "totalChapters": 10
+  }
+]`;
+
+            try {
+                const raw = await callYueweiPureLlm([
+                    { role: 'system', content: '你是专业短篇网文策划，只返回合法 JSON 数组。' },
+                    { role: 'user', content: promptText }
+                ], 1600);
+
+                const cleaned = raw.replace(/```json|```/gi, '').trim();
+                const arrMatch = cleaned.match(/\[[\s\S]*\]/);
+                if (!arrMatch) throw new Error('书单格式解析失败，请再试一次');
+
+                const parsed = JSON.parse(arrMatch[0]);
+                if (!Array.isArray(parsed) || parsed.length === 0) {
+                    throw new Error('未生成有效书目');
+                }
+
+                // 保留已收藏、已读过或本地上传的书，替换未收藏的旧书城推荐
+                const keptBooks = ywState.books.filter(b => b.inShelf || b.source === 'local' || b.writtenCount > 0);
+                const existingTitles = new Set(keptBooks.map(b => b.title));
+
+                const newBatch = [];
+                parsed.forEach((item, idx) => {
+                    if (!item || !item.title || existingTitles.has(item.title)) return;
+                    const chTotal = Math.max(6, Math.min(12, parseInt(item.totalChapters) || 10));
+                    newBatch.push({
+                        id: 'yw_ai_' + Date.now() + '_' + idx,
+                        title: String(item.title).trim(),
+                        author: String(item.author || '清墨').trim(),
+                        category: ywState.category !== '全部' ? ywState.category : String(item.category || '现言').trim(),
+                        blurb: String(item.blurb || '').trim(),
+                        outline: String(item.outline || item.blurb || '').trim(),
+                        totalChapters: chTotal,
+                        coverTone: COVER_TONES[idx % COVER_TONES.length],
+                        source: 'ai',
+                        inShelf: false,
+                        currentChapter: 1,
+                        writtenCount: 0,
+                        isFinished: false
+                    });
+                });
+
+                ywState.books = [...newBatch, ...keptBooks];
+                await saveYueweiLibraryMeta();
+                renderYueweiStoreGrid();
+                if (statusEl) statusEl.innerText = `已为您上新 ${newBatch.length} 本短篇推荐，点开即刻执笔`;
+            } catch (err) {
+                if (statusEl) statusEl.innerText = '书单构思受阻，请检查接口配置后重试';
+                alert(`AI 生成书城推荐受阻：${err.message}`);
+            } finally {
+                ywState.isGeneratingStore = false;
+                if (btn) { btn.disabled = false; btn.innerText = 'AI 另拟书单'; }
+                if (topBtn) topBtn.disabled = false;
+            }
+        };
+
+        // ================= 5. 本地上传 TXT 小说（自动编码识别 + 智能分章） =================
+        function splitLocalTxtIntoChapters(rawText) {
+            const normalized = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+            if (!normalized) return [];
+
+            const headingRegex = /^[ \t\u3000]*((?:第[零一二三四五六七八九十百千万两0-9]{1,8}[章节回卷节集部]|Chapter\s+\d+|卷[零一二三四五六七八九十百千万0-9]+|序章|楔子|引子|尾声|番外)[^\n]{0,42})$/gim;
+            const matches = [];
+            let m;
+            while ((m = headingRegex.exec(normalized)) !== null) {
+                matches.push({ title: m[1].trim(), start: m.index, end: m.index + m[0].length });
+            }
+
+            const chapters = [];
+            if (matches.length >= 2) {
+                const preface = normalized.slice(0, matches[0].start).trim();
+                if (preface.length > 80) {
+                    chapters.push({ index: 1, title: '楔子 / 前言', content: preface, summary: '' });
+                }
+                for (let i = 0; i < matches.length; i++) {
+                    const bodyStart = matches[i].end;
+                    const bodyEnd = i + 1 < matches.length ? matches[i + 1].start : normalized.length;
+                    const body = normalized.slice(bodyStart, bodyEnd).trim();
+                    if (!body) continue;
+                    chapters.push({
+                        index: chapters.length + 1,
+                        title: matches[i].title,
+                        content: body,
+                        summary: ''
+                    });
+                }
+            }
+
+            if (chapters.length === 0) {
+                // 无标准章节标题时，按自然段落每 ~2800 字切分一章
+                const paras = normalized.split(/\n+/).map(p => p.trim()).filter(Boolean);
+                let buf = [];
+                let bufLen = 0;
+                const flush = () => {
+                    if (buf.length === 0) return;
+                    const idx = chapters.length + 1;
+                    chapters.push({
+                        index: idx,
+                        title: `第 ${idx} 章`,
+                        content: buf.join('\n'),
+                        summary: ''
+                    });
+                    buf = [];
+                    bufLen = 0;
+                };
+                paras.forEach(p => {
+                    buf.push(p);
+                    bufLen += p.length;
+                    if (bufLen >= 2800) flush();
+                });
+                flush();
+            }
+
+            return chapters;
+        }
+
+        window.handleYueweiTxtUpload = async function(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+
+            try {
+                const buf = await file.arrayBuffer();
+                let text = '';
+                try {
+                    text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+                } catch (utfErr) {
+                    try {
+                        text = new TextDecoder('gb18030').decode(buf);
+                    } catch (gbkErr) {
+                        text = new TextDecoder('utf-8').decode(buf);
+                    }
+                }
+
+                const chapters = splitLocalTxtIntoChapters(text);
+                if (chapters.length === 0) {
+                    alert('未能从该文件中读取到有效文字内容。');
+                    return;
+                }
+
+                const bookTitle = file.name.replace(/\.[^/.]+$/, '').trim() || '本地藏书';
+                const firstSnippet = chapters[0].content.replace(/\s+/g, ' ').slice(0, 64);
+                const newBookId = 'yw_local_' + Date.now();
+
+                const newBook = {
+                    id: newBookId,
+                    title: bookTitle,
+                    author: '本地导入',
+                    category: '藏书',
+                    blurb: firstSnippet + (firstSnippet.length >= 64 ? '…' : ''),
+                    outline: '',
+                    totalChapters: chapters.length,
+                    coverTone: COVER_TONES[ywState.books.length % COVER_TONES.length],
+                    source: 'local',
+                    inShelf: true,
+                    currentChapter: 1,
+                    writtenCount: chapters.length,
+                    isFinished: true
+                };
+
+                await saveBookChapters(newBookId, chapters);
+                ywState.books.unshift(newBook);
+                await saveYueweiLibraryMeta();
+
+                switchYueweiMainTab('shelf');
+                alert(`已成功导入《${bookTitle}》（共解析 ${chapters.length} 章），现已置入书架。`);
+            } catch (err) {
+                alert(`导入本地小说受阻：${err.message}`);
+            }
+        };
+
+        // ================= 6. 沉浸阅读器：打开即执笔 + 翻完续写 + 十章大结局 =================
+        function getActiveYueweiBook() {
+            return ywState.books.find(b => b.id === ywState.activeBookId) || null;
+        }
+
+        function syncReaderShelfButton() {
+            const btn = document.getElementById('yw-reader-shelf-btn');
+            const book = getActiveYueweiBook();
+            if (!btn || !book) return;
+            if (book.source === 'local') {
+                btn.style.display = 'none';
+                return;
+            }
+            btn.style.display = 'inline-block';
+            btn.innerText = book.inShelf ? '已在书架' : '收藏';
+            btn.classList.toggle('is-active', Boolean(book.inShelf));
+        }
+
+        function syncReaderCompanionButton() {
+            const btn = document.getElementById('yw-reader-companion-btn');
+            if (!btn) return;
+            if (ywState.companionCharId) {
+                const c = characterList.find(x => x.id === ywState.companionCharId);
+                const shortN = (c?.chatConfig?.alias || c?.name || '共读').split('//')[0].trim().slice(0, 4);
+                btn.innerText = `共读·${shortN}`;
+                btn.classList.add('is-active');
+            } else {
+                btn.innerText = '共读';
+                btn.classList.remove('is-active');
+            }
+        }
+
+        window.openYueweiBook = async function(bookId, specificChapNum = null) {
+            const book = ywState.books.find(b => b.id === bookId);
+            if (!book) return;
+
+            ywState.activeBookId = bookId;
+            ywState.activeChapterNum = specificChapNum || book.currentChapter || 1;
+            if (ywState.activeChapterNum < 1) ywState.activeChapterNum = 1;
+            if (ywState.activeChapterNum > book.totalChapters) ywState.activeChapterNum = book.totalChapters;
+
+            applyYueweiReaderPrefs();
+            syncReaderShelfButton();
+            syncReaderCompanionButton();
+
+            const rewriteBtn = document.getElementById('yw-btn-rewrite-chap');
+            if (rewriteBtn) rewriteBtn.style.display = book.source === 'local' ? 'none' : 'inline-block';
+
+            document.getElementById('yw-reader-book-title').innerText = book.title;
+            document.getElementById('yw-reader-view')?.classList.add('active');
+
+            await renderOrWriteYueweiChapter(book, ywState.activeChapterNum, false);
+        };
+
+        window.closeYueweiReader = function() {
+            document.getElementById('yw-reader-view')?.classList.remove('active');
+            hideYueweiFloatCompanionUI();
+            ywState.activeBookId = null;
+            renderYueweiStoreGrid();
+            renderYueweiShelfList();
+        };
+
+        function formatStoryParagraphsHtml(content) {
+            const paras = String(content || '')
+                .split(/\n+/)
+                .map(p => p.trim())
+                .filter(Boolean);
+            if (paras.length === 0) return '<p>（本章暂无文字）</p>';
+            return paras.map(p => `<p>${escYw(p)}</p>`).join('');
+        }
+
+        function updateReaderNavButtons(book, chapNum, isWriting) {
+            const progEl = document.getElementById('yw-reader-chap-progress');
+            const prevBtn = document.getElementById('yw-btn-prev-chap');
+            const nextBtn = document.getElementById('yw-btn-next-chap');
+
+            if (progEl) {
+                progEl.innerText = `第 ${chapNum} / ${book.totalChapters} 章${book.isFinished ? ' · 已完结' : ''}`;
+            }
+            if (prevBtn) {
+                prevBtn.disabled = isWriting || chapNum <= 1;
+            }
+            if (nextBtn) {
+                if (chapNum >= book.totalChapters) {
+                    nextBtn.disabled = true;
+                    nextBtn.innerText = book.source === 'local' ? '已至全书末章' : '全书大结局';
+                } else {
+                    nextBtn.disabled = isWriting;
+                    const cached = ywState.chaptersCache[book.id] || [];
+                    const nextWritten = Boolean(cached[chapNum] && cached[chapNum].content);
+                    nextBtn.innerText = (book.source === 'local' || nextWritten)
+                        ? '下一章 →'
+                        : '翻页并执笔下一章 →';
+                }
+            }
+        }
+
+        async function renderOrWriteYueweiChapter(book, chapNum, forceRewrite = false) {
+            const scrollEl = document.getElementById('yw-reader-scroll');
+            const titleEl = document.getElementById('yw-reader-chap-title');
+            const bodyEl = document.getElementById('yw-reader-body');
+            if (!book || !titleEl || !bodyEl) return;
+
+            book.currentChapter = chapNum;
+            saveYueweiLibraryMeta();
+
+            const chapters = await loadBookChapters(book.id);
+            const existing = chapters[chapNum - 1];
+
+            if (!forceRewrite && existing && existing.content) {
+                titleEl.innerText = existing.title || `第 ${chapNum} 章`;
+                bodyEl.innerHTML = formatStoryParagraphsHtml(existing.content);
+                if (scrollEl) scrollEl.scrollTop = 0;
+                updateReaderNavButtons(book, chapNum, false);
+                return;
+            }
+
+            if (book.source === 'local') {
+                titleEl.innerText = `第 ${chapNum} 章`;
+                bodyEl.innerHTML = '<p>未能读取到该章节内容。</p>';
+                updateReaderNavButtons(book, chapNum, false);
+                return;
+            }
+
+            // AI 实时执笔撰写本章
+            const lockKey = `${book.id}_${chapNum}`;
+            if (ywState.writingLockKey === lockKey) return;
+            ywState.writingLockKey = lockKey;
+
+            titleEl.innerText = `第 ${chapNum} 章 · 研墨执笔中`;
+            bodyEl.innerHTML = `
+                <div class="yw-writing-state">
+                    <div class="yw-writing-pulse"></div>
+                    <div style="font-family:var(--font-sans); font-size:11px; font-weight:600;">正在为您执笔《${escYw(book.title)}》第 ${chapNum} 章</div>
+                    <div style="font-family:var(--font-typewriter); font-size:8px; opacity:0.7;">短篇共 ${book.totalChapters} 章 · 即将展卷呈阅</div>
+                </div>`;
+            updateReaderNavButtons(book, chapNum, true);
+            if (scrollEl) scrollEl.scrollTop = 0;
+
+            try {
+                // 整理前情提要与上一章结尾衔接
+                const prevSummaries = [];
+                for (let i = 0; i < chapNum - 1; i++) {
+                    const ch = chapters[i];
+                    if (ch && ch.content) {
+                        const s = ch.summary || ch.content.replace(/\s+/g, ' ').slice(0, 110);
+                        prevSummaries.push(`第${i + 1}章《${ch.title || ''}》：${s}`);
+                    }
+                }
+                const prevTail = (chapNum > 1 && chapters[chapNum - 2]?.content)
+                    ? chapters[chapNum - 2].content.slice(-360)
+                    : '';
+
+                const total = book.totalChapters || 10;
+                let pacingGuide = '';
+                if (chapNum === 1) {
+                    pacingGuide = '这是【开篇第一章】：请迅速切入有画面感的核心场景，立住主角鲜明性格与情感/事件钩子，章节末尾留下让人想翻下一页的悬念。';
+                } else if (chapNum === total) {
+                    pacingGuide = `这是【最终大结局（第 ${total} 章）】：请承接前文高潮，收束全部核心伏笔与人物关系，写出余韵绵长、完整圆满的结局，并在正文最后自然落款「——全文完」。`;
+                } else if (chapNum === total - 1) {
+                    pacingGuide = `这是【倒数第二章（大高潮前夜）】：请将核心冲突、真相揭示或情感拉扯推向最高点，为最终章的大结局蓄满张力。`;
+                } else {
+                    pacingGuide = `这是第 ${chapNum} 章（全书共 ${total} 章）：请紧扣主线稳步推进剧情与人物羁绊，避免原地水字数，章末留出清晰钩子。`;
+                }
+
+                const writerUserPrompt = `请为短篇网文小说《${book.title}》执笔撰写【第 ${chapNum} 章】（全书计划 ${total} 章完结）。
+【题材】：${book.category || '网文'}
+【作者笔风】：${book.author || '佚名'}（文笔流畅有画面感，对话自然生动，节奏像优质番茄短篇小说一样耐读）
+【故事简介】：${book.blurb || ''}
+【全书主线方向】：${book.outline || book.blurb || ''}
+${prevSummaries.length > 0 ? `【前情梗概】：\n${prevSummaries.join('\n')}` : ''}
+${prevTail ? `【上一章结尾衔接】：\n…${prevTail}` : ''}
+
+【本章写作要求】：
+1. ${pacingGuide}
+2. 正文字数控制在 1200～1800 字左右，段落清晰疏朗，适合手机端沉浸阅读，不要使用 Markdown 星号加粗或多余符号。
+3. 严格按以下格式输出：
+标题：第${chapNum}章 四个字到八个字的雅致章名
+（空一行后直接写本章正文）
+（正文结束后另起一行，写一句供后续衔接的摘要，格式为：【本章概要】60字以内总结本章关键剧情）`;
+
+                const rawText = await callYueweiPureLlm([
+                    { role: 'system', content: '你是一位擅长中短篇网文创作的金牌作者，文笔克制灵动、情节紧凑、善于埋设钩子与完整收尾。' },
+                    { role: 'user', content: writerUserPrompt }
+                ], 2600);
+
+                // 解析标题、正文与本章概要
+                let parsedTitle = `第 ${chapNum} 章`;
+                let parsedSummary = '';
+                let bodyText = rawText.trim();
+
+                const titleMatch = bodyText.match(/^标题[:：]\s*([^\n]+)\n?/);
+                if (titleMatch) {
+                    parsedTitle = titleMatch[1].trim();
+                    bodyText = bodyText.slice(titleMatch[0].length).trim();
+                }
+
+                const sumMatch = bodyText.match(/\n?【本章概要】[:：]?\s*([\s\S]+)$/);
+                if (sumMatch) {
+                    parsedSummary = sumMatch[1].trim().slice(0, 120);
+                    bodyText = bodyText.slice(0, sumMatch.index).trim();
+                } else {
+                    parsedSummary = bodyText.replace(/\s+/g, ' ').slice(0, 95);
+                }
+
+                chapters[chapNum - 1] = {
+                    index: chapNum,
+                    title: parsedTitle,
+                    content: bodyText,
+                    summary: parsedSummary
+                };
+
+                book.writtenCount = chapters.filter(c => c && c.content).length;
+                if (chapNum >= book.totalChapters) {
+                    book.isFinished = true;
+                }
+
+                await saveBookChapters(book.id, chapters);
+                await saveYueweiLibraryMeta();
+
+                // 确认用户仍停留在同一本书同一章再渲染
+                if (ywState.activeBookId === book.id && ywState.activeChapterNum === chapNum) {
+                    titleEl.innerText = parsedTitle;
+                    bodyEl.innerHTML = formatStoryParagraphsHtml(bodyText);
+                    if (scrollEl) scrollEl.scrollTop = 0;
+                    updateReaderNavButtons(book, chapNum, false);
+                }
+            } catch (err) {
+                if (ywState.activeBookId === book.id && ywState.activeChapterNum === chapNum) {
+                    titleEl.innerText = `第 ${chapNum} 章 · 执笔受阻`;
+                    bodyEl.innerHTML = `
+                        <div class="yw-writing-state">
+                            <div style="font-size:10px; color:#b54a3f;">${escYw(err.message)}</div>
+                            <button type="button" class="yw-reader-chip-btn is-active" onclick="rewriteCurrentYueweiChapter()">重新执笔本章</button>
+                        </div>`;
+                    updateReaderNavButtons(book, chapNum, false);
+                }
+            } finally {
+                if (ywState.writingLockKey === lockKey) {
+                    ywState.writingLockKey = null;
+                }
+            }
+        }
+
+        window.turnYueweiChapter = async function(delta) {
+            const book = getActiveYueweiBook();
+            if (!book || ywState.writingLockKey) return;
+            const nextNum = ywState.activeChapterNum + delta;
+            if (nextNum < 1 || nextNum > book.totalChapters) return;
+            ywState.activeChapterNum = nextNum;
+            await renderOrWriteYueweiChapter(book, nextNum, false);
+        };
+
+        window.rewriteCurrentYueweiChapter = async function() {
+            const book = getActiveYueweiBook();
+            if (!book || book.source === 'local' || ywState.writingLockKey) return;
+            const chapters = await loadBookChapters(book.id);
+            const hasWritten = Boolean(chapters[ywState.activeChapterNum - 1]?.content);
+            if (hasWritten && !confirm(`确认让 AI 重新执笔《${book.title}》第 ${ywState.activeChapterNum} 章？`)) return;
+            await renderOrWriteYueweiChapter(book, ywState.activeChapterNum, true);
+        };
+
+        // 目录与纸韵浮窗
+        window.openYueweiTocModal = async function() {
+            const book = getActiveYueweiBook();
+            if (!book) return;
+            const chapters = await loadBookChapters(book.id);
+            document.getElementById('yw-toc-book-title').innerText = `《${book.title}》书目`;
+            const host = document.getElementById('yw-toc-list');
+            host.innerHTML = '';
+
+            for (let i = 1; i <= book.totalChapters; i++) {
+                const ch = chapters[i - 1];
+                const isWritten = Boolean(ch && ch.content);
+                const item = document.createElement('div');
+                item.className = `yw-toc-item ${i === ywState.activeChapterNum ? 'is-current' : ''}`;
+                item.innerHTML = `
+                    <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escYw(isWritten ? (ch.title || `第 ${i} 章`) : `第 ${i} 章`)}</span>
+                    <span class="yw-toc-tag">${book.source === 'local' ? '' : (isWritten ? '已执笔' : '待执笔')}</span>
+                `;
+                item.onclick = () => {
+                    closeYueweiTocModal();
+                    ywState.activeChapterNum = i;
+                    renderOrWriteYueweiChapter(book, i, false);
+                };
+                host.appendChild(item);
+            }
+            document.getElementById('yw-toc-modal')?.classList.add('active');
+        };
+        window.closeYueweiTocModal = function() {
+            document.getElementById('yw-toc-modal')?.classList.remove('active');
+        };
+
+        window.openYueweiStyleModal = function() {
+            applyYueweiReaderPrefs();
+            document.getElementById('yw-style-modal')?.classList.add('active');
+        };
+        window.closeYueweiStyleModal = function() {
+            document.getElementById('yw-style-modal')?.classList.remove('active');
+        };
+        window.setYueweiFontSize = function(val) {
+            ywState.fontSize = Math.max(12, Math.min(22, parseInt(val) || 15));
+            applyYueweiReaderPrefs();
+            saveYueweiPrefs();
+        };
+        window.setYueweiPaperTheme = function(theme) {
+            ywState.paperTheme = theme;
+            applyYueweiReaderPrefs();
+            saveYueweiPrefs();
+        };
+
+        // ================= 7. 角色共读：可折叠悬浮单聊小窗 + 当前页面文字实时同步 =================
+        window.openYueweiCompanionModal = function() {
+            const host = document.getElementById('yw-companion-list');
+            const stopBtn = document.getElementById('yw-btn-stop-companion');
+            if (!host) return;
+            host.innerHTML = '';
+
+            if (stopBtn) stopBtn.style.display = ywState.companionCharId ? 'inline-block' : 'none';
+
+            if (!Array.isArray(characterList) || characterList.length === 0) {
+                host.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">请先在讯息名册建立角色档案</div>`;
+            } else {
+                characterList.forEach(c => {
+                    const isPicked = ywState.companionCharId === c.id;
+                    const displayName = (c.chatConfig && c.chatConfig.alias && c.chatConfig.alias.trim()) ? c.chatConfig.alias.trim() : c.name;
+                    const avHtml = (c.avatar && c.avatar.trim())
+                        ? `<img src="${c.avatar}" alt="">`
+                        : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`;
+                    const row = document.createElement('div');
+                    row.className = 'grp-member-row';
+                    row.style.cursor = 'pointer';
+                    row.innerHTML = `
+                        <div class="grp-member-left">
+                            <div class="grp-member-avatar">${avHtml}</div>
+                            <div class="grp-member-info">
+                                <span class="grp-member-name">${escYw(displayName)}</span>
+                                <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);">${isPicked ? '正在同阅此书' : '邀请一起看书'}</span>
+                            </div>
+                        </div>
+                        <button type="button" class="grp-act-pill ${isPicked ? 'is-muted' : ''}">${isPicked ? '已选定' : '一起看'}</button>
+                    `;
+                    row.onclick = () => selectYueweiCompanion(c.id);
+                    host.appendChild(row);
+                });
+            }
+            document.getElementById('yw-companion-modal')?.classList.add('active');
+        };
+
+        window.closeYueweiCompanionModal = function() {
+            document.getElementById('yw-companion-modal')?.classList.remove('active');
+        };
+
+        function selectYueweiCompanion(charId) {
+            closeYueweiCompanionModal();
+            if (!ywState.companionCharId) {
+                ywState.prevSingleCharId = currentChatCharId;
+            }
+            ywState.companionCharId = charId;
+            ywState.hasUnreadMini = false;
+            if (!chatHistories[charId]) chatHistories[charId] = [];
+
+            syncReaderCompanionButton();
+            syncFloatCompanionAppearance();
+            expandYueweiFloatChat();
+        }
+
+        window.stopYueweiCompanion = function() {
+            closeYueweiCompanionModal();
+            ywState.companionCharId = null;
+            ywState.hasUnreadMini = false;
+            hideYueweiFloatCompanionUI();
+            syncReaderCompanionButton();
+        };
+
+        function hideYueweiFloatCompanionUI() {
+            ywState.isFloatExpanded = false;
+            document.getElementById('yw-float-fab')?.classList.remove('active', 'has-unread');
+            document.getElementById('yw-float-chat')?.classList.remove('active');
+        }
+
+        function syncFloatCompanionAppearance() {
+            const c = characterList.find(x => x.id === ywState.companionCharId);
+            if (!c) return;
+            const displayName = (c.chatConfig && c.chatConfig.alias && c.chatConfig.alias.trim()) ? c.chatConfig.alias.trim() : c.name;
+
+            document.getElementById('yw-fc-name').innerText = displayName;
+            const fcAv = document.getElementById('yw-fc-avatar');
+            const fcImg = document.getElementById('yw-fc-avatar-img');
+            const fabAv = document.getElementById('yw-fab-avatar');
+            const fabImg = document.getElementById('yw-fab-avatar-img');
+
+            const hasImg = Boolean(c.avatar && c.avatar.trim());
+            [ [fcAv, fcImg], [fabAv, fabImg] ].forEach(([box, img]) => {
+                if (!box || !img) return;
+                if (hasImg) {
+                    img.src = c.avatar;
+                    box.classList.add('has-img');
+                } else {
+                    img.src = '';
+                    box.classList.remove('has-img');
+                }
+            });
+        }
+
+        function expandYueweiFloatChat() {
+            if (!ywState.companionCharId) return;
+            ywState.isFloatExpanded = true;
+            ywState.hasUnreadMini = false;
+            document.getElementById('yw-float-fab')?.classList.remove('active', 'has-unread');
+            document.getElementById('yw-float-chat')?.classList.add('active');
+            renderYueweiMiniChatStream();
+        }
+
+        window.minimizeYueweiFloatChat = function() {
+            if (!ywState.companionCharId) return;
+            ywState.isFloatExpanded = false;
+            document.getElementById('yw-float-chat')?.classList.remove('active');
+            const fab = document.getElementById('yw-float-fab');
+            if (fab) {
+                fab.classList.add('active');
+                fab.classList.toggle('has-unread', ywState.hasUnreadMini);
+            }
+        };
+
+        // 悬浮消息图标支持自由拖动，轻点即展开小窗
+        function initYueweiFloatFabDrag() {
+            const fab = document.getElementById('yw-float-fab');
+            if (!fab) return;
+            let pid = null, dragging = false, moved = false;
+            let sx = 0, sy = 0, sLeft = 0, sTop = 0;
+
+            fab.addEventListener('pointerdown', (e) => {
+                if (pid !== null) return;
+                pid = e.pointerId;
+                const rect = fab.getBoundingClientRect();
+                dragging = true;
+                moved = false;
+                sx = e.clientX;
+                sy = e.clientY;
+                sLeft = rect.left;
+                sTop = rect.top;
+                fab.style.right = 'auto';
+                fab.style.bottom = 'auto';
+                fab.style.left = `${sLeft}px`;
+                fab.style.top = `${sTop}px`;
+                try { fab.setPointerCapture(e.pointerId); } catch (err) {}
+            });
+
+            fab.addEventListener('pointermove', (e) => {
+                if (!dragging || e.pointerId !== pid) return;
+                const dx = e.clientX - sx;
+                const dy = e.clientY - sy;
+                if (Math.hypot(dx, dy) > 6) moved = true;
+                if (!moved) return;
+                const maxL = Math.max(8, window.innerWidth - fab.offsetWidth - 8);
+                const maxT = Math.max(8, window.innerHeight - fab.offsetHeight - 8);
+                fab.style.left = `${Math.min(maxL, Math.max(8, sLeft + dx))}px`;
+                fab.style.top = `${Math.min(maxT, Math.max(8, sTop + dy))}px`;
+            });
+
+            const end = (e, cancel = false) => {
+                if (!dragging || e.pointerId !== pid) return;
+                dragging = false;
+                pid = null;
+                try { fab.releasePointerCapture(e.pointerId); } catch (err) {}
+                if (!cancel && !moved) expandYueweiFloatChat();
+            };
+            fab.addEventListener('pointerup', e => end(e, false));
+            fab.addEventListener('pointercancel', e => end(e, true));
+        }
+
+        // 渲染悬浮小窗内的真实单聊消息流
+        function renderYueweiMiniChatStream() {
+            const host = document.getElementById('yw-fc-stream');
+            const cid = ywState.companionCharId;
+            if (!host || !cid) return;
+
+            const list = (chatHistories[cid] || []).slice(-28);
+            host.innerHTML = '';
+
+            if (list.length === 0) {
+                host.innerHTML = `<div style="text-align:center; padding:26px 8px; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">翻阅书页时随时发信，对方会看到您此刻眼前的文字</div>`;
+                return;
+            }
+
+            list.forEach(msg => {
+                const isSelf = msg.role === 'self';
+                const row = document.createElement('div');
+                row.className = `yw-fc-row ${isSelf ? 'self' : 'target'}`;
+
+                let contentHtml = '';
+                if (msg.type === 'typing') {
+                    contentHtml = `<div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`;
+                } else if (msg.type === 'image') {
+                    const ready = msg.imageUrl && !msg.imageUrl.startsWith('[DB_REF]:');
+                    contentHtml = ready
+                        ? `<img src="${msg.imageUrl}" style="max-width:150px; border-radius:6px; display:block;">`
+                        : `[图片]`;
+                } else if (msg.type === 'sticker') {
+                    let stkUrl = msg.url || '';
+                    if ((!stkUrl || stkUrl.startsWith('[STK_REF]:')) && msg.stickerId) {
+                        const found = (globalStickers || []).find(s => s.id === msg.stickerId);
+                        if (found && found.url) stkUrl = found.url;
+                    }
+                    contentHtml = (stkUrl && !stkUrl.startsWith('[STK_REF]:') && !stkUrl.startsWith('[DB_REF]:'))
+                        ? `<img src="${stkUrl}" style="max-width:96px; border-radius:6px; display:block;">`
+                        : `[表情：${escYw(msg.desc || '')}]`;
+                } else if (msg.type === 'voice') {
+                    contentHtml = `[语音 ${msg.duration || 2}"] ${escYw(msg.text || '')}`;
+                } else if (msg.type === 'transfer') {
+                    contentHtml = `[润资 ${escYw(msg.amount || '')}] ${escYw(msg.note || '')}`;
+                } else if (msg.type === 'location') {
+                    contentHtml = `[寻踪 ${escYw(msg.locationName || '')}]`;
+                } else if (msg.type === 'call') {
+                    contentHtml = `[${escYw(msg.summaryLabel || '通话记录')}]`;
+                } else {
+                    const qHtml = msg.quote
+                        ? `<div style="opacity:0.65; border-left:1.5px solid currentColor; padding-left:5px; margin-bottom:4px; font-size:9px;">${escYw(msg.quote)}</div>`
+                        : '';
+                    contentHtml = `${qHtml}${escYw(msg.text || '')}`;
+                }
+
+                row.innerHTML = `<div class="yw-fc-bubble">${contentHtml}</div>`;
+                host.appendChild(row);
+            });
+            host.scrollTop = host.scrollHeight;
+        }
+
+        // 小窗发信（直接写入该角色真实单聊历史）
+        window.sendYueweiMiniChatMsg = function() {
+            const cid = ywState.companionCharId;
+            if (!cid) return;
+            if (typeof isCharBlocked === 'function' && isCharBlocked(cid)) {
+                alert('您已将对方拉黑，解除拉黑后方可发信。');
+                return;
+            }
+            const input = document.getElementById('yw-fc-input');
+            const text = (input?.value || '').trim();
+            if (!text) return;
+
+            if (!chatHistories[cid]) chatHistories[cid] = [];
+            chatHistories[cid].push({
+                id: 'm_' + Date.now(),
+                role: 'self',
+                type: 'text',
+                text,
+                timestamp: Date.now()
+            });
+            input.value = '';
+            if (typeof markCharInteraction === 'function') markCharInteraction(cid);
+            saveChatToStorage();
+            renderYueweiMiniChatStream();
+        };
+
+        // 小窗触发回复（直接复用原单聊完整引擎，自动带入当前书页内容）
+        window.triggerYueweiMiniChatReply = function() {
+            const cid = ywState.companionCharId;
+            if (!cid) return;
+            currentChatCharId = cid;
+            requestCharacterAiResponse();
+            setTimeout(renderYueweiMiniChatStream, 60);
+        };
+
+        // 精准提取此刻屏幕上正在阅读的当前页面文字
+        function getCurrentVisiblePageSnapshot() {
+            const book = getActiveYueweiBook();
+            const scrollEl = document.getElementById('yw-reader-scroll');
+            const bodyEl = document.getElementById('yw-reader-body');
+            if (!book || !scrollEl || !bodyEl) return null;
+
+            const chapTitle = document.getElementById('yw-reader-chap-title')?.innerText || `第 ${ywState.activeChapterNum} 章`;
+            const paras = Array.from(bodyEl.querySelectorAll('p'));
+            if (paras.length === 0) return null;
+
+            const sRect = scrollEl.getBoundingClientRect();
+            const visibleIdx = [];
+            paras.forEach((p, idx) => {
+                const r = p.getBoundingClientRect();
+                if (r.bottom >= sRect.top - 12 && r.top <= sRect.bottom + 12) {
+                    visibleIdx.push(idx);
+                }
+            });
+
+            let pickedText = '';
+            if (visibleIdx.length > 0) {
+                let startI = visibleIdx[0];
+                let endI = visibleIdx[visibleIdx.length - 1];
+                pickedText = paras.slice(startI, endI + 1).map(p => p.innerText.trim()).join('\n');
+                // 若当前视口仅剩收尾一两句，顺带补一点紧邻上文，方便对方理解语境
+                while (pickedText.length < 220 && startI > 0) {
+                    startI--;
+                    pickedText = paras.slice(startI, endI + 1).map(p => p.innerText.trim()).join('\n');
+                }
+            } else {
+                pickedText = paras.slice(0, 6).map(p => p.innerText.trim()).join('\n');
+            }
+
+            return {
+                title: book.title,
+                author: book.author || '佚名',
+                category: book.category || '小说',
+                chapNum: ywState.activeChapterNum,
+                totalChapters: book.totalChapters,
+                chapTitle,
+                visibleText: pickedText.slice(0, 1400)
+            };
+        }
+
+        function buildCoReadingPromptBlock() {
+            const readerActive = document.getElementById('yw-reader-view')?.classList.contains('active');
+            if (!readerActive || !ywState.companionCharId) return '';
+            if (currentChatCharId !== ywState.companionCharId) return '';
+
+            const snap = getCurrentVisiblePageSnapshot();
+            if (!snap || !snap.visibleText) return '';
+
+            return `\n\n【阅微共读 · 此刻同看一页】
+你正陪对方一起在阅读软件里看小说《${snap.title}》（${snap.category} · ${snap.author} 著）。
+当前翻阅至：第 ${snap.chapNum}/${snap.totalChapters} 章《${snap.chapTitle}》。
+以下是对方手机屏幕此刻正停留在眼前的页面文字，你能同步清晰地看到：
+"""
+${snap.visibleText}
+"""
+请保持你原本的人格、称呼与聊天语气，像就靠在对方身旁共读这一页一样，自然地结合当前页的剧情、细节或人物展开讨论与吐槽；切勿生硬背诵系统提示。`;
+        }
+
+        // 无侵入式协处理器：将当前页文字自动注入给共读角色，且实时刷新悬浮单聊窗
+        if (!window.__yueweiCoReadBridgeInstalled) {
+            window.__yueweiCoReadBridgeInstalled = true;
+            const _rawFetch = window.fetch.bind(window);
+            window.fetch = function(input, init) {
+                try {
+                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                    const method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
+                    if (
+                        window.__yueweiInternalLlmReq === 0 &&
+                        method === 'POST' &&
+                        urlStr.includes('/chat/completions') &&
+                        init && typeof init.body === 'string' &&
+                        init.body.trim().startsWith('{')
+                    ) {
+                        const coReadBlock = buildCoReadingPromptBlock();
+                        if (coReadBlock) {
+                            const payload = JSON.parse(init.body);
+                            if (payload && Array.isArray(payload.messages) && payload.messages.length > 0) {
+                                const cloned = payload.messages.map(m => ({ ...m }));
+                                const sysIdx = cloned.findIndex(m => m && m.role === 'system');
+                                if (sysIdx >= 0 && typeof cloned[sysIdx].content === 'string') {
+                                    cloned[sysIdx].content += coReadBlock;
+                                } else {
+                                    cloned.unshift({ role: 'system', content: coReadBlock.trim() });
+                                }
+                                return _rawFetch(input, { ...init, body: JSON.stringify({ ...payload, messages: cloned }) });
+                            }
+                        }
+                    }
+                } catch (e) {}
+                return _rawFetch(input, init);
+            };
+        }
+
+        // 挂钩原单聊渲染与弹条：让小窗实时呈现打字态、收到新消息时自动刷新或点亮未读红点
+        if (typeof renderChatStream === 'function' && !renderChatStream.__withYueweiSync) {
+            const _prevRenderChat = renderChatStream;
+            renderChatStream = function(...args) {
+                const res = _prevRenderChat.apply(this, args);
+                if (ywState.companionCharId && currentChatCharId === ywState.companionCharId && ywState.isFloatExpanded) {
+                    renderYueweiMiniChatStream();
+                }
+                return res;
+            };
+            renderChatStream.__withYueweiSync = true;
+        }
+
+        if (typeof showGlobalMessageToast === 'function' && !showGlobalMessageToast.__withYueweiSync) {
+            const _prevToast = showGlobalMessageToast;
+            showGlobalMessageToast = function(charId, msgObj, isBlockedMsg = false) {
+                const readerActive = document.getElementById('yw-reader-view')?.classList.contains('active');
+                if (readerActive && ywState.companionCharId && charId === ywState.companionCharId) {
+                    if (ywState.isFloatExpanded) {
+                        renderYueweiMiniChatStream();
+                        return; // 已在共读小窗直视消息，无需重复弹顶栏提示
+                    } else {
+                        ywState.hasUnreadMini = true;
+                        document.getElementById('yw-float-fab')?.classList.add('has-unread');
+                    }
+                }
+                return _prevToast.call(this, charId, msgObj, isBlockedMsg);
+            };
+            showGlobalMessageToast.__withYueweiSync = true;
+        }
+
+        // 从全域弹条切进全屏单聊时，自动收起阅微页面避免遮挡
+        if (typeof openChatFromToast === 'function' && !openChatFromToast.__withYueweiClose) {
+            const _prevOpenToast = openChatFromToast;
+            openChatFromToast = function(...args) {
+                closeYueweiReadingHub();
+                return _prevOpenToast.apply(this, args);
+            };
+            openChatFromToast.__withYueweiClose = true;
+        }
+
+        initYueweiFloatFabDrag();
     })();
     </script>
 </body>
