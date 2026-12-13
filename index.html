@@ -7471,6 +7471,870 @@
             outline: 1.5px solid #1c1b18;
             outline-offset: 1px;
         }
+        /* ================= 单聊背景磨砂层 & 顶栏右侧双浮岛 ================= */
+        #chat-chamber-frost {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            background: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            transition: background 0.2s ease, backdrop-filter 0.2s ease;
+        }
+        #cfg-chat-bg-preview {
+            overflow: hidden;
+        }
+        #cfg-chat-bg-frost-preview {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+        #cfg-chat-bg-tag {
+            position: relative;
+            z-index: 2;
+        }
+        .chat-island-right-group {
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .chat-island-story-btn {
+            pointer-events: auto;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.48) !important;
+            backdrop-filter: blur(16px) !important;
+            -webkit-backdrop-filter: blur(16px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.75) !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: none !important;
+        }
+        .chat-island-story-btn:hover {
+            background: rgba(255, 255, 255, 0.78) !important;
+            transform: translateY(-1px);
+        }
+        .chat-island-story-btn svg {
+            width: 16px;
+            height: 16px;
+            stroke: var(--ink);
+            stroke-width: 1.5;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* ================= 临境 // 线下剧情模式（全屏通透导航 · 简约线条长文） ================= */
+        #view-story-chamber {
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            background: rgba(242, 239, 233, 0.88);
+            backdrop-filter: blur(24px) saturate(150%);
+            -webkit-backdrop-filter: blur(24px) saturate(150%);
+            z-index: 1045;
+            flex-direction: column;
+            overflow: hidden;
+            box-sizing: border-box;
+            color: var(--ink);
+        }
+        #view-story-chamber.active {
+            display: flex;
+        }
+        #view-story-chamber.has-wallpaper {
+            background: transparent !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        #story-chamber-backdrop {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            z-index: 0;
+            pointer-events: none;
+        }
+        #story-chamber-frost {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            background: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            transition: background 0.2s ease, backdrop-filter 0.2s ease;
+        }
+
+        .story-shell {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 460px;
+            height: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        /* 顶部导航：与线上单聊完全一致的透明悬浮双岛（零背景底条） */
+        .story-masthead {
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 24px);
+            max-width: 440px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 0;
+            border: none !important;
+            background: transparent !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            pointer-events: none;
+            z-index: 12;
+        }
+        .story-head-left {
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            padding: 4px 13px 4px 6px;
+            border-radius: 24px;
+            background: rgba(255, 255, 255, 0.48);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.76);
+        }
+        .story-back-btn {
+            background: none;
+            border: none;
+            border-radius: 14px;
+            padding: 4px 6px;
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 8.5px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: transform 0.18s ease;
+        }
+        .story-back-btn:hover {
+            transform: translateX(-2px);
+        }
+        .story-head-meta {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            padding-left: 4px;
+            border-left: 1px solid rgba(26, 26, 26, 0.12);
+        }
+        .story-head-title {
+            font-family: var(--font-sans);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 170px;
+        }
+        .story-head-sub {
+            font-family: var(--font-typewriter);
+            font-size: 6.8px;
+            color: var(--ink-muted);
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 170px;
+        }
+        .story-cfg-btn {
+            pointer-events: auto;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.76);
+            background: rgba(255, 255, 255, 0.48);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s ease;
+        }
+        .story-cfg-btn:hover {
+            background: rgba(255, 255, 255, 0.78);
+            transform: rotate(28deg);
+        }
+        .story-cfg-btn svg {
+            width: 16px;
+            height: 16px;
+            stroke: currentColor;
+            stroke-width: 1.5;
+            fill: none;
+        }
+
+        /* 中部剧情长文流：全屏上下直铺，壁纸贯通无裁切 */
+        .story-stream-viewport {
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            overflow-y: auto;
+            scrollbar-width: none;
+            padding: 68px 14px 118px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            box-sizing: border-box;
+        }
+        .story-stream-viewport::-webkit-scrollbar { display: none; }
+
+        /* 简约线条风回复卡片（默认态，可被线下卡片美化动态覆写） */
+        .story-card {
+            background: rgba(255, 255, 255, 0.80);
+            border: 1px solid rgba(26, 26, 26, 0.14);
+            border-radius: 10px;
+            padding: 13px 14px 10px 14px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-sizing: border-box;
+            color: #24221f;
+        }
+        #view-story-chamber.has-wallpaper .story-card {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .story-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(128, 124, 114, 0.16);
+        }
+        .story-card-author {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+        }
+        .story-card-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            overflow: hidden;
+            background: rgba(128, 128, 128, 0.08);
+            border: 1px solid rgba(128, 124, 114, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .story-card-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .story-card-avatar svg {
+            width: 16px;
+            height: 16px;
+            stroke: currentColor;
+            opacity: 0.65;
+            fill: none;
+        }
+        .story-author-texts {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .story-author-name {
+            font-family: var(--font-sans);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: inherit;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .story-author-tag {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            letter-spacing: 0.8px;
+            color: inherit;
+            opacity: 0.58;
+        }
+        .story-floor-badge {
+            font-family: var(--font-typewriter);
+            font-size: 8.5px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: inherit;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid rgba(128, 124, 114, 0.25);
+            background: rgba(255, 255, 255, 0.22);
+            flex-shrink: 0;
+        }
+
+        /* 叙事长文正文区 */
+        .story-card-body {
+            font-family: var(--font-sans);
+            font-size: 14px;
+            line-height: 1.92;
+            letter-spacing: 0.35px;
+            color: inherit;
+            word-break: break-word;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        .story-card-body p {
+            margin-bottom: 0.78em;
+        }
+        .story-card-body p:last-child {
+            margin-bottom: 0;
+        }
+        .story-card-body em {
+            font-style: italic;
+            opacity: 0.78;
+        }
+
+        /* 底部元信息栏：字数 · 时间 · 轻操作 */
+        .story-card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed rgba(128, 124, 114, 0.22);
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: inherit;
+            opacity: 0.7;
+        }
+        .story-meta-stats {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .story-meta-dot {
+            opacity: 0.45;
+        }
+        .story-card-ops {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .story-op-link {
+            background: none;
+            border: none;
+            padding: 1px 4px;
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: inherit;
+            cursor: pointer;
+            opacity: 0.85;
+            transition: opacity 0.15s ease;
+        }
+        .story-op-link:hover { opacity: 1; }
+        .story-op-link.danger { color: #b54a3f; opacity: 1; }
+
+        /* 底部操作区：完全透明悬浮（与线上单聊底栏一致，去掉长条底框） */
+        .story-bottom-dock {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 24px);
+            max-width: 440px;
+            padding: 0;
+            border: none !important;
+            background: transparent !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            z-index: 12;
+        }
+        .story-action-strip {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .story-quick-btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 5px 0;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.78);
+            background: rgba(255, 255, 255, 0.50);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 8.5px;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .story-quick-btn:hover {
+            background: rgba(255, 255, 255, 0.82);
+        }
+        .story-quick-btn:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+        .story-quick-btn svg {
+            width: 11px;
+            height: 11px;
+            stroke: currentColor;
+            stroke-width: 1.6;
+            fill: none;
+        }
+
+        .story-composer-row {
+            display: flex;
+            align-items: flex-end;
+            gap: 7px;
+        }
+        .story-textarea {
+            flex: 1;
+            min-height: 36px;
+            max-height: 110px;
+            resize: none;
+            background: rgba(255, 255, 255, 0.50);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.78);
+            border-radius: 18px;
+            padding: 8px 12px;
+            font-family: var(--font-sans);
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: var(--ink);
+            outline: none;
+            box-sizing: border-box;
+        }
+        .story-textarea:focus {
+            background: rgba(255, 255, 255, 0.78);
+            border-color: #ffffff;
+        }
+        .story-send-btn {
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            background: rgba(26, 26, 26, 0.82);
+            color: #ffffff;
+            font-family: var(--font-sans);
+            font-size: 8.5px;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .story-gen-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.78);
+            background: rgba(255, 255, 255, 0.54);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+        .story-gen-btn:hover {
+            background: rgba(255, 255, 255, 0.85);
+        }
+        .story-gen-btn.is-streaming {
+            background: rgba(181, 74, 63, 0.88);
+            border-color: rgba(255, 255, 255, 0.45);
+            color: #ffffff;
+        }
+        .story-gen-btn svg {
+            width: 14px;
+            height: 14px;
+            stroke: currentColor;
+            stroke-width: 1.6;
+            fill: none;
+        }
+
+        /* ================= 线下剧情设置与酒馆预设二级页 ================= */
+        #view-subpage-story-cfg {
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            background: rgba(242, 240, 235, 0.92);
+            backdrop-filter: blur(28px) saturate(150%);
+            -webkit-backdrop-filter: blur(28px) saturate(150%);
+            z-index: 1125;
+            overflow-y: auto;
+            padding: 20px 14px 60px 14px;
+            box-sizing: border-box;
+        }
+        #view-subpage-story-cfg.active {
+            display: block;
+        }
+
+        .preset-entry-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 360px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+        .preset-entry-item {
+            background: rgba(255, 255, 255, 0.68);
+            border: 1px solid rgba(26, 26, 26, 0.10);
+            border-radius: 9px;
+            padding: 9px 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        .preset-entry-item.is-off {
+            opacity: 0.52;
+            border-style: dashed;
+        }
+        .preset-entry-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .preset-entry-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            flex: 1;
+            cursor: pointer;
+        }
+        .preset-role-pill {
+            font-family: var(--font-typewriter);
+            font-size: 6.5px;
+            font-weight: 700;
+            padding: 1.5px 5px;
+            border-radius: 4px;
+            border: 1px solid rgba(26, 26, 26, 0.16);
+            color: var(--ink-muted);
+            text-transform: uppercase;
+            flex-shrink: 0;
+        }
+        .preset-entry-name {
+            font-family: var(--font-sans);
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .preset-entry-excerpt {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            line-height: 1.45;
+            color: var(--ink-muted);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        #story-bg-preview {
+            overflow: hidden;
+        }
+        #story-bg-frost-preview {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+        }
+        #story-bg-tag {
+            position: relative;
+            z-index: 2;
+        }
+        .regex-pattern-line {
+            font-family: var(--font-typewriter);
+            font-size: 7.2px;
+            color: var(--ink-muted);
+            background: rgba(26, 26, 26, 0.04);
+            padding: 3px 7px;
+            border-radius: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+        }
+        .story-html-block {
+            margin: 6px 0;
+        }
+
+        /* 线下剧情卡片实时预览台 */
+        .story-card-preview-stage {
+            width: 100%;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.78);
+            background-color: #ebe8e1;
+            background-size: cover;
+            background-position: center;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-sizing: border-box;
+        }
+        .story-card-preview-stage .story-card {
+            padding: 10px 11px 8px 11px;
+            gap: 6px;
+        }
+        .story-card-preview-stage .story-card-body {
+            font-size: 11.5px;
+            line-height: 1.65;
+        }
+        /* ================= 线下剧情原生 Markdown & HTML 素雅排版样式 ================= */
+        .story-card-body h1,
+        .story-card-body h2,
+        .story-card-body h3,
+        .story-card-body h4 {
+            font-family: var(--font-serif);
+            font-weight: 700;
+            line-height: 1.45;
+            margin: 0.7em 0 0.45em 0;
+            letter-spacing: 0.5px;
+        }
+        .story-card-body h1 { font-size: 1.28em; }
+        .story-card-body h2 { font-size: 1.16em; }
+        .story-card-body h3 { font-size: 1.08em; }
+        .story-card-body h4 { font-size: 1.02em; }
+
+        .story-card-body blockquote,
+        .story-card-body .story-md-quote {
+            margin: 0.65em 0;
+            padding: 6px 12px;
+            border-left: 2px solid rgba(128, 124, 114, 0.45);
+            background: rgba(128, 124, 114, 0.06);
+            border-radius: 0 6px 6px 0;
+            opacity: 0.92;
+        }
+        .story-card-body hr,
+        .story-card-body .story-md-hr {
+            border: none;
+            border-top: 1px dashed rgba(128, 124, 114, 0.34);
+            margin: 0.95em 0;
+        }
+        .story-card-body ul,
+        .story-card-body ol {
+            margin: 0.55em 0 0.75em 1.35em;
+            padding: 0;
+        }
+        .story-card-body li {
+            margin-bottom: 0.3em;
+        }
+        .story-card-body code {
+            font-family: var(--font-typewriter);
+            font-size: 0.88em;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: rgba(128, 124, 114, 0.12);
+        }
+        .story-card-body pre {
+            margin: 0.65em 0;
+            padding: 9px 11px;
+            border-radius: 8px;
+            background: rgba(26, 26, 26, 0.06);
+            border: 1px solid rgba(128, 124, 114, 0.20);
+            overflow-x: auto;
+            font-family: var(--font-typewriter);
+            font-size: 0.85em;
+            line-height: 1.55;
+        }
+        .story-card-body pre code {
+            padding: 0;
+            background: transparent;
+        }
+        .story-card-body table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0.65em 0;
+            font-size: 0.9em;
+        }
+        .story-card-body th,
+        .story-card-body td {
+            border: 1px solid rgba(128, 124, 114, 0.26);
+            padding: 5px 8px;
+            text-align: left;
+        }
+        .story-card-body th {
+            background: rgba(128, 124, 114, 0.08);
+            font-weight: 700;
+        }
+        .story-card-body details {
+            margin: 0.6em 0;
+            padding: 7px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(128, 124, 114, 0.24);
+            background: rgba(255, 255, 255, 0.36);
+        }
+        .story-card-body summary {
+            cursor: pointer;
+            font-weight: 600;
+            outline: none;
+        }
+        .story-card-body img {
+            max-width: 100%;
+            border-radius: 8px;
+            display: block;
+            margin: 0.55em 0;
+        }
+        .story-card-body a {
+            color: inherit;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+            opacity: 0.85;
+        }
+        .story-card-body del {
+            opacity: 0.58;
+        }
+        /* ================= 线下剧情顶栏返回键 & 底栏修长极简精修 ================= */
+        .story-head-left {
+            gap: 7px !important;
+            padding: 5px 13px 5px 7px !important;
+        }
+        .story-back-btn {
+            padding: 4px !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .story-back-btn svg {
+            width: 15px;
+            height: 15px;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .story-head-meta {
+            padding-left: 0 !important;
+            border-left: none !important;
+            gap: 1px;
+        }
+
+        .story-stream-viewport {
+            padding-bottom: 102px !important;
+        }
+        .story-bottom-dock {
+            bottom: 14px !important;
+            gap: 6px !important;
+        }
+        /* 左对齐极简小圆图标（重写 / 续写 / 总结），无文字零视觉负担 */
+        .story-action-strip {
+            justify-content: flex-start !important;
+            gap: 6px !important;
+            padding-left: 2px;
+        }
+        .story-quick-btn {
+            flex: none !important;
+            width: 24px !important;
+            height: 24px !important;
+            padding: 0 !important;
+            border-radius: 50% !important;
+            background: rgba(255, 255, 255, 0.50) !important;
+            border: 1px solid rgba(255, 255, 255, 0.78) !important;
+        }
+        .story-quick-btn svg {
+            width: 11px !important;
+            height: 11px !important;
+            stroke-width: 1.55 !important;
+        }
+
+        /* 输入框与右侧双键：与线上单聊同款修长细小比例 */
+        .story-composer-row {
+            align-items: flex-end !important;
+            gap: 6px !important;
+        }
+        .story-textarea {
+            height: 30px;
+            min-height: 30px !important;
+            max-height: 92px !important;
+            padding: 6px 12px !important;
+            border-radius: 16px !important;
+            font-size: var(--chat-font-size, 12px) !important;
+            line-height: 1.35 !important;
+            overflow-y: auto;
+        }
+        .story-send-btn {
+            height: 28px !important;
+            padding: 0 10px !important;
+            border-radius: 14px !important;
+            font-size: 7.5px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.8px !important;
+            margin-bottom: 1px;
+        }
+        .story-gen-btn {
+            width: 28px !important;
+            height: 28px !important;
+            margin-bottom: 1px;
+        }
+        .story-gen-btn svg {
+            width: 12px !important;
+            height: 12px !important;
+        }
     </style>
 </head>
 <body>
@@ -8379,10 +9243,30 @@
 
                 <div class="editor-field">
                     <div class="api-range-row">
-                        <label class="editor-label">MAX TOKENS / 单次最大吐词上限</label>
-                        <span class="api-val-badge" id="val-max-tokens">2048</span>
+                        <label class="editor-label">MAX TOKENS / 单次最大吐词上限（填 0 则不限）</label>
+                        <input type="number" class="cfg-num-input" id="cfg-max-tokens-input" min="0" max="500000" step="256" value="4096" style="width:88px;" oninput="syncMaxTokensFromInput(this.value)">
                     </div>
-                    <input type="range" class="api-slider" id="cfg-max-tokens" min="256" max="32768" step="256" value="2048" oninput="document.getElementById('val-max-tokens').innerText=this.value">
+                    <input type="range" class="api-slider" id="cfg-max-tokens" min="256" max="65536" step="256" value="4096" oninput="syncMaxTokensFromSlider(this.value)">
+                    <div class="summary-quick-pills">
+                        <button type="button" class="summary-pill-btn" onclick="applyQuickMaxTokens(4096)">4096</button>
+                        <button type="button" class="summary-pill-btn" onclick="applyQuickMaxTokens(8192)">8192</button>
+                        <button type="button" class="summary-pill-btn" onclick="applyQuickMaxTokens(16384)">16384</button>
+                        <button type="button" class="summary-pill-btn" onclick="applyQuickMaxTokens(32768)">32768</button>
+                        <button type="button" class="summary-pill-btn" onclick="applyQuickMaxTokens(65536)">65536</button>
+                        <button type="button" class="summary-pill-btn" onclick="applyQuickMaxTokens(0)">不设上限</button>
+                    </div>
+                    <span id="val-max-tokens" style="display:none;">4096</span>
+                </div>
+
+                <!-- 流式 / 非流式传输开关 -->
+                <div class="editor-field" style="margin-top:6px; padding-top:8px; border-top:1px dashed rgba(0,0,0,0.08);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <div>
+                            <label class="editor-label">STREAM MODE / 流式传输开关</label>
+                            <div style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;" id="cfg-llm-stream-tip">已开启 · 实时流式吐字，可避免长文触发 524 超时</div>
+                        </div>
+                        <div class="minimal-switch active" id="cfg-llm-stream" onclick="toggleApiStreamSwitchUI()"></div>
+                    </div>
                 </div>
             </div>
 
@@ -8479,10 +9363,11 @@
     
     <!-- ================= 全局独立全屏清谈雅室 (分体双岛状态栏 + 四合一输入栏) ================= -->
     <div id="view-chat-chamber">
-        <!-- 聊天室全屏专属壁纸层 -->
+        <!-- 聊天室全屏专属壁纸层 + 磨砂质感蒙层 -->
         <div id="chat-chamber-backdrop"></div>
+        <div id="chat-chamber-frost"></div>
 
-        <!-- 上方状态栏：分体悬浮双岛 (左：返回-头像-名字；右：设置) -->
+        <!-- 上方状态栏：分体悬浮双岛 (左：返回-头像-名字；右：线下剧情-设置) -->
         <header class="chat-split-masthead">
             <!-- 左侧独立浮岛 -->
             <div class="chat-island-left">
@@ -8496,10 +9381,15 @@
                 <span class="chat-island-name" id="chat-header-name">VERITAS</span>
             </div>
 
-            <!-- 右侧独立设置浮岛 -->
-            <button class="chat-island-right" onclick="triggerChatSettings()" title="对话配置">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            </button>
+            <!-- 右侧双浮岛：左·线下剧情模式 / 右·对话设置 -->
+            <div class="chat-island-right-group">
+                <button type="button" class="chat-island-story-btn" onclick="openOfflineStoryChamber()" title="临境 // 线下剧情模式">
+                    <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                </button>
+                <button class="chat-island-right" onclick="triggerChatSettings()" title="对话配置">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </button>
+            </div>
         </header>
 
         <!-- 中部对话流转视口（保持内部纯净，仅承载气泡） -->
@@ -8872,10 +9762,11 @@
                     </div>
                 </div>
 
-                <!-- ⑦ 聊天背景图片设置 -->
+                <!-- ⑦ 聊天背景图片设置（含磨砂质感与透明度调节） -->
                 <div class="editor-field" style="margin-top:6px;">
                     <label class="editor-label">CHAT WALLPAPER / 聊天背景图片</label>
                     <div class="backdrop-preview-monitor" id="cfg-chat-bg-preview" style="height:105px;">
+                        <div id="cfg-chat-bg-frost-preview"></div>
                         <span class="backdrop-preview-tag" id="cfg-chat-bg-tag">DEFAULT // 默认素底</span>
                     </div>
                     <div class="input-action-bar" style="margin-top:4px;">
@@ -8884,6 +9775,20 @@
                         <button type="button" class="setting-btn outline" onclick="clearChatWallpaperInput()">清除</button>
                         <input type="file" id="cfg-chat-bg-file" accept="image/*" style="display:none;" onchange="handleChatWallpaperFileUpload(event)">
                     </div>
+
+                    <!-- 磨砂模糊度 -->
+                    <div class="api-range-row" style="margin-top:6px;">
+                        <label class="editor-label" style="font-size:8.5px;">FROST BLUR / 背景磨砂质感 (0px ~ 24px)</label>
+                        <span class="api-val-badge" id="val-chat-bg-blur">0px</span>
+                    </div>
+                    <input type="range" class="api-slider" id="cfg-chat-bg-blur" min="0" max="24" step="1" value="0" oninput="onChatBgFrostSliderChange()">
+
+                    <!-- 磨砂透明度 -->
+                    <div class="api-range-row" style="margin-top:2px;">
+                        <label class="editor-label" style="font-size:8.5px;">FROST OPACITY / 磨砂素雾透明度 (0% ~ 85%)</label>
+                        <span class="api-val-badge" id="val-chat-bg-opacity">0%</span>
+                    </div>
+                    <input type="range" class="api-slider" id="cfg-chat-bg-opacity" min="0" max="85" step="1" value="0" oninput="onChatBgFrostSliderChange()">
                 </div>
 
                 <!-- ⑧ 语音与视频通话来电许可 -->
@@ -8986,6 +9891,24 @@
                             <span id="cfg-bridge-grp-arrow">▾</span>
                         </button>
                         <div class="bridge-fold-panel" id="cfg-bridge-grp-fold"></div>
+                    </div>
+                </div>
+                <!-- ⑩-c 临境互通 // 读取线下剧情记录 -->
+                <div class="editor-field" style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(0,0,0,0.08);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <div>
+                            <label class="editor-label">STORY CONTEXT / 读取线下剧情记录</label>
+                            <div style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;" id="cfg-bridge-story-tip">已关闭 · 线上单聊与线下剧情记忆彼此独立</div>
+                        </div>
+                        <div class="minimal-switch" id="cfg-bridge-story-switch" onclick="toggleSingleBridgeStorySwitch()"></div>
+                    </div>
+
+                    <div class="bridge-config-box" id="cfg-bridge-story-box">
+                        <div class="cfg-range-group">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">读取最近</span>
+                            <input type="number" class="cfg-num-input" id="cfg-bridge-story-count" min="1" max="100" value="6" style="width:68px;">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">楼线下剧情</span>
+                        </div>
                     </div>
                 </div>
 
@@ -10460,6 +11383,430 @@
                 </div>
             </div>
             <button type="button" class="glass-btn" onclick="closeYueweiStyleModal()">完成</button>
+        </div>
+    </div>
+    <!-- ================= 临境 // 线下剧情模式全屏视界 ================= -->
+    <div id="view-story-chamber">
+        <!-- 线下剧情专属壁纸层与磨砂层（未设时默认沿用线上背景） -->
+        <div id="story-chamber-backdrop"></div>
+        <div id="story-chamber-frost"></div>
+        <div class="story-shell">
+            <!-- 顶栏：极简左箭头返回 + 角色名与预设/正则条数 + 右侧设置圆钮 -->
+            <header class="story-masthead">
+                <div class="story-head-left">
+                    <button type="button" class="story-back-btn" onclick="closeOfflineStoryChamber()" title="返回">
+                        <svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    </button>
+                    <div class="story-head-meta">
+                        <span class="story-head-title" id="story-header-name">VERITAS</span>
+                        <span class="story-head-sub" id="story-header-sub">预设待命</span>
+                    </div>
+                </div>
+                <button type="button" class="story-cfg-btn" onclick="openStorySettingsSubpage()" title="剧情设置与预设">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </button>
+            </header>
+
+            <!-- 中部剧情楼层流 -->
+            <main class="story-stream-viewport" id="story-message-stream"></main>
+
+            <!-- 底部：左上三枚极简纯图标（重写 / 续写 / 总结）+ 纤巧修长输入栏 -->
+            <footer class="story-bottom-dock">
+                <div class="story-action-strip">
+                    <button type="button" class="story-quick-btn" id="btn-story-rewrite" onclick="triggerStoryRewrite()" title="重写">
+                        <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                    </button>
+                    <button type="button" class="story-quick-btn" id="btn-story-continue" onclick="triggerStoryContinue()" title="续写">
+                        <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    </button>
+                    <button type="button" class="story-quick-btn" id="btn-story-summary" onclick="openStorySummaryModal()" title="总结">
+                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                    </button>
+                </div>
+
+                <div class="story-composer-row">
+                    <textarea class="story-textarea" id="story-input-field" rows="1" placeholder="清墨流转，在此落笔..." oninput="autoResizeStoryTextarea(this)"></textarea>
+                    <button type="button" class="story-send-btn" onclick="sendStoryUserMessage()">发信</button>
+                    <button type="button" class="story-gen-btn" id="btn-story-reply" onclick="requestStoryAiResponse('reply')" title="演进 // 回复">
+                        <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    </button>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- ================= 线下剧情设置、酒馆预设 & 正则管理二级页 ================= -->
+    <div id="view-subpage-story-cfg">
+        <div class="subpage-container">
+            <div class="subpage-masthead">
+                <button type="button" class="subpage-back-btn" onclick="closeStorySettingsSubpage()">← 返回剧情</button>
+                <span class="subpage-title">临境配置 // STORY &amp; PRESETS</span>
+            </div>
+
+            <!-- 1. 酒馆预设导入与启闭管理 -->
+            <div class="backdrop-setting-card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span class="setting-section-title">TAVERN PRESETS // 酒馆预设管理</span>
+                    <div class="minimal-switch active" id="story-preset-master-switch" onclick="toggleStoryPresetMaster()" title="总开关：启用或关闭预设注入"></div>
+                </div>
+                <div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted);" id="story-preset-master-tip">
+                    已开启 · 对话时将按顺序注入下方已启用的预设条目
+                </div>
+
+                <div class="editor-field">
+                    <label class="editor-label">ACTIVE PRESET / 当前预设方案</label>
+                    <div style="display:flex; gap:6px;">
+                        <select class="api-select-box" id="story-preset-select" style="flex:1;" onchange="selectActiveStoryPreset(this.value)"></select>
+                        <button type="button" class="btn-sub-action" onclick="deleteActiveStoryPreset()" style="color:#b54a3f;">删除</button>
+                    </div>
+                </div>
+
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <input type="file" id="story-preset-import-file" accept=".json,application/json" style="display:none;" onchange="handleImportTavernPresetFile(event)">
+                    <button type="button" class="primary-glass-btn" style="flex:1;" onclick="document.getElementById('story-preset-import-file').click()">+ 导入酒馆预设 (.JSON)</button>
+                    <button type="button" class="glass-btn" onclick="createBlankStoryPreset()">+ 新建空白预设</button>
+                    <button type="button" class="glass-btn" onclick="openStoryPresetEntryModal()">+ 新增条目</button>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+                    <span class="editor-label" id="story-preset-count-label">预设条目（轻触名称可审阅/编辑）</span>
+                </div>
+                <div class="preset-entry-list" id="story-preset-entries-host"></div>
+            </div>
+
+            <!-- 1.5 酒馆正则脚本管理（净化思维链 / 美化状态栏与小剧场） -->
+            <div class="backdrop-setting-card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span class="setting-section-title">REGEX SCRIPTS // 剧情正则规制</span>
+                    <div class="minimal-switch active" id="story-regex-master-switch" onclick="toggleStoryRegexMaster()" title="总开关：启用或关闭正则处理"></div>
+                </div>
+                <div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted);" id="story-regex-master-tip">
+                    已开启 · 按顺序对剧情正文执行净化或 HTML 美化替换
+                </div>
+
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <input type="file" id="story-regex-import-file" accept=".json,application/json" style="display:none;" onchange="handleImportTavernRegexFile(event)">
+                    <button type="button" class="primary-glass-btn" style="flex:1;" onclick="document.getElementById('story-regex-import-file').click()">+ 导入酒馆正则 (.JSON)</button>
+                    <button type="button" class="glass-btn" onclick="openStoryRegexModal()">+ 新建正则</button>
+                </div>
+
+                <span class="editor-label" id="story-regex-count-label" style="margin-top:2px;">正则条目（轻触可修纂规则）</span>
+                <div class="preset-entry-list" id="story-regex-list-host"></div>
+            </div>
+            <!-- 1.8 线下剧情卡片独立美化（卡片色 / 文字色 / 线条色 / 无线条包裹 / 透明度 / 自定义CSS） -->
+            <div class="backdrop-setting-card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span class="setting-section-title">CARD AESTHETICS // 剧情卡片美化</span>
+                    <button type="button" class="btn-sub-action" style="padding:2px 7px; font-size:7px;" onclick="resetStoryCardThemeDraft()">恢复默认</button>
+                </div>
+
+                <!-- 实时卡片预览窗 -->
+                <div class="story-card-preview-stage" id="story-card-live-preview">
+                    <article class="story-card is-target">
+                        <div class="story-card-header">
+                            <div class="story-card-author">
+                                <div class="story-card-avatar">
+                                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+                                </div>
+                                <div class="story-author-texts">
+                                    <span class="story-author-name">剧中人</span>
+                                    <span class="story-author-tag">CHARACTER // 预览</span>
+                                </div>
+                            </div>
+                            <span class="story-floor-badge">#01</span>
+                        </div>
+                        <div class="story-card-body"><p>窗外疏雨轻落，卡片底色、文字、线条与无框悬浮皆可实时预览。</p></div>
+                    </article>
+
+                    <article class="story-card is-self">
+                        <div class="story-card-header">
+                            <div class="story-card-author">
+                                <div class="story-card-avatar">
+                                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+                                </div>
+                                <div class="story-author-texts">
+                                    <span class="story-author-name">主视角</span>
+                                    <span class="story-author-tag">USER // 预览</span>
+                                </div>
+                            </div>
+                            <span class="story-floor-badge">#02</span>
+                        </div>
+                        <div class="story-card-body"><p>选「无线条」便可卸下边框，让文字如书页轻浮于壁纸之上。</p></div>
+                    </article>
+                </div>
+
+                <!-- 边框款式：实线 / 虚线 / 书脊线 / 无线条包裹 -->
+                <div class="editor-field">
+                    <label class="editor-label">BORDER STYLE / 卡片线条款式</label>
+                    <div class="wb-segment-row">
+                        <button type="button" class="wb-seg-btn active" id="sc-border-solid" onclick="setStoryCardBorderStyle('solid')">实线</button>
+                        <button type="button" class="wb-seg-btn" id="sc-border-dashed" onclick="setStoryCardBorderStyle('dashed')">虚线</button>
+                        <button type="button" class="wb-seg-btn" id="sc-border-accent" onclick="setStoryCardBorderStyle('accent')">书脊线</button>
+                        <button type="button" class="wb-seg-btn" id="sc-border-none" onclick="setStoryCardBorderStyle('none')">无线条</button>
+                    </div>
+                </div>
+
+                <!-- 素雅一键配色参考 -->
+                <div class="editor-field">
+                    <label class="editor-label">QUICK PALETTES / 素雅配色参考</label>
+                    <div class="bubble-preset-row">
+                        <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('su')">素宣极细</button>
+                        <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('borderless')">清透无框</button>
+                        <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('dashed')">纸笺虚线</button>
+                        <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('spine')">竹影书脊</button>
+                    </div>
+                </div>
+
+                <!-- 卡片透明度 -->
+                <div class="editor-field">
+                    <div class="api-range-row">
+                        <label class="editor-label">CARD OPACITY / 卡片背景透明度 (0% ~ 100%)</label>
+                        <span class="api-val-badge" id="val-sc-opacity">82%</span>
+                    </div>
+                    <input type="range" class="api-slider" id="sc-opacity-slider" min="0" max="100" step="1" value="82" oninput="onStoryCardThemeInput()">
+                </div>
+
+                <!-- 对方卡片配色 -->
+                <div class="editor-field">
+                    <label class="editor-label">CHARACTER CARD / 对方回复卡片色彩</label>
+                    <div class="bubble-color-group">
+                        <label class="color-chip-box">
+                            <input type="color" class="color-chip-input" id="sc-target-bg" value="#ffffff" oninput="onStoryCardThemeInput()">
+                            <div class="color-chip-meta">
+                                <span class="color-chip-label">卡片色</span>
+                                <span class="color-chip-hex" id="hex-sc-target-bg">#FFFFFF</span>
+                            </div>
+                        </label>
+                        <label class="color-chip-box">
+                            <input type="color" class="color-chip-input" id="sc-target-text" value="#24221f" oninput="onStoryCardThemeInput()">
+                            <div class="color-chip-meta">
+                                <span class="color-chip-label">文字色</span>
+                                <span class="color-chip-hex" id="hex-sc-target-text">#24221F</span>
+                            </div>
+                        </label>
+                        <label class="color-chip-box">
+                            <input type="color" class="color-chip-input" id="sc-target-border" value="#22211e" oninput="onStoryCardThemeInput()">
+                            <div class="color-chip-meta">
+                                <span class="color-chip-label">线条色</span>
+                                <span class="color-chip-hex" id="hex-sc-target-border">#22211E</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 我方卡片配色 -->
+                <div class="editor-field">
+                    <label class="editor-label">USER CARD / 我方剧情卡片色彩</label>
+                    <div class="bubble-color-group">
+                        <label class="color-chip-box">
+                            <input type="color" class="color-chip-input" id="sc-self-bg" value="#f6f3ec" oninput="onStoryCardThemeInput()">
+                            <div class="color-chip-meta">
+                                <span class="color-chip-label">卡片色</span>
+                                <span class="color-chip-hex" id="hex-sc-self-bg">#F6F3EC</span>
+                            </div>
+                        </label>
+                        <label class="color-chip-box">
+                            <input type="color" class="color-chip-input" id="sc-self-text" value="#24221f" oninput="onStoryCardThemeInput()">
+                            <div class="color-chip-meta">
+                                <span class="color-chip-label">文字色</span>
+                                <span class="color-chip-hex" id="hex-sc-self-text">#24221F</span>
+                            </div>
+                        </label>
+                        <label class="color-chip-box">
+                            <input type="color" class="color-chip-input" id="sc-self-border" value="#5c5954" oninput="onStoryCardThemeInput()">
+                            <div class="color-chip-meta">
+                                <span class="color-chip-label">线条色</span>
+                                <span class="color-chip-hex" id="hex-sc-self-border">#5C5954</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 自定义 CSS -->
+                <div class="editor-field">
+                    <label class="editor-label">CUSTOM CSS / 卡片自定义 CSS（选填）</label>
+                    <textarea class="editor-textarea" id="sc-custom-css" style="min-height:66px; font-size:10px;" placeholder="可用选择器：.story-card、.story-card.is-target、.story-card.is-self、.story-card-body" oninput="onStoryCardThemeInput()"></textarea>
+                </div>
+            </div>
+
+            <!-- 2. 线下叙事基础规制 & 专属背景 -->
+            <div class="backdrop-setting-card">
+                <div class="setting-section-title">NARRATIVE SPEC // 剧情叙事与背景</div>
+
+                <!-- 线下剧情专属背景（留空则自动沿用线上单聊背景） -->
+                <div class="editor-field">
+                    <label class="editor-label">STORY WALLPAPER / 线下专属背景（未设时默认沿用线上单聊背景）</label>
+                    <div class="backdrop-preview-monitor" id="story-bg-preview" style="height:100px;">
+                        <div id="story-bg-frost-preview"></div>
+                        <span class="backdrop-preview-tag" id="story-bg-tag">INHERIT // 沿用线上单聊背景</span>
+                    </div>
+                    <div class="input-action-bar" style="margin-top:4px;">
+                        <input type="text" class="custom-url-field" id="story-bg-url" style="flex:1;" placeholder="留空则沿用线上背景，或填入直链/上传..." oninput="updateStoryWallpaperPreview(this.value)">
+                        <button type="button" class="setting-btn" onclick="document.getElementById('story-bg-file').click()">上传原图</button>
+                        <button type="button" class="setting-btn outline" onclick="clearStoryWallpaperInput()">沿用线上</button>
+                        <input type="file" id="story-bg-file" accept="image/*" style="display:none;" onchange="handleStoryWallpaperFileUpload(event)">
+                    </div>
+
+                    <div class="api-range-row" style="margin-top:6px;">
+                        <label class="editor-label" style="font-size:8.5px;">FROST BLUR / 线下背景磨砂质感 (0px ~ 24px)</label>
+                        <span class="api-val-badge" id="val-story-bg-blur">0px</span>
+                    </div>
+                    <input type="range" class="api-slider" id="story-bg-blur" min="0" max="24" step="1" value="0" oninput="onStoryBgFrostSliderChange()">
+
+                    <div class="api-range-row" style="margin-top:2px;">
+                        <label class="editor-label" style="font-size:8.5px;">FROST OPACITY / 线下磨砂素雾透明度 (0% ~ 85%)</label>
+                        <span class="api-val-badge" id="val-story-bg-opacity">0%</span>
+                    </div>
+                    <input type="range" class="api-slider" id="story-bg-opacity" min="0" max="85" step="1" value="0" oninput="onStoryBgFrostSliderChange()">
+                </div>
+
+                <div class="editor-field" style="margin-top:6px; padding-top:8px; border-top:1px dashed rgba(0,0,0,0.08);">
+                    <label class="editor-label">CONTEXT FLOORS / 上下文读取楼层数</label>
+                    <div class="cfg-range-group">
+                        <span style="font-family:var(--font-typewriter); font-size:9px; color:var(--ink-muted);">携带最近</span>
+                        <input type="number" class="cfg-num-input" id="story-cfg-ctx-count" min="2" max="100" value="16" style="width:72px;">
+                        <span style="font-family:var(--font-typewriter); font-size:9px; color:var(--ink-muted);">楼剧情记录</span>
+                    </div>
+                </div>
+
+                <div class="editor-field">
+                    <label class="editor-label">LENGTH HINT / 单次长文篇幅偏好（未在预设中强定时生效）</label>
+                    <select class="api-select-box" id="story-cfg-length-pref">
+                        <option value="free">依预设与情节自然发挥</option>
+                        <option value="medium" selected>适中长文（约 600 ～ 1200 字）</option>
+                        <option value="long">丰满长文（约 1200 ～ 2200 字）</option>
+                    </select>
+                </div>
+
+                <!-- 读取线上单聊记录（可自定义读取条数） -->
+                <div class="editor-field" style="margin-top:4px; padding-top:8px; border-top:1px dashed rgba(0,0,0,0.08);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <div>
+                            <label class="editor-label">SYNC ONLINE CHAT / 读取线上单聊记录</label>
+                            <div style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;" id="story-sync-online-tip">已关闭 · 线下剧情不读取线上手机单聊</div>
+                        </div>
+                        <div class="minimal-switch" id="story-cfg-sync-online" onclick="toggleStorySyncOnlineSwitch()"></div>
+                    </div>
+                    <div class="bridge-config-box" id="story-sync-online-box">
+                        <div class="cfg-range-group">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">读取最近</span>
+                            <input type="number" class="cfg-num-input" id="story-cfg-sync-online-count" min="1" max="200" value="10" style="width:68px;">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">条线上单聊消息</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="editor-footer-actions">
+                    <button type="button" class="editor-primary-btn" onclick="saveStorySettingsAndClose()">封存设置 // SAVE</button>
+                    <div class="editor-danger-zone">
+                        <button type="button" class="editor-delete-btn" onclick="clearCurrentCharStoryHistory()">清空当前角色线下剧情记录</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 正则条目修纂浮窗 ================= -->
+    <div class="memory-modal-overlay" id="story-regex-entry-modal" style="z-index:1255;" onclick="if(event.target===this) closeStoryRegexModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;" id="sr-modal-title">新建正则规则 // REGEX RULE</span>
+                <button type="button" class="memory-modal-close" onclick="closeStoryRegexModal()">✕</button>
+            </div>
+            <input type="hidden" id="sr-entry-id" value="">
+
+            <div class="editor-field">
+                <label class="editor-label">RULE NAME / 规则名称</label>
+                <input type="text" class="editor-input" id="sr-entry-name" placeholder="例如：隐藏思维链、状态栏美化">
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">FIND REGEX / 查找正则表达式（支持 /pattern/flags 或直接填表达式）</label>
+                <input type="text" class="editor-input" id="sr-entry-find" placeholder="例如：/<think>[\s\S]*?<\/think>/gi">
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">REPLACE WITH / 替换为（留空即删除匹配项，支持 $1、$2、{{match}}）</label>
+                <textarea class="editor-textarea" id="sr-entry-replace" style="min-height:92px; font-size:10px;" placeholder="可留空，或填入替换后的纯文本 / HTML 美化模板..."></textarea>
+            </div>
+
+            <div class="wb-grid-2col">
+                <div class="editor-field">
+                    <label class="editor-label">SCOPE / 生效阶段</label>
+                    <select class="api-select-box" id="sr-entry-scope">
+                        <option value="display">仅渲染显示（美化）</option>
+                        <option value="prompt">仅发送净化（发给 AI）</option>
+                        <option value="both">显示与发送均生效</option>
+                    </select>
+                </div>
+                <div class="editor-field">
+                    <label class="editor-label">TARGET / 作用消息</label>
+                    <select class="api-select-box" id="sr-entry-target">
+                        <option value="ai">仅 AI 剧情回复</option>
+                        <option value="user">仅我方发送</option>
+                        <option value="all">双方消息均生效</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 9px; border-radius:8px; background:rgba(255,255,255,0.58); border:1px solid rgba(0,0,0,0.06);">
+                <div>
+                    <div style="font-family:var(--font-sans); font-size:8.5px; font-weight:700;">允许渲染 HTML 美化代码</div>
+                    <div style="font-family:var(--font-typewriter); font-size:6.8px; color:var(--ink-muted);">开启后支持酒馆状态栏 / 折页 / 卡片样式渲染</div>
+                </div>
+                <div class="minimal-switch active" id="sr-entry-html" onclick="this.classList.toggle('active')"></div>
+            </div>
+
+            <div style="display:flex; gap:8px; margin-top:2px;">
+                <button type="button" class="editor-delete-btn" id="sr-entry-del-btn" style="display:none;" onclick="deleteEditingStoryRegex()">销毁</button>
+                <button type="button" class="glass-btn" onclick="closeStoryRegexModal()">取消</button>
+                <button type="button" class="primary-glass-btn" style="flex:1;" onclick="commitStoryRegexEntry()">保存规则</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 预设单条修纂浮窗 ================= -->
+    <div class="memory-modal-overlay" id="story-preset-entry-modal" style="z-index:1250;" onclick="if(event.target===this) closeStoryPresetEntryModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;" id="sp-entry-modal-title">修纂预设条目 // PRESET PROMPT</span>
+                <button type="button" class="memory-modal-close" onclick="closeStoryPresetEntryModal()">✕</button>
+            </div>
+            <input type="hidden" id="sp-entry-id" value="">
+            <div class="editor-field">
+                <label class="editor-label">NAME / 条目名称</label>
+                <input type="text" class="editor-input" id="sp-entry-name" placeholder="例如：主系统指令、文风指导、防抢话">
+            </div>
+            <div class="wb-grid-2col">
+                <div class="editor-field">
+                    <label class="editor-label">ROLE / 角色身份</label>
+                    <select class="api-select-box" id="sp-entry-role">
+                        <option value="system">System</option>
+                        <option value="user">User</option>
+                        <option value="assistant">Assistant</option>
+                    </select>
+                </div>
+                <div class="editor-field">
+                    <label class="editor-label">POSITION / 注入位置</label>
+                    <select class="api-select-box" id="sp-entry-pos" onchange="document.getElementById('sp-entry-depth-wrap').style.display = this.value === 'depth' ? 'flex' : 'none'">
+                        <option value="relative">前置系统区</option>
+                        <option value="depth">对话深度 @D</option>
+                    </select>
+                </div>
+            </div>
+            <div class="editor-field" id="sp-entry-depth-wrap" style="display:none;">
+                <label class="editor-label">DEPTH (@D) / 注入深度 (0 = 最末)</label>
+                <input type="number" class="editor-input" id="sp-entry-depth" min="0" max="99" value="2">
+            </div>
+            <div class="editor-field">
+                <label class="editor-label">CONTENT / 提示词正文（支持 代码小助手 与 姜喻柔）</label>
+                <textarea class="editor-textarea" id="sp-entry-content" style="min-height:130px;" placeholder="写入该预设模块的具体指令..."></textarea>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="editor-delete-btn" id="sp-entry-del-btn" style="display:none;" onclick="deleteEditingStoryPresetEntry()">销毁</button>
+                <button type="button" class="glass-btn" onclick="closeStoryPresetEntryModal()">取消</button>
+                <button type="button" class="primary-glass-btn" style="flex:1;" onclick="commitStoryPresetEntry()">保存条目</button>
+            </div>
         </div>
     </div>
 
@@ -30050,6 +31397,2537 @@ ${snap.visibleText}
         }
 
         initYueweiFloatFabDrag();
+    })();
+    </script>
+    <!-- ================= 单聊磨砂背景 & 临境线下剧情（流式开关 + 统一拾萃总结 + 原生HTML/Markdown）核心引擎 ================= -->
+    <script>
+    (function installFrostAndOfflineStoryModule() {
+        const STORY_HIST_DB_KEY = 'dossier_story_histories';
+        const STORY_PRESETS_DB_KEY = 'dossier_story_presets';
+        const STORY_REGEX_DB_KEY = 'dossier_story_regexes';
+        const STORY_VISUALS_DB_KEY = 'dossier_story_visuals';
+        const STORY_CARD_THEME_DB_KEY = 'dossier_story_card_theme';
+        const STORY_PREFS_LS_KEY = 'dossier_story_prefs';
+        const LOCAL_STORY_BG_TOKEN = '[已载入线下本地壁纸]';
+
+        // 安全拼接酒馆宏字面量
+        const MACRO_CHAR_RE = new RegExp('\\{\\{' + 'char\\}\\}', 'gi');
+        const MACRO_USER_RE = new RegExp('\\{\\{' + 'user\\}\\}', 'gi');
+        const MACRO_MATCH_RE = new RegExp('\\{\\{' + 'match\\}\\}', 'gi');
+        const MACRO_CHAR_LIT = '{' + '{char}' + '}';
+        const MACRO_USER_LIT = '{' + '{user}' + '}';
+
+        // ================= 0. 接口枢纽：自由 MAX TOKENS + 流式/非流式开关 =================
+        if (typeof DEFAULT_API_CONFIG !== 'undefined' && DEFAULT_API_CONFIG.llm && DEFAULT_API_CONFIG.llm.stream === undefined) {
+            DEFAULT_API_CONFIG.llm.stream = true;
+        }
+        if (typeof appApiConfig !== 'undefined' && appApiConfig.llm && appApiConfig.llm.stream === undefined) {
+            appApiConfig.llm.stream = true;
+        }
+
+        function refreshApiStreamTipUI() {
+            const sw = document.getElementById('cfg-llm-stream');
+            const tip = document.getElementById('cfg-llm-stream-tip');
+            if (!sw || !tip) return;
+            const on = sw.classList.contains('active');
+            tip.innerText = on
+                ? '已开启 · 实时流式吐字，可有效避免长文触发 524 超时'
+                : '已关闭 · 非流式模式，等待全文生成完毕后一次性返回';
+        }
+
+        window.toggleApiStreamSwitchUI = function() {
+            const sw = document.getElementById('cfg-llm-stream');
+            if (!sw) return;
+            sw.classList.toggle('active');
+            refreshApiStreamTipUI();
+        };
+
+        window.syncMaxTokensFromInput = function(val) {
+            const num = Math.max(0, Math.min(500000, parseInt(val, 10) || 0));
+            const slider = document.getElementById('cfg-max-tokens');
+            const badge = document.getElementById('val-max-tokens');
+            if (slider && num >= 256) slider.value = Math.min(65536, num);
+            if (badge) badge.innerText = String(num);
+        };
+
+        window.syncMaxTokensFromSlider = function(val) {
+            const num = Math.max(256, parseInt(val, 10) || 4096);
+            const inp = document.getElementById('cfg-max-tokens-input');
+            const badge = document.getElementById('val-max-tokens');
+            if (inp) inp.value = num;
+            if (badge) badge.innerText = String(num);
+        };
+
+        window.applyQuickMaxTokens = function(num) {
+            const safeNum = Math.max(0, parseInt(num, 10) || 0);
+            const inp = document.getElementById('cfg-max-tokens-input');
+            const slider = document.getElementById('cfg-max-tokens');
+            const badge = document.getElementById('val-max-tokens');
+            if (inp) inp.value = safeNum;
+            if (slider && safeNum >= 256) slider.value = Math.min(65536, safeNum);
+            if (badge) badge.innerText = String(safeNum);
+        };
+
+        if (typeof populateApiConfigToForm === 'function' && !populateApiConfigToForm.__withFreeMaxTok) {
+            const _prevPopulateApi = populateApiConfigToForm;
+            populateApiConfigToForm = function() {
+                _prevPopulateApi();
+                const savedMax = (appApiConfig?.llm?.max_tokens === 0)
+                    ? 0
+                    : (parseInt(appApiConfig?.llm?.max_tokens, 10) || 4096);
+                const inp = document.getElementById('cfg-max-tokens-input');
+                const slider = document.getElementById('cfg-max-tokens');
+                if (inp) inp.value = savedMax;
+                if (slider && savedMax >= 256) slider.value = Math.min(65536, savedMax);
+
+                const streamOn = appApiConfig?.llm?.stream !== false;
+                const sw = document.getElementById('cfg-llm-stream');
+                if (sw) sw.classList.toggle('active', streamOn);
+                refreshApiStreamTipUI();
+            };
+            populateApiConfigToForm.__withFreeMaxTok = true;
+        }
+
+        if (typeof syncFormToAppApiConfig === 'function' && !syncFormToAppApiConfig.__withFreeMaxTok) {
+            const _prevSyncApi = syncFormToAppApiConfig;
+            syncFormToAppApiConfig = function() {
+                _prevSyncApi();
+                const inp = document.getElementById('cfg-max-tokens-input');
+                if (inp) {
+                    const raw = inp.value.trim();
+                    appApiConfig.llm.max_tokens = raw === '' ? 0 : Math.max(0, Math.min(500000, parseInt(raw, 10) || 0));
+                }
+                const sw = document.getElementById('cfg-llm-stream');
+                if (sw) {
+                    appApiConfig.llm.stream = sw.classList.contains('active');
+                }
+            };
+            syncFormToAppApiConfig.__withFreeMaxTok = true;
+        }
+
+        // ================= A. 单聊背景磨砂质感与透明度 + 单聊读取线下剧情联动 =================
+        function applyChatChamberFrost(blurPx, opacityPct, hasWallpaper) {
+            const frostEl = document.getElementById('chat-chamber-frost');
+            if (!frostEl) return;
+            const b = Math.max(0, Math.min(24, Number(blurPx) || 0));
+            const op = Math.max(0, Math.min(85, Number(opacityPct) || 0));
+            if (hasWallpaper && (b > 0 || op > 0)) {
+                frostEl.style.backdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
+                frostEl.style.webkitBackdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
+                frostEl.style.background = op > 0 ? `rgba(244, 241, 235, ${(op / 100).toFixed(2)})` : 'transparent';
+            } else {
+                frostEl.style.backdropFilter = 'none';
+                frostEl.style.webkitBackdropFilter = 'none';
+                frostEl.style.background = 'transparent';
+            }
+        }
+
+        function syncFrostPreviewBox(blurPx, opacityPct) {
+            const b = Math.max(0, Math.min(24, Number(blurPx) || 0));
+            const op = Math.max(0, Math.min(85, Number(opacityPct) || 0));
+            const bSlider = document.getElementById('cfg-chat-bg-blur');
+            const opSlider = document.getElementById('cfg-chat-bg-opacity');
+            const bVal = document.getElementById('val-chat-bg-blur');
+            const opVal = document.getElementById('val-chat-bg-opacity');
+            const prevFrost = document.getElementById('cfg-chat-bg-frost-preview');
+
+            if (bSlider) bSlider.value = b;
+            if (opSlider) opSlider.value = op;
+            if (bVal) bVal.innerText = `${b}px`;
+            if (opVal) opVal.innerText = `${op}%`;
+
+            if (prevFrost) {
+                prevFrost.style.backdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
+                prevFrost.style.webkitBackdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
+                prevFrost.style.background = op > 0 ? `rgba(244, 241, 235, ${(op / 100).toFixed(2)})` : 'transparent';
+            }
+        }
+
+        window.onChatBgFrostSliderChange = function() {
+            const b = parseFloat(document.getElementById('cfg-chat-bg-blur')?.value) || 0;
+            const op = parseFloat(document.getElementById('cfg-chat-bg-opacity')?.value) || 0;
+            syncFrostPreviewBox(b, op);
+            const hasWp = Boolean(document.getElementById('view-chat-chamber')?.classList.contains('has-wallpaper') ||
+                (document.getElementById('cfg-chat-bg-url')?.value || '').trim());
+            applyChatChamberFrost(b, op, hasWp);
+        };
+
+        function refreshSingleBridgeStoryUI() {
+            const sw = document.getElementById('cfg-bridge-story-switch');
+            const box = document.getElementById('cfg-bridge-story-box');
+            const tip = document.getElementById('cfg-bridge-story-tip');
+            const on = Boolean(sw && sw.classList.contains('active'));
+            if (box) box.classList.toggle('active', on);
+            if (tip) {
+                tip.innerText = on
+                    ? '已开启 · 线上单聊将作为背景知晓所设楼层数的线下剧情'
+                    : '已关闭 · 线上单聊与线下剧情记忆彼此独立';
+            }
+        }
+
+        window.toggleSingleBridgeStorySwitch = function() {
+            const sw = document.getElementById('cfg-bridge-story-switch');
+            if (!sw) return;
+            sw.classList.toggle('active');
+            refreshSingleBridgeStoryUI();
+        };
+
+        if (typeof applyChatChamberWallpaper === 'function' && !applyChatChamberWallpaper.__withFrost) {
+            const _prevApplyWp = applyChatChamberWallpaper;
+            applyChatChamberWallpaper = function(url) {
+                _prevApplyWp(url);
+                const hasWp = Boolean(url && String(url).trim() && !String(url).startsWith('[DB_REF]:'));
+                const target = characterList.find(c => c.id === currentChatCharId);
+                const blurVal = Number.isFinite(Number(target?.chatConfig?.wallpaperBlur)) ? Number(target.chatConfig.wallpaperBlur) : 0;
+                const opVal = Number.isFinite(Number(target?.chatConfig?.wallpaperFrostOpacity)) ? Number(target.chatConfig.wallpaperFrostOpacity) : 0;
+                applyChatChamberFrost(blurVal, opVal, hasWp);
+            };
+            applyChatChamberWallpaper.__withFrost = true;
+        }
+
+        if (typeof triggerChatSettings === 'function' && !triggerChatSettings.__withFrost) {
+            const _prevTriggerCfg = triggerChatSettings;
+            triggerChatSettings = function() {
+                _prevTriggerCfg();
+                const target = characterList.find(c => c.id === currentChatCharId);
+                const cfg = target?.chatConfig || {};
+                const b = Number.isFinite(Number(cfg.wallpaperBlur)) ? Number(cfg.wallpaperBlur) : 0;
+                const op = Number.isFinite(Number(cfg.wallpaperFrostOpacity)) ? Number(cfg.wallpaperFrostOpacity) : 0;
+                syncFrostPreviewBox(b, op);
+
+                const bStorySw = document.getElementById('cfg-bridge-story-switch');
+                const bStoryCnt = document.getElementById('cfg-bridge-story-count');
+                if (bStorySw) bStorySw.classList.toggle('active', Boolean(cfg.bridgeStoryEnabled));
+                if (bStoryCnt) bStoryCnt.value = Math.max(1, Math.min(100, parseInt(cfg.bridgeStoryCount) || 6));
+                refreshSingleBridgeStoryUI();
+            };
+            triggerChatSettings.__withFrost = true;
+        }
+
+        if (typeof saveCurrentChatSettings === 'function' && !saveCurrentChatSettings.__withFrost) {
+            const _prevSaveCfg = saveCurrentChatSettings;
+            saveCurrentChatSettings = async function() {
+                const target = characterList.find(c => c.id === currentChatCharId);
+                const b = Math.max(0, Math.min(24, parseFloat(document.getElementById('cfg-chat-bg-blur')?.value) || 0));
+                const op = Math.max(0, Math.min(85, parseFloat(document.getElementById('cfg-chat-bg-opacity')?.value) || 0));
+                const storyBridgeOn = Boolean(document.getElementById('cfg-bridge-story-switch')?.classList.contains('active'));
+                const storyBridgeCnt = Math.max(1, Math.min(100, parseInt(document.getElementById('cfg-bridge-story-count')?.value) || 6));
+
+                await _prevSaveCfg();
+                if (target && target.chatConfig) {
+                    target.chatConfig.wallpaperBlur = b;
+                    target.chatConfig.wallpaperFrostOpacity = op;
+                    target.chatConfig.bridgeStoryEnabled = storyBridgeOn;
+                    target.chatConfig.bridgeStoryCount = storyBridgeCnt;
+                    const hasWp = Boolean(target.chatConfig.wallpaper && !String(target.chatConfig.wallpaper).startsWith('[DB_REF]:'));
+                    applyChatChamberFrost(b, op, hasWp);
+                    await saveCharactersToStorage();
+                }
+            };
+            saveCurrentChatSettings.__withFrost = true;
+        }
+
+        // ================= B. 线下剧情核心状态、默认预设、正则与卡片美化 =================
+        const DEFAULT_STORY_PRESETS = [
+            {
+                id: 'preset_default_su',
+                name: '素宣 · 叙事基准预设',
+                entries: [
+                    {
+                        id: 'sp_01',
+                        name: '主叙事协议 // Main Prompt',
+                        role: 'system',
+                        position: 'relative',
+                        depth: 0,
+                        enabled: true,
+                        content: `你正在与 ${MACRO_USER_LIT} 进行面对面的线下剧情互动，请完全沉浸在 ${MACRO_CHAR_LIT} 的角色之中，采用细腻、克制、富有电影感与文学质感的小说长文笔法推进情节。`
+                    },
+                    {
+                        id: 'sp_02',
+                        name: '感官与细节描写 // Sensory Detail',
+                        role: 'system',
+                        position: 'relative',
+                        depth: 0,
+                        enabled: true,
+                        content: '请自然融合环境光影、微表情、肢体动作、呼吸停顿与对白，使用自然分段排版，避免机械重复的排比句与空洞总结。'
+                    },
+                    {
+                        id: 'sp_03',
+                        name: '严禁抢话约束 // No User Acting',
+                        role: 'system',
+                        position: 'depth',
+                        depth: 1,
+                        enabled: true,
+                        content: `请只描写 ${MACRO_CHAR_LIT} 的动作、心理、语言与环境反馈，绝不要代替 ${MACRO_USER_LIT} 决定行动或替 ${MACRO_USER_LIT} 说话，在恰当的互动节点留白交由 ${MACRO_USER_LIT} 回应。`
+                    }
+                ]
+            }
+        ];
+
+        const DEFAULT_STORY_REGEXES = [
+            {
+                id: 'sr_default_think',
+                name: '隐藏思维链 // Strip <think>',
+                findRegex: '/<think>[\\s\\S]*?<\\/think>/gi',
+                replaceString: '',
+                trimStrings: [],
+                scope: 'both',
+                target: 'ai',
+                allowHtml: false,
+                enabled: true
+            }
+        ];
+
+        const DEFAULT_STORY_CARD_THEME = {
+            borderStyle: 'solid',
+            opacity: 0.82,
+            targetBg: '#ffffff',
+            targetText: '#24221f',
+            targetBorder: '#22211e',
+            selfBg: '#f6f3ec',
+            selfText: '#24221f',
+            selfBorder: '#5c5954',
+            customCss: ''
+        };
+
+        const STORY_CARD_PRESETS = {
+            su: {
+                borderStyle: 'solid', opacity: 0.82,
+                targetBg: '#ffffff', targetText: '#24221f', targetBorder: '#22211e',
+                selfBg: '#f6f3ec', selfText: '#24221f', selfBorder: '#5c5954'
+            },
+            borderless: {
+                borderStyle: 'none', opacity: 0.52,
+                targetBg: '#ffffff', targetText: '#1e1c19', targetBorder: '#ffffff',
+                selfBg: '#f5f2eb', selfText: '#2b2824', selfBorder: '#f5f2eb'
+            },
+            dashed: {
+                borderStyle: 'dashed', opacity: 0.72,
+                targetBg: '#fcfbf8', targetText: '#252320', targetBorder: '#6e685f',
+                selfBg: '#f3efe6', selfText: '#252320', selfBorder: '#7d776d'
+            },
+            spine: {
+                borderStyle: 'accent', opacity: 0.78,
+                targetBg: '#f7f9f7', targetText: '#1f2822', targetBorder: '#4f6356',
+                selfBg: '#f4f2ec', selfText: '#262420', selfBorder: '#7c7569'
+            }
+        };
+
+        const storyState = {
+            hydrated: false,
+            histories: {},
+            presets: [],
+            regexes: [],
+            visuals: {},
+            cardTheme: { ...DEFAULT_STORY_CARD_THEME },
+            activePresetId: 'preset_default_su',
+            presetsEnabled: true,
+            regexEnabled: true,
+            contextFloors: 16,
+            lengthPref: 'medium',
+            syncOnlineChat: false,
+            syncOnlineCount: 10,
+            activeCharId: null,
+            generatingChars: new Set(),
+            abortControllers: new Map()
+        };
+
+        let storySaveQueue = Promise.resolve();
+        let pendingStoryBgData = '';
+        let storyCardDraft = { ...DEFAULT_STORY_CARD_THEME };
+        window.__storyModeInternalReq = 0;
+
+        if (typeof buildListenTogetherPromptBlock === 'function' && !buildListenTogetherPromptBlock.__withStorySuppress) {
+            const _prevListen = buildListenTogetherPromptBlock;
+            buildListenTogetherPromptBlock = function() {
+                if (window.__storyModeInternalReq > 0) return '';
+                return _prevListen();
+            };
+            buildListenTogetherPromptBlock.__withStorySuppress = true;
+        }
+
+        if (typeof buildActiveMemoryPrompt === 'function' && !buildActiveMemoryPrompt.__withStoryBridge) {
+            const _prevBuildMem = buildActiveMemoryPrompt;
+            buildActiveMemoryPrompt = function(charId, historyList = []) {
+                const baseMem = _prevBuildMem(charId, historyList);
+                if (window.__inGroupAiRequest || window.__storyModeInternalReq > 0) return baseMem;
+                if (typeof voiceCallState !== 'undefined' && voiceCallState.active) return baseMem;
+                if (typeof videoCallState !== 'undefined' && videoCallState.active) return baseMem;
+
+                const target = characterList.find(c => c.id === charId);
+                const cfg = target?.chatConfig;
+                if (!cfg || !cfg.bridgeStoryEnabled) return baseMem;
+
+                const limit = Math.max(1, Math.min(100, parseInt(cfg.bridgeStoryCount) || 6));
+                const storyList = (storyState.histories[charId] || [])
+                    .filter(m => m && m.type !== 'typing' && m.type !== 'streaming' && m.text)
+                    .slice(-limit);
+                if (storyList.length === 0) return baseMem;
+
+                const activeP = getEffectivePersonaForChar(charId);
+                const selfName = activeP ? activeP.name : '用户';
+                const charName = cfg.alias || target.name;
+
+                const lines = storyList.map((m, idx) => {
+                    const who = m.role === 'self' ? selfName : charName;
+                    const cleaned = applyStoryRegexRules(m.text, 'prompt', m.role, charName, selfName);
+                    return `  [${idx + 1}] ${who}：${cleaned.slice(0, 650)}`;
+                }).join('\n');
+
+                const storyBridgeBlock = `\n【临境互通 · 近期线下剧情背景（自然承接准则：这些是你们线下真实相处过的经历，请在手机单聊中自然记得这些事与情感变化，但不要生硬背诵长文段落，保持手机聊天的自然口吻）】:\n${lines}`;
+                return baseMem ? `${baseMem}\n${storyBridgeBlock}` : storyBridgeBlock;
+            };
+            buildActiveMemoryPrompt.__withStoryBridge = true;
+        }
+
+        function escStoryHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function countStoryChars(text) {
+            return String(text || '').replace(/\s+/g, '').length;
+        }
+
+        function countRenderedProseWords(htmlStr) {
+            const stripped = String(htmlStr || '').replace(/<style[\s\S]*?<\/style>/gi, '');
+            const tmp = document.createElement('div');
+            tmp.innerHTML = stripped;
+            return countStoryChars(tmp.textContent || '');
+        }
+
+        function formatStoryTime(ts) {
+            const d = new Date(ts || Date.now());
+            if (isNaN(d.getTime())) return '';
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function replaceStoryMacros(str, charName, userName) {
+            return String(str || '')
+                .replace(MACRO_CHAR_RE, charName)
+                .replace(MACRO_USER_RE, userName);
+        }
+
+        function localHexToRgba(hex, alpha = 1) {
+            if (typeof hexToRgbaColor === 'function') return hexToRgbaColor(hex, alpha);
+            let clean = String(hex || '#ffffff').replace('#', '').trim();
+            if (clean.length === 3) clean = clean.split('').map(c => c + c).join('');
+            if (clean.length !== 6) return `rgba(255,255,255,${alpha})`;
+            return `rgba(${parseInt(clean.slice(0, 2), 16)},${parseInt(clean.slice(2, 4), 16)},${parseInt(clean.slice(4, 6), 16)},${Math.max(0, Math.min(1, alpha)).toFixed(2)})`;
+        }
+
+        function localInjectStyle(id, css) {
+            if (typeof injectStyleSheet === 'function') return injectStyleSheet(id, css);
+            let el = document.getElementById(id);
+            if (!el) {
+                el = document.createElement('style');
+                el.id = id;
+                document.head.appendChild(el);
+            }
+            el.textContent = css || '';
+        }
+
+        // ================= 卡片美化引擎 =================
+        function normalizeStoryCardTheme(raw) {
+            const s = raw || {};
+            const op = Number(s.opacity);
+            return {
+                borderStyle: ['solid', 'dashed', 'accent', 'none'].includes(s.borderStyle) ? s.borderStyle : 'solid',
+                opacity: Number.isFinite(op) ? Math.max(0, Math.min(1, op)) : 0.82,
+                targetBg: /^#[0-9a-fA-F]{3,6}$/.test(s.targetBg || '') ? s.targetBg : DEFAULT_STORY_CARD_THEME.targetBg,
+                targetText: /^#[0-9a-fA-F]{3,6}$/.test(s.targetText || '') ? s.targetText : DEFAULT_STORY_CARD_THEME.targetText,
+                targetBorder: /^#[0-9a-fA-F]{3,6}$/.test(s.targetBorder || '') ? s.targetBorder : DEFAULT_STORY_CARD_THEME.targetBorder,
+                selfBg: /^#[0-9a-fA-F]{3,6}$/.test(s.selfBg || '') ? s.selfBg : DEFAULT_STORY_CARD_THEME.selfBg,
+                selfText: /^#[0-9a-fA-F]{3,6}$/.test(s.selfText || '') ? s.selfText : DEFAULT_STORY_CARD_THEME.selfText,
+                selfBorder: /^#[0-9a-fA-F]{3,6}$/.test(s.selfBorder || '') ? s.selfBorder : DEFAULT_STORY_CARD_THEME.selfBorder,
+                customCss: typeof s.customCss === 'string' ? s.customCss : ''
+            };
+        }
+
+        function buildStoryCardThemeCss(rawTheme, scopeSel) {
+            const t = normalizeStoryCardTheme(rawTheme);
+            const blurRule = t.opacity > 0.02 ? 'blur(12px)' : 'none';
+
+            let targetBorderCss = '';
+            let selfBorderCss = '';
+            if (t.borderStyle === 'none') {
+                targetBorderCss = 'border: none !important;';
+                selfBorderCss = 'border: none !important;';
+            } else if (t.borderStyle === 'dashed') {
+                targetBorderCss = `border: 1px dashed ${t.targetBorder} !important;`;
+                selfBorderCss = `border: 1px dashed ${t.selfBorder} !important;`;
+            } else if (t.borderStyle === 'accent') {
+                targetBorderCss = `border: none !important; border-left: 2.5px solid ${t.targetBorder} !important;`;
+                selfBorderCss = `border: none !important; border-right: 2.5px solid ${t.selfBorder} !important;`;
+            } else {
+                targetBorderCss = `border: 1px solid ${localHexToRgba(t.targetBorder, 0.36)} !important; border-left: 2.5px solid ${t.targetBorder} !important;`;
+                selfBorderCss = `border: 1px solid ${localHexToRgba(t.selfBorder, 0.36)} !important; border-right: 2.5px solid ${t.selfBorder} !important;`;
+            }
+
+            const base = `
+                ${scopeSel} .story-card.is-target {
+                    background: ${localHexToRgba(t.targetBg, t.opacity)} !important;
+                    color: ${t.targetText} !important;
+                    ${targetBorderCss}
+                    backdrop-filter: ${blurRule};
+                    -webkit-backdrop-filter: ${blurRule};
+                }
+                ${scopeSel} .story-card.is-self {
+                    background: ${localHexToRgba(t.selfBg, t.opacity)} !important;
+                    color: ${t.selfText} !important;
+                    ${selfBorderCss}
+                    backdrop-filter: ${blurRule};
+                    -webkit-backdrop-filter: ${blurRule};
+                }
+                ${scopeSel} .story-card .story-card-header {
+                    border-bottom-color: ${t.borderStyle === 'none' ? 'rgba(128,124,114,0.10)' : 'rgba(128,124,114,0.18)'};
+                }
+                ${scopeSel} .story-card .story-card-footer {
+                    border-top-color: ${t.borderStyle === 'none' ? 'transparent' : 'rgba(128,124,114,0.22)'};
+                }
+            `;
+
+            const customScoped = (t.customCss && typeof scopeCustomBubbleCss === 'function')
+                ? scopeCustomBubbleCss(t.customCss, scopeSel)
+                : '';
+            return base + '\n' + customScoped;
+        }
+
+        function applyStoryCardThemeToChamber() {
+            localInjectStyle('dossier-story-card-style', buildStoryCardThemeCss(storyState.cardTheme, '#view-story-chamber'));
+        }
+
+        function renderStoryCardThemePreview() {
+            localInjectStyle('dossier-story-card-preview-style', buildStoryCardThemeCss(storyCardDraft, '#story-card-live-preview'));
+            const stage = document.getElementById('story-card-live-preview');
+            if (!stage) return;
+            const resolved = getResolvedStoryVisual(storyState.activeCharId);
+            stage.style.backgroundImage = resolved.wallpaper ? `url("${resolved.wallpaper}")` : '';
+        }
+
+        function syncStoryCardThemeControls() {
+            const t = normalizeStoryCardTheme(storyCardDraft);
+            storyCardDraft = t;
+            ['solid', 'dashed', 'accent', 'none'].forEach(st => {
+                document.getElementById(`sc-border-${st}`)?.classList.toggle('active', t.borderStyle === st);
+            });
+            const pct = Math.round(t.opacity * 100);
+            const sl = document.getElementById('sc-opacity-slider');
+            const badge = document.getElementById('val-sc-opacity');
+            if (sl) sl.value = pct;
+            if (badge) badge.innerText = `${pct}%`;
+
+            const bind = (id, hexId, val) => {
+                const i = document.getElementById(id);
+                const h = document.getElementById(hexId);
+                if (i) i.value = val;
+                if (h) h.innerText = val.toUpperCase();
+            };
+            bind('sc-target-bg', 'hex-sc-target-bg', t.targetBg);
+            bind('sc-target-text', 'hex-sc-target-text', t.targetText);
+            bind('sc-target-border', 'hex-sc-target-border', t.targetBorder);
+            bind('sc-self-bg', 'hex-sc-self-bg', t.selfBg);
+            bind('sc-self-text', 'hex-sc-self-text', t.selfText);
+            bind('sc-self-border', 'hex-sc-self-border', t.selfBorder);
+
+            const cssArea = document.getElementById('sc-custom-css');
+            if (cssArea) cssArea.value = t.customCss || '';
+            renderStoryCardThemePreview();
+        }
+
+        window.setStoryCardBorderStyle = function(st) {
+            storyCardDraft.borderStyle = st;
+            syncStoryCardThemeControls();
+        };
+
+        window.applyStoryCardPreset = function(key) {
+            const p = STORY_CARD_PRESETS[key];
+            if (!p) return;
+            storyCardDraft = normalizeStoryCardTheme({ ...storyCardDraft, ...p });
+            syncStoryCardThemeControls();
+        };
+
+        window.onStoryCardThemeInput = function() {
+            const opPct = parseFloat(document.getElementById('sc-opacity-slider')?.value ?? 82);
+            storyCardDraft.opacity = Math.max(0, Math.min(1, opPct / 100));
+            storyCardDraft.targetBg = document.getElementById('sc-target-bg')?.value || '#ffffff';
+            storyCardDraft.targetText = document.getElementById('sc-target-text')?.value || '#24221f';
+            storyCardDraft.targetBorder = document.getElementById('sc-target-border')?.value || '#22211e';
+            storyCardDraft.selfBg = document.getElementById('sc-self-bg')?.value || '#f6f3ec';
+            storyCardDraft.selfText = document.getElementById('sc-self-text')?.value || '#24221f';
+            storyCardDraft.selfBorder = document.getElementById('sc-self-border')?.value || '#5c5954';
+            storyCardDraft.customCss = document.getElementById('sc-custom-css')?.value || '';
+
+            const badge = document.getElementById('val-sc-opacity');
+            if (badge) badge.innerText = `${Math.round(storyCardDraft.opacity * 100)}%`;
+            const upd = (id, v) => { const e = document.getElementById(id); if (e) e.innerText = v.toUpperCase(); };
+            upd('hex-sc-target-bg', storyCardDraft.targetBg);
+            upd('hex-sc-target-text', storyCardDraft.targetText);
+            upd('hex-sc-target-border', storyCardDraft.targetBorder);
+            upd('hex-sc-self-bg', storyCardDraft.selfBg);
+            upd('hex-sc-self-text', storyCardDraft.selfText);
+            upd('hex-sc-self-border', storyCardDraft.selfBorder);
+
+            renderStoryCardThemePreview();
+        };
+
+        window.resetStoryCardThemeDraft = function() {
+            storyCardDraft = { ...DEFAULT_STORY_CARD_THEME };
+            syncStoryCardThemeControls();
+        };
+
+        // ================= 正则执行 + 原生 HTML & 完整 Markdown 渲染引擎 =================
+        function compileRegexPattern(rawFind, charName, userName, substituteMacros = false) {
+            let src = String(rawFind || '').trim();
+            if (!src) return null;
+            if (substituteMacros) src = replaceStoryMacros(src, charName, userName);
+            const slashMatch = src.match(/^\/([\s\S]+)\/([gimsuvy]*)$/);
+            try {
+                if (slashMatch) return new RegExp(slashMatch[1], slashMatch[2] || 'g');
+                return new RegExp(src, 'gm');
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function sanitizeHtmlString(htmlStr) {
+            return String(htmlStr || '')
+                .replace(/<script[\s\S]*?<\/script>/gi, '')
+                .replace(/<(?:iframe|object|embed|meta|link|base)[\s\S]*?(?:<\/(?:iframe|object|embed)>|>)/gi, '')
+                .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+                .replace(/(href|src)\s*=\s*(["'])\s*javascript:[\s\S]*?\2/gi, '$1="#"');
+        }
+
+        function applyStoryRegexRules(rawText, stage, msgRole, charName, userName) {
+            let text = String(rawText ?? '');
+            if (!storyState.regexEnabled || !Array.isArray(storyState.regexes) || storyState.regexes.length === 0) {
+                return text;
+            }
+
+            const isSelf = msgRole === 'self';
+            storyState.regexes.forEach(rule => {
+                if (!rule || rule.enabled === false || !rule.findRegex) return;
+                const scope = rule.scope || 'display';
+                if (stage === 'display' && scope === 'prompt') return;
+                if (stage === 'prompt' && scope === 'display') return;
+
+                const target = rule.target || 'ai';
+                if (target === 'ai' && isSelf) return;
+                if (target === 'user' && !isSelf) return;
+
+                const re = compileRegexPattern(rule.findRegex, charName, userName, Boolean(rule.substituteRegex));
+                if (!re) return;
+
+                const repl = replaceStoryMacros(rule.replaceString ?? '', charName, userName);
+                const trimList = Array.isArray(rule.trimStrings) ? rule.trimStrings.filter(Boolean) : [];
+
+                try {
+                    text = text.replace(re, (...args) => {
+                        let fullMatch = args[0];
+                        if (trimList.length > 0) {
+                            trimList.forEach(ts => { fullMatch = fullMatch.split(ts).join(''); });
+                        }
+                        let out = repl.replace(MACRO_MATCH_RE, fullMatch);
+                        out = out.replace(/\$(\d+|&)/g, (_, tok) => {
+                            if (tok === '&') return fullMatch;
+                            const idx = parseInt(tok, 10);
+                            return (idx >= 1 && idx < args.length - 2 && args[idx] !== undefined) ? args[idx] : '';
+                        });
+                        if (stage === 'display' && rule.allowHtml === false) {
+                            return escStoryHtml(out);
+                        }
+                        return out;
+                    });
+                } catch (err) {}
+            });
+
+            return text;
+        }
+
+        const SAFE_INLINE_TAG_RE = /^<\/?(?:span|b|strong|i|em|u|s|del|ins|mark|small|sub|sup|br|wbr|font|ruby|rt|rp|kbd|abbr|cite|q|time|a|img|code)(?:\s[^<>]*)?\/?>$/i;
+        const BLOCK_HTML_TAG_NAMES = 'div|details|summary|table|thead|tbody|tfoot|tr|td|th|section|article|header|footer|aside|nav|figure|figcaption|blockquote|ul|ol|li|dl|dt|dd|pre|svg|center|h[1-6]|p|hr';
+
+        function renderInlineMarkdownWithHtml(lineStr) {
+            const tokens = [];
+            const pushToken = (html) => {
+                const idx = tokens.length;
+                tokens.push(html);
+                return `\x00INL${idx}\x00`;
+            };
+
+            // 1. 保护行内代码 `code`
+            let s = String(lineStr || '').replace(/`([^`\n]+)`/g, (_, code) => {
+                return pushToken(`<code>${escStoryHtml(code)}</code>`);
+            });
+
+            // 2. 保护合法安全行内 HTML 标签（不吞掉中文尖括号 <看向你>）
+            s = s.replace(/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*)?\/?>/g, (tag) => {
+                if (SAFE_INLINE_TAG_RE.test(tag)) {
+                    return pushToken(sanitizeHtmlString(tag));
+                }
+                return escStoryHtml(tag);
+            });
+
+            // 3. 转义剩余孤立尖括号，确保中文 <旁白> 或比较符号原样显示
+            s = s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+            // 4. 标准 Markdown 行内语法
+            s = s.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/[^\s)]+)\)/g, (_, alt, url) => {
+                return pushToken(`<img src="${escStoryHtml(url)}" alt="${escStoryHtml(alt)}">`);
+            });
+            s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
+                return pushToken(`<a href="${escStoryHtml(url)}" target="_blank" rel="noopener">${label}</a>`);
+            });
+            s = s.replace(/\*\*\*([^\n*]+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+            s = s.replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>');
+            s = s.replace(/__([^\n_]+?)__/g, '<strong>$1</strong>');
+            s = s.replace(/~~([^\n~]+?)~~/g, '<del>$1</del>');
+            s = s.replace(/\*([^\n*]+?)\*/g, '<em>$1</em>');
+
+            // 5. 还原行内代码与 HTML 标签
+            return s.replace(/\x00INL(\d+)\x00/g, (_, idx) => tokens[parseInt(idx, 10)] || '');
+        }
+
+        // 将 HTML 块级容器（支持嵌套 <div>/<details>/<table> 等）与 <style> / 代码块独立提取，防止被 Markdown 分段破坏
+        function renderStoryRichBody(rawText, msgRole, charName, userName, msgId = '') {
+            let src = applyStoryRegexRules(rawText, 'display', msgRole, charName, userName);
+            src = String(src || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+            if (!src) return '<p>（空白楼层）</p>';
+
+            src = sanitizeHtmlString(src);
+
+            const blocks = [];
+            const putBlock = (html) => {
+                const idx = blocks.length;
+                blocks.push(html);
+                return `\n\n@@ST_BLK_${idx}@@\n\n`;
+            };
+
+            // 1. 提取 fenced code blocks ```...```
+            src = src.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+                const cls = lang ? ` class="lang-${escStoryHtml(lang)}"` : '';
+                return putBlock(`<pre><code${cls}>${escStoryHtml(code.replace(/\n$/, ''))}</code></pre>`);
+            });
+
+            // 2. 提取并作用域隔离 <style>...</style>（兼容酒馆 HTML 状态栏美化卡片，绝不污染外部界面）
+            const cardScopeSel = msgId ? `#story-body-${msgId}` : '.story-card-body';
+            src = src.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (_, cssInner) => {
+                const safeCss = String(cssInner || '').replace(/@import[\s\S]*?;/gi, '');
+                const scoped = typeof scopeCustomBubbleCss === 'function'
+                    ? scopeCustomBubbleCss(safeCss, cardScopeSel)
+                    : safeCss;
+                return putBlock(`<style>${scoped}</style>`);
+            });
+
+            // 3. 提取顶层块级 HTML（精确配对嵌套同标签，例如 <div><div>...</div></div> 或 <details>...</details>）
+            const openTagRe = new RegExp(`^<(${BLOCK_HTML_TAG_NAMES})(?:\\s[^<>]*)?>`, 'i');
+            let extracted = '';
+            let cursor = 0;
+            const len = src.length;
+
+            while (cursor < len) {
+                const ltPos = src.indexOf('<', cursor);
+                if (ltPos === -1) {
+                    extracted += src.slice(cursor);
+                    break;
+                }
+                const rest = src.slice(ltPos);
+                const mOpen = rest.match(openTagRe);
+                if (!mOpen) {
+                    extracted += src.slice(cursor, ltPos + 1);
+                    cursor = ltPos + 1;
+                    continue;
+                }
+
+                const tagName = mOpen[1].toLowerCase();
+                extracted += src.slice(cursor, ltPos);
+
+                if (tagName === 'hr' || mOpen[0].endsWith('/>')) {
+                    extracted += putBlock(mOpen[0]);
+                    cursor = ltPos + mOpen[0].length;
+                    continue;
+                }
+
+                // 寻找匹配的闭合标签 </tagName>
+                const pairRe = new RegExp(`<(\\/?)${tagName}(?:\\s[^<>]*)?>`, 'gi');
+                pairRe.lastIndex = mOpen[0].length;
+                let depth = 1;
+                let endIdx = -1;
+                let pm;
+                while ((pm = pairRe.exec(rest)) !== null) {
+                    if (pm[1] === '/') depth--;
+                    else if (!pm[0].endsWith('/>')) depth++;
+                    if (depth === 0) {
+                        endIdx = pm.index + pm[0].length;
+                        break;
+                    }
+                }
+
+                if (endIdx !== -1) {
+                    const htmlChunk = rest.slice(0, endIdx);
+                    extracted += putBlock(`<div class="story-html-block">${htmlChunk}</div>`);
+                    cursor = ltPos + endIdx;
+                } else {
+                    // 未闭合标签（例如流式输出中途），尽量作为纯 HTML 容错渲染而不吞字
+                    extracted += mOpen[0];
+                    cursor = ltPos + mOpen[0].length;
+                }
+            }
+
+            // 4. 逐行解析 Markdown 块级语法（标题 / 引用 / 分割线 / 有序无序列表 / 表格 / 段落）
+            const lines = extracted.split('\n');
+            const outParts = [];
+            let i = 0;
+
+            while (i < lines.length) {
+                const rawLine = lines[i];
+                const trimmed = rawLine.trim();
+
+                if (!trimmed) { i++; continue; }
+
+                // 占位块还原
+                const blkMatch = trimmed.match(/^@@ST_BLK_(\d+)@@$/);
+                if (blkMatch) {
+                    outParts.push(blocks[parseInt(blkMatch[1], 10)] || '');
+                    i++;
+                    continue;
+                }
+
+                // 分割线 --- / *** / ___
+                if (/^(?:[-*_]\s*){3,}$/.test(trimmed)) {
+                    outParts.push('<hr class="story-md-hr">');
+                    i++;
+                    continue;
+                }
+
+                // 标题 # ~ ######
+                const hMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
+                if (hMatch) {
+                    const lvl = Math.min(4, hMatch[1].length);
+                    outParts.push(`<h${lvl}>${renderInlineMarkdownWithHtml(hMatch[2])}</h${lvl}>`);
+                    i++;
+                    continue;
+                }
+
+                // 引用块 > ...
+                if (/^>\s?/.test(trimmed)) {
+                    const qLines = [];
+                    while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+                        qLines.push(renderInlineMarkdownWithHtml(lines[i].trim().replace(/^>\s?/, '')));
+                        i++;
+                    }
+                    outParts.push(`<blockquote class="story-md-quote">${qLines.join('<br>')}</blockquote>`);
+                    continue;
+                }
+
+                // 无序列表 - / * / +
+                if (/^[-*+]\s+/.test(trimmed)) {
+                    const items = [];
+                    while (i < lines.length && /^[-*+]\s+/.test(lines[i].trim())) {
+                        items.push(`<li>${renderInlineMarkdownWithHtml(lines[i].trim().replace(/^[-*+]\s+/, ''))}</li>`);
+                        i++;
+                    }
+                    outParts.push(`<ul>${items.join('')}</ul>`);
+                    continue;
+                }
+
+                // 有序列表 1. 2.
+                if (/^\d+\.\s+/.test(trimmed)) {
+                    const items = [];
+                    while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+                        items.push(`<li>${renderInlineMarkdownWithHtml(lines[i].trim().replace(/^\d+\.\s+/, ''))}</li>`);
+                        i++;
+                    }
+                    outParts.push(`<ol>${items.join('')}</ol>`);
+                    continue;
+                }
+
+                // Markdown 表格
+                if (trimmed.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
+                    const parseRow = (rowStr) => rowStr.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+                    const headers = parseRow(lines[i]);
+                    i += 2;
+                    const bodyRows = [];
+                    while (i < lines.length && lines[i].trim().includes('|') && !/^@@ST_BLK_\d+@@$/.test(lines[i].trim())) {
+                        bodyRows.push(parseRow(lines[i]));
+                        i++;
+                    }
+                    const thHtml = headers.map(h => `<th>${renderInlineMarkdownWithHtml(h)}</th>`).join('');
+                    const tbHtml = bodyRows.map(r => `<tr>${r.map(c => `<td>${renderInlineMarkdownWithHtml(c)}</td>`).join('')}</tr>`).join('');
+                    outParts.push(`<table><thead><tr>${thHtml}</tr></thead><tbody>${tbHtml}</tbody></table>`);
+                    continue;
+                }
+
+                // 普通长文段落（含行内 Markdown + 行内 HTML + 嵌入块还原）
+                let paraHtml = renderInlineMarkdownWithHtml(trimmed);
+                paraHtml = paraHtml.replace(/@@ST_BLK_(\d+)@@/g, (_, idx) => blocks[parseInt(idx, 10)] || '');
+                outParts.push(`<p>${paraHtml}</p>`);
+                i++;
+            }
+
+            return outParts.join('') || '<p>（空白楼层）</p>';
+        }
+
+        // ================= 数据水合与存盘 =================
+        function loadStoryPrefs() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(STORY_PREFS_LS_KEY) || '{}');
+                if (typeof raw.presetsEnabled === 'boolean') storyState.presetsEnabled = raw.presetsEnabled;
+                if (typeof raw.regexEnabled === 'boolean') storyState.regexEnabled = raw.regexEnabled;
+                if (raw.activePresetId) storyState.activePresetId = raw.activePresetId;
+                if (raw.contextFloors) storyState.contextFloors = Math.max(2, Math.min(100, parseInt(raw.contextFloors) || 16));
+                if (['free', 'medium', 'long'].includes(raw.lengthPref)) storyState.lengthPref = raw.lengthPref;
+                if (typeof raw.syncOnlineChat === 'boolean') storyState.syncOnlineChat = raw.syncOnlineChat;
+                if (raw.syncOnlineCount) storyState.syncOnlineCount = Math.max(1, Math.min(200, parseInt(raw.syncOnlineCount) || 10));
+            } catch (e) {}
+        }
+
+        function saveStoryPrefs() {
+            try {
+                localStorage.setItem(STORY_PREFS_LS_KEY, JSON.stringify({
+                    presetsEnabled: storyState.presetsEnabled,
+                    regexEnabled: storyState.regexEnabled,
+                    activePresetId: storyState.activePresetId,
+                    contextFloors: storyState.contextFloors,
+                    lengthPref: storyState.lengthPref,
+                    syncOnlineChat: storyState.syncOnlineChat,
+                    syncOnlineCount: storyState.syncOnlineCount
+                }));
+            } catch (e) {}
+        }
+
+        async function hydrateStoryData() {
+            if (storyState.hydrated) return;
+            await DossierDB.init();
+            loadStoryPrefs();
+
+            try {
+                let rawHist = await DossierDB.get(STORY_HIST_DB_KEY);
+                if (typeof rawHist === 'string') { try { rawHist = JSON.parse(rawHist); } catch (e) {} }
+                storyState.histories = (rawHist && typeof rawHist === 'object') ? rawHist : {};
+                Object.keys(storyState.histories).forEach(cid => {
+                    storyState.histories[cid] = (storyState.histories[cid] || []).filter(m => m && m.type !== 'typing' && m.type !== 'streaming');
+                });
+            } catch (e) { storyState.histories = {}; }
+
+            try {
+                let rawPresets = await DossierDB.get(STORY_PRESETS_DB_KEY);
+                if (typeof rawPresets === 'string') { try { rawPresets = JSON.parse(rawPresets); } catch (e) {} }
+                if (Array.isArray(rawPresets) && rawPresets.length > 0) {
+                    storyState.presets = rawPresets;
+                } else {
+                    storyState.presets = JSON.parse(JSON.stringify(DEFAULT_STORY_PRESETS));
+                    await DossierDB.save(STORY_PRESETS_DB_KEY, storyState.presets);
+                }
+            } catch (e) {
+                storyState.presets = JSON.parse(JSON.stringify(DEFAULT_STORY_PRESETS));
+            }
+            if (!storyState.presets.some(p => p.id === storyState.activePresetId)) {
+                storyState.activePresetId = storyState.presets[0]?.id || '';
+            }
+
+            try {
+                let rawRegex = await DossierDB.get(STORY_REGEX_DB_KEY);
+                if (typeof rawRegex === 'string') { try { rawRegex = JSON.parse(rawRegex); } catch (e) {} }
+                if (Array.isArray(rawRegex)) {
+                    storyState.regexes = rawRegex;
+                } else {
+                    storyState.regexes = JSON.parse(JSON.stringify(DEFAULT_STORY_REGEXES));
+                    await DossierDB.save(STORY_REGEX_DB_KEY, storyState.regexes);
+                }
+            } catch (e) {
+                storyState.regexes = JSON.parse(JSON.stringify(DEFAULT_STORY_REGEXES));
+            }
+
+            try {
+                let rawVis = await DossierDB.get(STORY_VISUALS_DB_KEY);
+                if (typeof rawVis === 'string') { try { rawVis = JSON.parse(rawVis); } catch (e) {} }
+                storyState.visuals = (rawVis && typeof rawVis === 'object') ? rawVis : {};
+                for (const cid of Object.keys(storyState.visuals)) {
+                    const v = storyState.visuals[cid];
+                    if (v && v.wallpaper && v.wallpaper.startsWith('[DB_REF]:')) {
+                        const restored = await DossierDB.get(v.wallpaper.replace('[DB_REF]:', ''));
+                        v.wallpaper = restored || '';
+                    }
+                }
+            } catch (e) { storyState.visuals = {}; }
+
+            try {
+                let rawCardTheme = await DossierDB.get(STORY_CARD_THEME_DB_KEY);
+                if (typeof rawCardTheme === 'string') { try { rawCardTheme = JSON.parse(rawCardTheme); } catch (e) {} }
+                if (rawCardTheme && typeof rawCardTheme === 'object') {
+                    storyState.cardTheme = normalizeStoryCardTheme(rawCardTheme);
+                }
+            } catch (e) {
+                storyState.cardTheme = { ...DEFAULT_STORY_CARD_THEME };
+            }
+
+            applyStoryCardThemeToChamber();
+            storyState.hydrated = true;
+        }
+
+        function saveStoryHistories() {
+            storySaveQueue = storySaveQueue.then(async () => {
+                const clean = {};
+                Object.keys(storyState.histories).forEach(cid => {
+                    clean[cid] = (storyState.histories[cid] || []).filter(m => m && m.type !== 'typing' && m.type !== 'streaming');
+                });
+                await DossierDB.save(STORY_HIST_DB_KEY, clean);
+            }).catch(err => console.warn('线下剧情落盘异常:', err));
+            return storySaveQueue;
+        }
+
+        async function saveStoryPresets() { await DossierDB.save(STORY_PRESETS_DB_KEY, storyState.presets); }
+        async function saveStoryRegexes() { await DossierDB.save(STORY_REGEX_DB_KEY, storyState.regexes); }
+        async function saveStoryCardTheme() { await DossierDB.save(STORY_CARD_THEME_DB_KEY, storyState.cardTheme); }
+
+        async function saveStoryVisuals() {
+            const safeObj = {};
+            for (const cid of Object.keys(storyState.visuals)) {
+                const v = storyState.visuals[cid] || {};
+                const copy = { wallpaper: v.wallpaper || '', blur: Number(v.blur) || 0, opacity: Number(v.opacity) || 0 };
+                if (copy.wallpaper && copy.wallpaper.startsWith('data:image')) {
+                    const dbKey = `story_bg_${cid}`;
+                    await DossierDB.save(dbKey, copy.wallpaper);
+                    copy.wallpaper = `[DB_REF]:${dbKey}`;
+                }
+                safeObj[cid] = copy;
+            }
+            await DossierDB.save(STORY_VISUALS_DB_KEY, safeObj);
+        }
+
+        function getActivePresetObj() {
+            return storyState.presets.find(p => p.id === storyState.activePresetId) || storyState.presets[0] || null;
+        }
+
+        // ================= 线下剧情背景应用（未设自动沿用线上背景） =================
+        function getResolvedStoryVisual(charId) {
+            const custom = storyState.visuals[charId];
+            const customWp = (custom && custom.wallpaper && !custom.wallpaper.startsWith('[DB_REF]:')) ? custom.wallpaper.trim() : '';
+            if (customWp) {
+                return {
+                    wallpaper: customWp,
+                    blur: Math.max(0, Math.min(24, Number(custom.blur) || 0)),
+                    opacity: Math.max(0, Math.min(85, Number(custom.opacity) || 0)),
+                    isInherited: false
+                };
+            }
+            const target = characterList.find(c => c.id === charId);
+            const onlineWp = (target?.chatConfig?.wallpaper && !String(target.chatConfig.wallpaper).startsWith('[DB_REF]:'))
+                ? String(target.chatConfig.wallpaper).trim()
+                : '';
+            if (onlineWp) {
+                return {
+                    wallpaper: onlineWp,
+                    blur: Math.max(0, Math.min(24, Number(target.chatConfig.wallpaperBlur) || 0)),
+                    opacity: Math.max(0, Math.min(85, Number(target.chatConfig.wallpaperFrostOpacity) || 0)),
+                    isInherited: true
+                };
+            }
+            return { wallpaper: '', blur: 0, opacity: 0, isInherited: true };
+        }
+
+        function applyStoryChamberBackground(charId, overrideSpec = null) {
+            const view = document.getElementById('view-story-chamber');
+            const bgEl = document.getElementById('story-chamber-backdrop');
+            const frostEl = document.getElementById('story-chamber-frost');
+            if (!view || !bgEl || !frostEl) return;
+
+            const spec = overrideSpec || getResolvedStoryVisual(charId);
+            if (spec.wallpaper) {
+                bgEl.style.backgroundImage = `url("${spec.wallpaper}")`;
+                view.classList.add('has-wallpaper');
+                frostEl.style.backdropFilter = spec.blur > 0 ? `blur(${spec.blur}px) saturate(135%)` : 'none';
+                frostEl.style.webkitBackdropFilter = spec.blur > 0 ? `blur(${spec.blur}px) saturate(135%)` : 'none';
+                frostEl.style.background = spec.opacity > 0 ? `rgba(244, 241, 235, ${(spec.opacity / 100).toFixed(2)})` : 'transparent';
+            } else {
+                bgEl.style.backgroundImage = 'none';
+                view.classList.remove('has-wallpaper');
+                frostEl.style.backdropFilter = 'none';
+                frostEl.style.webkitBackdropFilter = 'none';
+                frostEl.style.background = 'transparent';
+            }
+        }
+
+        function syncStoryWallpaperPreviewUI(rawUrl, blurVal, opacityVal) {
+            const box = document.getElementById('story-bg-preview');
+            const frost = document.getElementById('story-bg-frost-preview');
+            const tag = document.getElementById('story-bg-tag');
+            const bSlider = document.getElementById('story-bg-blur');
+            const oSlider = document.getElementById('story-bg-opacity');
+            const bTxt = document.getElementById('val-story-bg-blur');
+            const oTxt = document.getElementById('val-story-bg-opacity');
+
+            const b = Math.max(0, Math.min(24, Number(blurVal) || 0));
+            const op = Math.max(0, Math.min(85, Number(opacityVal) || 0));
+            if (bSlider) bSlider.value = b;
+            if (oSlider) oSlider.value = op;
+            if (bTxt) bTxt.innerText = `${b}px`;
+            if (oTxt) oTxt.innerText = `${op}%`;
+
+            const clean = String(rawUrl || '').trim();
+            const effectiveUrl = clean === LOCAL_STORY_BG_TOKEN ? pendingStoryBgData : clean;
+
+            if (effectiveUrl) {
+                if (box) box.style.backgroundImage = `url("${effectiveUrl}")`;
+                if (tag) tag.innerText = effectiveUrl.startsWith('data:image') ? 'CUSTOM LOCAL // 线下专属原图' : 'CUSTOM URL // 线下专属直链';
+                if (frost) {
+                    frost.style.backdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
+                    frost.style.webkitBackdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
+                    frost.style.background = op > 0 ? `rgba(244, 241, 235, ${(op / 100).toFixed(2)})` : 'transparent';
+                }
+            } else {
+                const inherited = getResolvedStoryVisual(storyState.activeCharId);
+                if (inherited.isInherited && inherited.wallpaper) {
+                    if (box) box.style.backgroundImage = `url("${inherited.wallpaper}")`;
+                    if (tag) tag.innerText = 'INHERIT // 当前沿用线上单聊背景';
+                    if (frost) {
+                        frost.style.backdropFilter = inherited.blur > 0 ? `blur(${inherited.blur}px) saturate(135%)` : 'none';
+                        frost.style.webkitBackdropFilter = inherited.blur > 0 ? `blur(${inherited.blur}px) saturate(135%)` : 'none';
+                        frost.style.background = inherited.opacity > 0 ? `rgba(244, 241, 235, ${(inherited.opacity / 100).toFixed(2)})` : 'transparent';
+                    }
+                } else {
+                    if (box) box.style.backgroundImage = 'none';
+                    if (tag) tag.innerText = 'DEFAULT // 素宣默认纸底（线上未设壁纸）';
+                    if (frost) {
+                        frost.style.backdropFilter = 'none';
+                        frost.style.webkitBackdropFilter = 'none';
+                        frost.style.background = 'transparent';
+                    }
+                }
+            }
+        }
+
+        window.updateStoryWallpaperPreview = function(val) {
+            const v = String(val || '').trim();
+            if (v !== LOCAL_STORY_BG_TOKEN && !v.startsWith('data:')) pendingStoryBgData = '';
+            const b = parseFloat(document.getElementById('story-bg-blur')?.value) || 0;
+            const op = parseFloat(document.getElementById('story-bg-opacity')?.value) || 0;
+            syncStoryWallpaperPreviewUI(v, b, op);
+        };
+
+        window.onStoryBgFrostSliderChange = function() {
+            const raw = (document.getElementById('story-bg-url')?.value || '').trim();
+            const b = parseFloat(document.getElementById('story-bg-blur')?.value) || 0;
+            const op = parseFloat(document.getElementById('story-bg-opacity')?.value) || 0;
+            syncStoryWallpaperPreviewUI(raw, b, op);
+            const effUrl = raw === LOCAL_STORY_BG_TOKEN ? pendingStoryBgData : raw;
+            if (effUrl) applyStoryChamberBackground(storyState.activeCharId, { wallpaper: effUrl, blur: b, opacity: op });
+        };
+
+        window.handleStoryWallpaperFileUpload = function(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                pendingStoryBgData = evt.target.result;
+                const inp = document.getElementById('story-bg-url');
+                if (inp) inp.value = LOCAL_STORY_BG_TOKEN;
+                const b = parseFloat(document.getElementById('story-bg-blur')?.value) || 0;
+                const op = parseFloat(document.getElementById('story-bg-opacity')?.value) || 0;
+                syncStoryWallpaperPreviewUI(LOCAL_STORY_BG_TOKEN, b, op);
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.clearStoryWallpaperInput = async function() {
+            pendingStoryBgData = '';
+            const inp = document.getElementById('story-bg-url');
+            if (inp) inp.value = '';
+            if (storyState.activeCharId && storyState.visuals[storyState.activeCharId]) {
+                storyState.visuals[storyState.activeCharId].wallpaper = '';
+                await DossierDB.delete(`story_bg_${storyState.activeCharId}`);
+            }
+            syncStoryWallpaperPreviewUI('', 0, 0);
+            applyStoryChamberBackground(storyState.activeCharId);
+        };
+
+        // ================= C. 进出线下剧情模式与渲染 =================
+        function syncStoryGenButtonUI(charId) {
+            const btn = document.getElementById('btn-story-reply');
+            if (!btn) return;
+            const busy = Boolean(charId && storyState.generatingChars.has(charId));
+            btn.classList.toggle('is-streaming', busy);
+            btn.title = busy ? '点击中止生成' : '演进 // 请对方续演回复';
+            btn.innerHTML = busy
+                ? `<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></svg>`
+                : `<svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>`;
+        }
+
+        window.openOfflineStoryChamber = async function() {
+            if (!currentChatCharId) return;
+            await hydrateStoryData();
+            storyState.activeCharId = currentChatCharId;
+            if (!storyState.histories[storyState.activeCharId]) {
+                storyState.histories[storyState.activeCharId] = [];
+            }
+
+            refreshStoryHeaderInfo();
+            applyStoryChamberBackground(storyState.activeCharId);
+            applyStoryCardThemeToChamber();
+            syncStoryGenButtonUI(storyState.activeCharId);
+            document.getElementById('view-story-chamber')?.classList.add('active');
+            renderStoryStream();
+        };
+
+        window.closeOfflineStoryChamber = function() {
+            document.getElementById('view-story-chamber')?.classList.remove('active');
+            storyState.activeCharId = null;
+        };
+
+        function refreshStoryHeaderInfo() {
+            const cid = storyState.activeCharId;
+            const target = characterList.find(c => c.id === cid);
+            const charName = target ? (target.chatConfig?.alias || target.name) : '角色';
+            const preset = getActivePresetObj();
+            const enabledEntries = preset ? (preset.entries || []).filter(e => e.enabled !== false).length : 0;
+            const enabledRegexCount = storyState.regexEnabled
+                ? (storyState.regexes || []).filter(r => r && r.enabled !== false).length
+                : 0;
+
+            const nameEl = document.getElementById('story-header-name');
+            const subEl = document.getElementById('story-header-sub');
+            if (nameEl) nameEl.innerText = charName;
+            if (subEl) {
+                const pPart = storyState.presetsEnabled && preset ? `预设 ${enabledEntries} 条` : '预设未开';
+                const rPart = enabledRegexCount > 0 ? ` · 正则 ${enabledRegexCount} 条` : '';
+                subEl.innerText = `${pPart}${rPart}`;
+            }
+        }
+
+        window.autoResizeStoryTextarea = function(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            el.style.height = Math.min(92, Math.max(30, el.scrollHeight)) + 'px';
+        };
+
+        function renderStoryStream(options = {}) {
+            const host = document.getElementById('story-message-stream');
+            const cid = storyState.activeCharId;
+            if (!host || !cid) return;
+
+            const prevTop = host.scrollTop;
+            const target = characterList.find(c => c.id === cid);
+            const charName = target ? (target.chatConfig?.alias || target.name) : '角色';
+            const activePersona = getEffectivePersonaForChar(cid);
+            const selfName = activePersona ? activePersona.name : '我';
+            const list = storyState.histories[cid] || [];
+
+            host.innerHTML = '';
+
+            if (list.length === 0) {
+                host.innerHTML = `
+                    <div style="text-align:center; padding:64px 16px; font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted); line-height:1.9;">
+                        // 临境帷幕已启，尚未落笔 //<br>
+                        写下一段开场场景与动作，或直接轻触右下角播放键由「${escStoryHtml(charName)}」先行入戏
+                    </div>`;
+                return;
+            }
+
+            let floorIndex = 0;
+            list.forEach(msg => {
+                const isSelf = msg.role === 'self';
+                const isTyping = msg.type === 'typing';
+                const isStreaming = msg.type === 'streaming';
+                if (!isTyping) floorIndex++;
+
+                const card = document.createElement('article');
+                card.className = `story-card ${isSelf ? 'is-self' : 'is-target'}`;
+                card.id = `story-card-${msg.id}`;
+
+                const displayName = isSelf ? selfName : charName;
+                const avatarSrc = isSelf ? (activePersona?.avatar || '') : (target?.avatar || '');
+                const avHtml = avatarSrc && avatarSrc.trim()
+                    ? `<img src="${avatarSrc}" alt="${escStoryHtml(displayName)}">`
+                    : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`;
+
+                const floorLabel = (isTyping || isStreaming) ? '执笔中' : `#${String(floorIndex).padStart(2, '0')}`;
+                const timeLabel = formatStoryTime(msg.timestamp);
+
+                let bodyHtml = '';
+                let wordCount = 0;
+                if (isTyping || (isStreaming && !(msg.text || '').trim())) {
+                    const tipStr = msg.statusHint || '正在沉浸构思长文剧情...';
+                    bodyHtml = `<div class="typing-indicator" style="padding:10px 0;"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div><span id="story-stream-status-${escStoryHtml(msg.id)}" style="margin-left:8px; font-family:var(--font-typewriter); font-size:8px; opacity:0.75;">${escStoryHtml(tipStr)}</span></div>`;
+                } else {
+                    bodyHtml = renderStoryRichBody(msg.text, msg.role, charName, selfName, msg.id);
+                    wordCount = countRenderedProseWords(bodyHtml);
+                }
+
+                const footerHtml = isTyping ? '' : `
+                    <div class="story-card-footer">
+                        <div class="story-meta-stats">
+                            <span id="story-words-${escStoryHtml(msg.id)}">${wordCount.toLocaleString()} 字</span>
+                            <span class="story-meta-dot">·</span>
+                            <span>${escStoryHtml(timeLabel)}</span>
+                        </div>
+                        <div class="story-card-ops">
+                            ${isStreaming ? `<span style="opacity:0.7;">实时写入中…</span>` : `
+                            <button type="button" class="story-op-link" onclick="editStoryFloor('${escStoryHtml(msg.id)}')">润笔</button>
+                            <button type="button" class="story-op-link" onclick="rewindStoryToFloor('${escStoryHtml(msg.id)}')">回溯</button>
+                            <button type="button" class="story-op-link danger" onclick="deleteStoryFloor('${escStoryHtml(msg.id)}')">删</button>`}
+                        </div>
+                    </div>`;
+
+                card.innerHTML = `
+                    <div class="story-card-header">
+                        <div class="story-card-author">
+                            <div class="story-card-avatar">${avHtml}</div>
+                            <div class="story-author-texts">
+                                <span class="story-author-name">${escStoryHtml(displayName)}</span>
+                                <span class="story-author-tag">${isSelf ? 'USER // 主视角' : 'CHARACTER // 剧中人'}</span>
+                            </div>
+                        </div>
+                        <span class="story-floor-badge">${floorLabel}</span>
+                    </div>
+                    <div class="story-card-body" id="story-body-${escStoryHtml(msg.id)}">${bodyHtml}</div>
+                    ${footerHtml}
+                `;
+                host.appendChild(card);
+            });
+
+            if (options.preserveScroll) host.scrollTop = prevTop;
+            else host.scrollTop = host.scrollHeight;
+        }
+
+        window.editStoryFloor = function(msgId) {
+            const cid = storyState.activeCharId;
+            const list = storyState.histories[cid] || [];
+            const msg = list.find(m => m.id === msgId);
+            const bodyEl = document.getElementById(`story-body-${msgId}`);
+            if (!msg || !bodyEl) return;
+
+            bodyEl.innerHTML = '';
+            const ta = document.createElement('textarea');
+            ta.className = 'editor-textarea';
+            ta.style.cssText = 'width:100%; min-height:140px; box-sizing:border-box; font-size:13px; line-height:1.75; background:#ffffff; color:#1a1a1a;';
+            ta.value = msg.text || '';
+
+            const bar = document.createElement('div');
+            bar.style.cssText = 'display:flex; justify-content:flex-end; gap:6px; margin-top:8px;';
+
+            const btnSave = document.createElement('button');
+            btnSave.type = 'button';
+            btnSave.className = 'primary-glass-btn';
+            btnSave.innerText = '保存润笔';
+            btnSave.onclick = () => {
+                const v = ta.value.trim();
+                if (!v) return;
+                msg.text = v;
+                saveStoryHistories();
+                renderStoryStream({ preserveScroll: true });
+            };
+
+            const btnCancel = document.createElement('button');
+            btnCancel.type = 'button';
+            btnCancel.className = 'glass-btn';
+            btnCancel.innerText = '取消';
+            btnCancel.onclick = () => renderStoryStream({ preserveScroll: true });
+
+            bar.append(btnCancel, btnSave);
+            bodyEl.append(ta, bar);
+            ta.focus();
+        };
+
+        window.rewindStoryToFloor = function(msgId) {
+            const cid = storyState.activeCharId;
+            const list = storyState.histories[cid] || [];
+            const idx = list.findIndex(m => m.id === msgId);
+            if (idx === -1) return;
+            const trailing = list.length - 1 - idx;
+            if (trailing <= 0) return alert('这已经是最新一楼，下方暂无可回溯清空的剧情。');
+            if (!confirm(`确认回溯至本楼？将清空其下方的 ${trailing} 楼剧情。`)) return;
+            storyState.histories[cid] = list.slice(0, idx + 1);
+            saveStoryHistories();
+            renderStoryStream();
+        };
+
+        window.deleteStoryFloor = function(msgId) {
+            const cid = storyState.activeCharId;
+            if (!confirm('确认删除这一楼剧情记录？')) return;
+            storyState.histories[cid] = (storyState.histories[cid] || []).filter(m => m.id !== msgId);
+            saveStoryHistories();
+            renderStoryStream({ preserveScroll: true });
+        };
+
+        // ================= D. 发信、流式/非流式演进（遵循接口开关）、重写、续写 =================
+        window.sendStoryUserMessage = function() {
+            const cid = storyState.activeCharId;
+            const input = document.getElementById('story-input-field');
+            if (!cid || !input) return;
+            const text = input.value.trim();
+            if (!text) return;
+
+            if (!storyState.histories[cid]) storyState.histories[cid] = [];
+            storyState.histories[cid].push({
+                id: 'st_' + Date.now(),
+                role: 'self',
+                type: 'text',
+                text,
+                timestamp: Date.now()
+            });
+
+            input.value = '';
+            autoResizeStoryTextarea(input);
+            saveStoryHistories();
+            renderStoryStream();
+        };
+
+        window.triggerStoryRewrite = function() {
+            const cid = storyState.activeCharId;
+            if (!cid || storyState.generatingChars.has(cid)) return;
+            const list = (storyState.histories[cid] || []).filter(m => m && m.type !== 'typing' && m.type !== 'streaming');
+            if (list.length === 0) {
+                requestStoryAiResponse('reply');
+                return;
+            }
+            const last = list[list.length - 1];
+            if (last.role === 'target') {
+                storyState.histories[cid] = list.slice(0, -1);
+                saveStoryHistories();
+                renderStoryStream();
+            }
+            requestStoryAiResponse('reply');
+        };
+
+        window.triggerStoryContinue = function() {
+            const cid = storyState.activeCharId;
+            if (!cid || storyState.generatingChars.has(cid)) return;
+            requestStoryAiResponse('continue');
+        };
+
+        function extractDeltaFromSseChunk(obj) {
+            if (!obj || typeof obj !== 'object') return { text: '', reasoning: false };
+            if (obj.error) throw new Error(obj.error.message || obj.error.code || JSON.stringify(obj.error).slice(0, 140));
+            const choice = Array.isArray(obj.choices) ? obj.choices[0] : null;
+            const delta = choice?.delta || choice?.message || {};
+            let text = '';
+            if (typeof delta.content === 'string') {
+                text = delta.content;
+            } else if (Array.isArray(delta.content)) {
+                text = delta.content.filter(p => p && p.type !== 'thinking' && typeof p.text === 'string').map(p => p.text).join('');
+            } else if (typeof choice?.text === 'string') {
+                text = choice.text;
+            } else if (obj.type === 'content_block_delta' && typeof obj.delta?.text === 'string') {
+                text = obj.delta.text;
+            }
+            const reasoning = Boolean(delta.reasoning_content || delta.reasoning || obj.delta?.thinking);
+            return { text, reasoning };
+        }
+
+        window.requestStoryAiResponse = async function(mode = 'reply') {
+            const targetCharId = storyState.activeCharId;
+            if (!targetCharId) return;
+
+            if (storyState.generatingChars.has(targetCharId)) {
+                const ctrl = storyState.abortControllers.get(targetCharId);
+                if (ctrl) ctrl.abort();
+                return;
+            }
+
+            const target = characterList.find(c => c.id === targetCharId);
+            if (!target) return;
+
+            const apiUrl = (appApiConfig.llm.baseUrl || 'https://api.openai.com/v1').trim();
+            const apiKey = (appApiConfig.llm.apiKey || '').trim();
+            const cfg = target.chatConfig || {};
+            const chosenModel = (cfg.model && cfg.model.trim()) ? cfg.model.trim() : (appApiConfig.llm.model || 'gpt-4o');
+            if (!apiKey) {
+                alert('请先在「个人中心 → 接口枢纽」填写 API KEY。');
+                return;
+            }
+
+            // 严格遵循接口枢纽中的「流式传输开关」
+            const useStream = appApiConfig?.llm?.stream !== false;
+
+            const activePersona = getEffectivePersonaForChar(targetCharId);
+            const charName = cfg.alias || target.name;
+            const userName = activePersona ? activePersona.name : '用户';
+            const validHist = (storyState.histories[targetCharId] || []).filter(m => m && m.type !== 'typing' && m.type !== 'streaming');
+
+            const wbResult = evaluateWorldbookForChat(targetCharId, validHist);
+            window.__storyModeInternalReq++;
+            let memoryInject = '';
+            try {
+                memoryInject = buildActiveMemoryPrompt(targetCharId, validHist);
+            } finally {
+                window.__storyModeInternalReq = Math.max(0, window.__storyModeInternalReq - 1);
+            }
+
+            let onlineBridgeText = '';
+            if (storyState.syncOnlineChat && Array.isArray(chatHistories[targetCharId])) {
+                const onlineLimit = Math.max(1, Math.min(200, parseInt(storyState.syncOnlineCount) || 10));
+                const onlineSlice = chatHistories[targetCharId]
+                    .filter(m => m && m.type !== 'typing')
+                    .slice(-onlineLimit)
+                    .map(m => {
+                        const who = m.role === 'self' ? userName : charName;
+                        if (m.type === 'image') return `${who}：[图片]`;
+                        if (m.type === 'voice') return `${who}：[语音] ${m.text || ''}`;
+                        if (m.type === 'transfer') return `${who}：[转账 ${m.amount || ''} · ${m.note || ''}]`;
+                        if (m.type === 'location') return `${who}：[定位 ${m.locationName || ''}]`;
+                        if (m.type === 'sticker') return `${who}：[表情 ${m.desc || ''}]`;
+                        if (m.type === 'call') return `${who}：[${m.summaryLabel || '通话记录'}]`;
+                        return `${who}：${m.text || ''}`;
+                    })
+                    .filter(Boolean)
+                    .join('\n');
+                if (onlineSlice) {
+                    onlineBridgeText = `\n【近期线上单聊背景（最近 ${onlineLimit} 条，仅作自然参考，切勿破坏当前面对面线下氛围）】:\n${onlineSlice}`;
+                }
+            }
+
+            const preset = storyState.presetsEnabled ? getActivePresetObj() : null;
+            const presetRelativeParts = [];
+            const presetDepthItems = [];
+            if (preset && Array.isArray(preset.entries)) {
+                preset.entries.forEach((entry, idx) => {
+                    if (entry.enabled === false || !entry.content || !entry.content.trim()) return;
+                    const resolved = replaceStoryMacros(entry.content.trim(), charName, userName);
+                    if (entry.position === 'depth') {
+                        presetDepthItems.push({
+                            title: entry.name || `预设@${idx + 1}`,
+                            content: resolved,
+                            depth: Math.max(0, parseInt(entry.depth) || 0),
+                            order: idx,
+                            role: ['system', 'user', 'assistant'].includes(entry.role) ? entry.role : 'system'
+                        });
+                    } else {
+                        presetRelativeParts.push(resolved);
+                    }
+                });
+            }
+
+            let lengthRule = '';
+            if (storyState.lengthPref === 'medium') {
+                lengthRule = '请输出一段约 600 ～ 1200 字的完整小说体线下剧情，严禁使用 ||| 分条或手机聊天体。';
+            } else if (storyState.lengthPref === 'long') {
+                lengthRule = '请输出一段约 1200 ～ 2200 字的丰满细腻长文剧情，层次分明，严禁使用 ||| 分条或手机聊天体。';
+            } else {
+                lengthRule = '请采用线下叙事长文体裁输出，严禁使用 ||| 拆分气泡或手机消息标签。';
+            }
+
+            const systemPrompt = `
+${presetRelativeParts.length > 0 ? presetRelativeParts.join('\n\n') + '\n\n' : ''}${wbResult.beforeChar ? '【世界书 · 前置法则】:\n' + wbResult.beforeChar + '\n\n' : ''}[线下剧情扮演角色：${target.name}（称谓：${charName}）]
+【角色深层设定】：
+${target.desc || '保持贴合人物性格的细腻演绎。'}
+${wbResult.afterChar ? '\n【世界书 · 设定补充】:\n' + wbResult.afterChar : ''}
+${memoryInject ? '\n【识海拾遗 · 专属记忆】:\n' + memoryInject : ''}${onlineBridgeText}
+
+【同行主视角身份（${userName}）】：
+${activePersona && activePersona.desc ? activePersona.desc : '剧情中的核心同行者。'}
+
+【线下模式输出基准】：
+${lengthRule}
+`.trim();
+
+            const ctxLimit = Math.max(2, parseInt(storyState.contextFloors) || 16);
+            const sliceHist = validHist.slice(-ctxLimit);
+            const messagesPayload = [{ role: 'system', content: systemPrompt }];
+            sliceHist.forEach(m => {
+                const cleanedPromptText = applyStoryRegexRules(m.text || '', 'prompt', m.role, charName, userName).trim();
+                if (!cleanedPromptText) return;
+                messagesPayload.push({ role: m.role === 'self' ? 'user' : 'assistant', content: cleanedPromptText });
+            });
+
+            if (mode === 'continue') {
+                messagesPayload.push({
+                    role: 'user',
+                    content: '[续写指令] 请紧承上一楼结尾的自然情境、情绪与细节，无缝向下续写一段新的长文剧情，不要重复前面已经写过的句子。'
+                });
+            } else if (sliceHist.length === 0) {
+                messagesPayload.push({
+                    role: 'user',
+                    content: `[开篇指令] 请由 ${charName} 率先开启这场面对面的线下剧情，细腻勾勒当下环境与初见氛围，留出供 ${userName} 接话互动的契机。`
+                });
+            }
+
+            const mergedDepths = [...(wbResult.depthInjections || []), ...presetDepthItems];
+            if (typeof applyWorldbookDepthInjections === 'function' && mergedDepths.length > 0) {
+                applyWorldbookDepthInjections(messagesPayload, mergedDepths);
+            }
+
+            const streamMsgId = 'st_' + Date.now();
+            const liveMsg = {
+                id: streamMsgId,
+                role: 'target',
+                type: 'streaming',
+                text: '',
+                statusHint: useStream ? '流式连线中，等待首字落下...' : '非流式模式 · 正在等待全文生成...',
+                timestamp: Date.now()
+            };
+            const abortCtrl = new AbortController();
+            storyState.generatingChars.add(targetCharId);
+            storyState.abortControllers.set(targetCharId, abortCtrl);
+            syncStoryGenButtonUI(targetCharId);
+
+            if (!storyState.histories[targetCharId]) storyState.histories[targetCharId] = [];
+            storyState.histories[targetCharId].push(liveMsg);
+            if (storyState.activeCharId === targetCharId) renderStoryStream();
+
+            let lastPaintTs = 0;
+            const paintLiveStreamCard = (force = false) => {
+                if (storyState.activeCharId !== targetCharId) return;
+                const now = Date.now();
+                if (!force && now - lastPaintTs < 95) return;
+                lastPaintTs = now;
+
+                const bodyEl = document.getElementById(`story-body-${streamMsgId}`);
+                const wordsEl = document.getElementById(`story-words-${streamMsgId}`);
+                const streamHost = document.getElementById('story-message-stream');
+                if (!bodyEl) return;
+
+                if (liveMsg.text.trim()) {
+                    const nearBottom = streamHost
+                        ? (streamHost.scrollHeight - streamHost.scrollTop - streamHost.clientHeight < 140)
+                        : true;
+                    const renderedHtml = renderStoryRichBody(liveMsg.text, 'target', charName, userName, streamMsgId);
+                    bodyEl.innerHTML = renderedHtml;
+                    if (wordsEl) wordsEl.innerText = `${countRenderedProseWords(renderedHtml).toLocaleString()} 字`;
+                    if (streamHost && nearBottom) streamHost.scrollTop = streamHost.scrollHeight;
+                } else {
+                    const stEl = document.getElementById(`story-stream-status-${streamMsgId}`);
+                    if (stEl) stEl.innerText = liveMsg.statusHint;
+                }
+            };
+
+            try {
+                const safeMessages = normalizeChatMessagesForLlm(messagesPayload);
+                const lowerModel = chosenModel.toLowerCase();
+                const isClaude = lowerModel.includes('claude');
+                const isGemini = lowerModel.includes('gemini');
+                const isReasoning = /(^|[\/\-_])(o1|o3|o4|gpt-5)|reasoner|deepseek-r1|thinking|qwq/.test(lowerModel);
+
+                const userMaxTokens = appApiConfig?.llm?.max_tokens === 0
+                    ? 0
+                    : (parseInt(appApiConfig?.llm?.max_tokens, 10) || 4096);
+
+                const reqBody = {
+                    model: chosenModel,
+                    messages: safeMessages,
+                    stream: useStream
+                };
+                if (userMaxTokens > 0) reqBody.max_tokens = userMaxTokens;
+
+                if (isClaude) {
+                    reqBody.temperature = Math.min(1.0, appApiConfig.llm.temperature ?? 0.88);
+                } else if (isGemini) {
+                    reqBody.temperature = appApiConfig.llm.temperature ?? 0.88;
+                    reqBody.top_p = appApiConfig.llm.top_p ?? 0.95;
+                } else if (!isReasoning) {
+                    reqBody.temperature = appApiConfig.llm.temperature ?? 0.88;
+                    reqBody.top_p = appApiConfig.llm.top_p ?? 0.95;
+                    reqBody.frequency_penalty = appApiConfig.llm.frequency_penalty ?? 0.2;
+                    reqBody.presence_penalty = appApiConfig.llm.presence_penalty ?? 0.1;
+                }
+
+                const endpoint = apiUrl.replace(/\/+$/, '') + '/chat/completions';
+                window.__storyModeInternalReq++;
+                try {
+                    const postReq = (b) => fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                        body: JSON.stringify(b),
+                        signal: abortCtrl.signal
+                    });
+
+                    let resp = await postReq(reqBody);
+                    if (resp.status === 400) {
+                        const minBody = { model: chosenModel, messages: safeMessages, stream: useStream };
+                        if (userMaxTokens > 0) minBody.max_tokens = userMaxTokens;
+                        resp = await postReq(minBody);
+                        if (resp.status === 400 && useStream) {
+                            const fallbackNoStream = { model: chosenModel, messages: safeMessages, stream: false };
+                            if (userMaxTokens > 0) fallbackNoStream.max_tokens = userMaxTokens;
+                            resp = await postReq(fallbackNoStream);
+                        }
+                    }
+
+                    if (!resp.ok) {
+                        const errTxt = await resp.text().catch(() => '');
+                        throw new Error(`HTTP ${resp.status} ${errTxt.slice(0, 160)}`);
+                    }
+
+                    const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+                    const shouldReadSse = useStream && !contentType.includes('application/json') && resp.body && typeof resp.body.getReader === 'function';
+
+                    if (!shouldReadSse) {
+                        // 非流式完整读取
+                        let data = await resp.json();
+                        let meta = extractLlmResponseMeta(data);
+                        if (!meta.text && (meta.finishReason === 'length' || meta.hasReasoning)) {
+                            const retry = await postReq({ model: chosenModel, messages: safeMessages, stream: false, max_tokens: 16384 });
+                            if (retry.ok) {
+                                data = await retry.json();
+                                meta = extractLlmResponseMeta(data);
+                            }
+                        }
+                        liveMsg.text = (meta.text || '').trim();
+                    } else {
+                        // 流式 SSE 逐块读取
+                        const reader = resp.body.getReader();
+                        const decoder = new TextDecoder('utf-8');
+                        let buffer = '';
+                        let sawAnyReasoning = false;
+
+                        while (true) {
+                            const { done, value } = await reader.read();
+                            if (done) break;
+                            buffer += decoder.decode(value, { stream: true });
+
+                            const lines = buffer.split(/\r?\n/);
+                            buffer = lines.pop() || '';
+
+                            for (const rawLine of lines) {
+                                const trimmed = rawLine.trim();
+                                if (!trimmed || trimmed.startsWith(':') || !trimmed.startsWith('data:')) continue;
+                                const payloadStr = trimmed.slice(5).trim();
+                                if (!payloadStr || payloadStr === '[DONE]') continue;
+
+                                let parsedChunk = null;
+                                try { parsedChunk = JSON.parse(payloadStr); } catch (e) { continue; }
+
+                                const { text, reasoning } = extractDeltaFromSseChunk(parsedChunk);
+                                if (reasoning && !liveMsg.text) {
+                                    sawAnyReasoning = true;
+                                    liveMsg.statusHint = '模型正在深度推演情节，即将落笔...';
+                                    paintLiveStreamCard(false);
+                                }
+                                if (text) {
+                                    liveMsg.text += text;
+                                    paintLiveStreamCard(false);
+                                }
+                            }
+                        }
+
+                        if (buffer.trim().startsWith('data:')) {
+                            const tail = buffer.trim().slice(5).trim();
+                            if (tail && tail !== '[DONE]') {
+                                try {
+                                    const { text } = extractDeltaFromSseChunk(JSON.parse(tail));
+                                    if (text) liveMsg.text += text;
+                                } catch (e) {}
+                            }
+                        }
+
+                        if (!liveMsg.text.trim() && sawAnyReasoning) {
+                            throw new Error('思考链耗尽了 MAX TOKENS 上限，请在「个人中心 → 接口枢纽」调大或设为 0（不限）后重试。');
+                        }
+                    }
+
+                    liveMsg.text = liveMsg.text.trim();
+                    if (!liveMsg.text) throw new Error('模型未返回剧情正文');
+
+                    liveMsg.type = 'text';
+                    delete liveMsg.statusHint;
+                    await saveStoryHistories();
+                    if (storyState.activeCharId === targetCharId) renderStoryStream();
+                } finally {
+                    window.__storyModeInternalReq = Math.max(0, window.__storyModeInternalReq - 1);
+                }
+            } catch (err) {
+                if (err.name === 'AbortError') {
+                    if (liveMsg.text && liveMsg.text.trim()) {
+                        liveMsg.text = liveMsg.text.trim();
+                        liveMsg.type = 'text';
+                        delete liveMsg.statusHint;
+                        await saveStoryHistories();
+                    } else {
+                        storyState.histories[targetCharId] = (storyState.histories[targetCharId] || []).filter(m => m.id !== streamMsgId);
+                    }
+                    if (storyState.activeCharId === targetCharId) renderStoryStream();
+                } else {
+                    storyState.histories[targetCharId] = (storyState.histories[targetCharId] || []).filter(m => m.id !== streamMsgId);
+                    if (storyState.activeCharId === targetCharId) renderStoryStream();
+                    alert(`线下剧情生成受阻：${err.message}`);
+                }
+            } finally {
+                storyState.generatingChars.delete(targetCharId);
+                storyState.abortControllers.delete(targetCharId);
+                if (storyState.activeCharId === targetCharId) syncStoryGenButtonUI(targetCharId);
+            }
+        };
+
+        // ================= E. 酒馆预设导入与管理 =================
+        function parseTavernPresetJson(parsed, fallbackName = '导入的酒馆预设') {
+            let entries = [];
+            const presetName = (parsed && typeof parsed.name === 'string' && parsed.name.trim())
+                ? parsed.name.trim()
+                : fallbackName;
+
+            if (parsed && Array.isArray(parsed.prompts)) {
+                const promptMap = new Map();
+                parsed.prompts.forEach(p => { if (p && p.identifier) promptMap.set(p.identifier, p); });
+
+                let orderList = null;
+                if (Array.isArray(parsed.prompt_order) && parsed.prompt_order.length > 0) {
+                    const globalOrder = parsed.prompt_order.find(o => o && o.character_id === 100001)
+                        || parsed.prompt_order[parsed.prompt_order.length - 1];
+                    if (globalOrder && Array.isArray(globalOrder.order)) orderList = globalOrder.order;
+                }
+
+                const seenIds = new Set();
+                const pushPromptObj = (p, enabledOverride) => {
+                    if (!p) return;
+                    const text = typeof p.content === 'string' ? p.content.trim() : '';
+                    if (p.marker === true && !text) return;
+                    if (!text) return;
+                    entries.push({
+                        id: 'spe_' + (p.identifier || Date.now()) + '_' + Math.random().toString(36).slice(2, 5),
+                        name: String(p.name || p.identifier || '未命名预设项').trim(),
+                        role: ['system', 'user', 'assistant'].includes(p.role) ? p.role : 'system',
+                        position: Number(p.injection_position) === 1 ? 'depth' : 'relative',
+                        depth: Math.max(0, parseInt(p.injection_depth) || 0),
+                        enabled: typeof enabledOverride === 'boolean' ? enabledOverride : (p.enabled !== false),
+                        content: text
+                    });
+                };
+
+                if (orderList) {
+                    orderList.forEach(ord => {
+                        if (!ord || !ord.identifier) return;
+                        seenIds.add(ord.identifier);
+                        pushPromptObj(promptMap.get(ord.identifier), ord.enabled);
+                    });
+                }
+                parsed.prompts.forEach(p => {
+                    if (p && (!p.identifier || !seenIds.has(p.identifier))) pushPromptObj(p, p.enabled);
+                });
+            } else if (Array.isArray(parsed) || (parsed && Array.isArray(parsed.entries))) {
+                const arr = Array.isArray(parsed) ? parsed : parsed.entries;
+                arr.forEach((item, idx) => {
+                    if (!item || !item.content) return;
+                    entries.push({
+                        id: 'spe_' + Date.now() + '_' + idx,
+                        name: String(item.name || item.title || `预设条目 ${idx + 1}`).trim(),
+                        role: ['system', 'user', 'assistant'].includes(item.role) ? item.role : 'system',
+                        position: item.position === 'depth' ? 'depth' : 'relative',
+                        depth: Math.max(0, parseInt(item.depth) || 0),
+                        enabled: item.enabled !== false,
+                        content: String(item.content).trim()
+                    });
+                });
+            }
+
+            if (entries.length === 0) throw new Error('未能从该 JSON 中识别出有效的酒馆预设条目。');
+            return { id: 'preset_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name: presetName, entries };
+        }
+
+        window.handleImportTavernPresetFile = async function(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+                const parsed = JSON.parse(await file.text());
+                const cleanFileName = file.name.replace(/\.json$/i, '').trim() || '酒馆预设';
+                const newPreset = parseTavernPresetJson(parsed, cleanFileName);
+                storyState.presets.unshift(newPreset);
+                storyState.activePresetId = newPreset.id;
+                storyState.presetsEnabled = true;
+                await saveStoryPresets();
+                saveStoryPrefs();
+                renderStorySettingsUI();
+                refreshStoryHeaderInfo();
+                alert(`已成功导入预设「${newPreset.name}」（共 ${newPreset.entries.length} 条），可随时逐条开启或关闭。`);
+            } catch (err) {
+                alert(`导入预设失败：${err.message}`);
+            }
+        };
+
+        // ================= F. 酒馆正则脚本导入、启闭与修纂 =================
+        function normalizeImportedRegexObj(obj, fallbackIdx = 0) {
+            if (!obj || typeof obj !== 'object') return null;
+            const findRegex = obj.findRegex || obj.find_regex || obj.pattern || '';
+            if (!String(findRegex).trim()) return null;
+
+            const replaceString = obj.replaceString ?? obj.replace_string ?? obj.replace ?? '';
+            const mdOnly = Boolean(obj.markdownOnly);
+            const prOnly = Boolean(obj.promptOnly);
+            let scope = obj.scope;
+            if (!['display', 'prompt', 'both'].includes(scope)) {
+                if (mdOnly && !prOnly) scope = 'display';
+                else if (prOnly && !mdOnly) scope = 'prompt';
+                else scope = 'both';
+            }
+
+            let target = obj.target;
+            if (!['ai', 'user', 'all'].includes(target)) {
+                const pl = Array.isArray(obj.placement) ? obj.placement.map(Number) : [];
+                const hasUser = pl.includes(1);
+                const hasAi = pl.includes(2);
+                if (hasUser && hasAi) target = 'all';
+                else if (hasUser && !hasAi) target = 'user';
+                else target = 'ai';
+            }
+
+            const enabled = obj.enabled !== undefined ? Boolean(obj.enabled) : !Boolean(obj.disabled);
+
+            return {
+                id: 'sr_' + Date.now() + '_' + fallbackIdx + '_' + Math.random().toString(36).slice(2, 5),
+                name: String(obj.scriptName || obj.name || `正则规则 ${fallbackIdx + 1}`).trim(),
+                findRegex: String(findRegex).trim(),
+                replaceString: String(replaceString),
+                trimStrings: Array.isArray(obj.trimStrings) ? obj.trimStrings : [],
+                substituteRegex: Boolean(obj.substituteRegex),
+                scope, target,
+                allowHtml: obj.allowHtml !== false,
+                enabled
+            };
+        }
+
+        window.handleImportTavernRegexFile = async function(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+                const parsed = JSON.parse(await file.text());
+                let rawArr = [];
+                if (Array.isArray(parsed)) rawArr = parsed;
+                else if (parsed && Array.isArray(parsed.regex_scripts)) rawArr = parsed.regex_scripts;
+                else if (parsed && Array.isArray(parsed.scripts)) rawArr = parsed.scripts;
+                else if (parsed && typeof parsed === 'object') rawArr = [parsed];
+
+                const imported = rawArr.map((item, idx) => normalizeImportedRegexObj(item, idx)).filter(Boolean);
+                if (imported.length === 0) throw new Error('未能识别到有效的酒馆正则脚本（需包含 findRegex 字段）。');
+
+                storyState.regexes = [...imported, ...storyState.regexes];
+                storyState.regexEnabled = true;
+                await saveStoryRegexes();
+                saveStoryPrefs();
+                renderStoryRegexList();
+                renderStoryStream({ preserveScroll: true });
+                refreshStoryHeaderInfo();
+                alert(`已成功导入 ${imported.length} 条酒馆正则规则，可随时逐条开启或关闭。`);
+            } catch (err) {
+                alert(`导入正则受阻：${err.message}`);
+            }
+        };
+
+        function renderStoryRegexList() {
+            const host = document.getElementById('story-regex-list-host');
+            const lbl = document.getElementById('story-regex-count-label');
+            const sw = document.getElementById('story-regex-master-switch');
+            const tip = document.getElementById('story-regex-master-tip');
+
+            if (sw) sw.classList.toggle('active', storyState.regexEnabled);
+            if (tip) {
+                tip.innerText = storyState.regexEnabled
+                    ? '已开启 · 按顺序对剧情正文执行净化或 HTML 美化替换'
+                    : '已关闭 · 暂停执行所有正则规则，展示原始文本';
+            }
+
+            if (!host) return;
+            host.innerHTML = '';
+
+            const list = storyState.regexes || [];
+            const onCnt = list.filter(r => r && r.enabled !== false).length;
+            if (lbl) lbl.innerText = `正则条目 · 已开启 ${onCnt} / ${list.length} 条（轻触可编辑）`;
+
+            if (list.length === 0) {
+                host.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 暂无正则规则，可导入酒馆正则 JSON 或点击新建 //</div>`;
+                return;
+            }
+
+            const scopeMap = { display: '仅显示', prompt: '仅发送', both: '双生效' };
+            const targetMap = { ai: 'AI', user: '我', all: '双' };
+
+            list.forEach(rule => {
+                const isOn = rule.enabled !== false;
+                const item = document.createElement('div');
+                item.className = `preset-entry-item ${isOn ? '' : 'is-off'}`;
+                item.innerHTML = `
+                    <div class="preset-entry-head">
+                        <div class="preset-entry-title-wrap" onclick="openStoryRegexModal('${escStoryHtml(rule.id)}')">
+                            <span class="preset-role-pill">${scopeMap[rule.scope] || '仅显示'}·${targetMap[rule.target] || 'AI'}</span>
+                            <span class="preset-entry-name">${escStoryHtml(rule.name || '未命名正则')}</span>
+                        </div>
+                        <div class="minimal-switch ${isOn ? 'active' : ''}" onclick="toggleStoryRegexRule('${escStoryHtml(rule.id)}', event)"></div>
+                    </div>
+                    <div class="regex-pattern-line" onclick="openStoryRegexModal('${escStoryHtml(rule.id)}')">${escStoryHtml(rule.findRegex)}</div>
+                `;
+                host.appendChild(item);
+            });
+        }
+
+        window.toggleStoryRegexMaster = function() {
+            storyState.regexEnabled = !storyState.regexEnabled;
+            saveStoryPrefs();
+            renderStoryRegexList();
+            renderStoryStream({ preserveScroll: true });
+            refreshStoryHeaderInfo();
+        };
+
+        window.toggleStoryRegexRule = async function(ruleId, e) {
+            if (e) e.stopPropagation();
+            const target = (storyState.regexes || []).find(r => r.id === ruleId);
+            if (!target) return;
+            target.enabled = target.enabled === false ? true : false;
+            await saveStoryRegexes();
+            renderStoryRegexList();
+            renderStoryStream({ preserveScroll: true });
+            refreshStoryHeaderInfo();
+        };
+
+        window.openStoryRegexModal = function(ruleId = null) {
+            const delBtn = document.getElementById('sr-entry-del-btn');
+            const htmlSw = document.getElementById('sr-entry-html');
+
+            if (ruleId) {
+                const target = (storyState.regexes || []).find(r => r.id === ruleId);
+                if (!target) return;
+                document.getElementById('sr-modal-title').innerText = '修纂正则规则 // EDIT REGEX';
+                document.getElementById('sr-entry-id').value = target.id;
+                document.getElementById('sr-entry-name').value = target.name || '';
+                document.getElementById('sr-entry-find').value = target.findRegex || '';
+                document.getElementById('sr-entry-replace').value = target.replaceString ?? '';
+                document.getElementById('sr-entry-scope').value = target.scope || 'display';
+                document.getElementById('sr-entry-target').value = target.target || 'ai';
+                if (htmlSw) htmlSw.classList.toggle('active', target.allowHtml !== false);
+                if (delBtn) delBtn.style.display = 'inline-block';
+            } else {
+                document.getElementById('sr-modal-title').innerText = '新建正则规则 // NEW REGEX';
+                document.getElementById('sr-entry-id').value = '';
+                document.getElementById('sr-entry-name').value = '';
+                document.getElementById('sr-entry-find').value = '';
+                document.getElementById('sr-entry-replace').value = '';
+                document.getElementById('sr-entry-scope').value = 'display';
+                document.getElementById('sr-entry-target').value = 'ai';
+                if (htmlSw) htmlSw.classList.add('active');
+                if (delBtn) delBtn.style.display = 'none';
+            }
+            document.getElementById('story-regex-entry-modal')?.classList.add('active');
+        };
+
+        window.closeStoryRegexModal = function() {
+            document.getElementById('story-regex-entry-modal')?.classList.remove('active');
+        };
+
+        window.commitStoryRegexEntry = async function() {
+            const editId = document.getElementById('sr-entry-id').value.trim();
+            const name = document.getElementById('sr-entry-name').value.trim();
+            const findRegex = document.getElementById('sr-entry-find').value.trim();
+            const replaceString = document.getElementById('sr-entry-replace').value;
+            const scope = document.getElementById('sr-entry-scope').value;
+            const target = document.getElementById('sr-entry-target').value;
+            const allowHtml = Boolean(document.getElementById('sr-entry-html')?.classList.contains('active'));
+
+            if (!name || !findRegex) return alert('规则名称与正则表达式皆不可留白。');
+            if (!compileRegexPattern(findRegex, '', '', false)) return alert('正则表达式语法有误，请检查括号或斜杠配对。');
+
+            if (editId) {
+                const rule = storyState.regexes.find(r => r.id === editId);
+                if (rule) {
+                    rule.name = name; rule.findRegex = findRegex; rule.replaceString = replaceString;
+                    rule.scope = scope; rule.target = target; rule.allowHtml = allowHtml;
+                }
+            } else {
+                storyState.regexes.unshift({
+                    id: 'sr_' + Date.now(), name, findRegex, replaceString, trimStrings: [],
+                    scope, target, allowHtml, enabled: true
+                });
+            }
+
+            await saveStoryRegexes();
+            closeStoryRegexModal();
+            renderStoryRegexList();
+            renderStoryStream({ preserveScroll: true });
+            refreshStoryHeaderInfo();
+        };
+
+        window.deleteEditingStoryRegex = async function() {
+            const editId = document.getElementById('sr-entry-id').value.trim();
+            if (!editId || !confirm('确认销毁此条正则规则？')) return;
+            storyState.regexes = storyState.regexes.filter(r => r.id !== editId);
+            await saveStoryRegexes();
+            closeStoryRegexModal();
+            renderStoryRegexList();
+            renderStoryStream({ preserveScroll: true });
+            refreshStoryHeaderInfo();
+        };
+
+        // ================= G. 线下剧情设置页总控 =================
+        function refreshStorySyncOnlineUI() {
+            const sw = document.getElementById('story-cfg-sync-online');
+            const box = document.getElementById('story-sync-online-box');
+            const tip = document.getElementById('story-sync-online-tip');
+            const on = Boolean(sw && sw.classList.contains('active'));
+            if (box) box.classList.toggle('active', on);
+            if (tip) {
+                tip.innerText = on
+                    ? '已开启 · 线下剧情可读取所设条数的线上单聊记录'
+                    : '已关闭 · 线下剧情不读取线上手机单聊';
+            }
+        }
+
+        window.toggleStorySyncOnlineSwitch = function() {
+            const sw = document.getElementById('story-cfg-sync-online');
+            if (!sw) return;
+            sw.classList.toggle('active');
+            refreshStorySyncOnlineUI();
+        };
+
+        window.openStorySettingsSubpage = async function() {
+            await hydrateStoryData();
+            storyCardDraft = normalizeStoryCardTheme(storyState.cardTheme);
+            renderStorySettingsUI();
+            document.getElementById('view-subpage-story-cfg')?.classList.add('active');
+        };
+
+        window.closeStorySettingsSubpage = function() {
+            document.getElementById('view-subpage-story-cfg')?.classList.remove('active');
+            applyStoryChamberBackground(storyState.activeCharId);
+            applyStoryCardThemeToChamber();
+            refreshStoryHeaderInfo();
+        };
+
+        function renderStorySettingsUI() {
+            const masterSw = document.getElementById('story-preset-master-switch');
+            const masterTip = document.getElementById('story-preset-master-tip');
+            if (masterSw) masterSw.classList.toggle('active', storyState.presetsEnabled);
+            if (masterTip) {
+                masterTip.innerText = storyState.presetsEnabled
+                    ? '已开启 · 剧情演进时将按序注入下方启用的预设条目'
+                    : '已关闭 · 暂不注入任何预设条目，仅按角色设定演绎';
+            }
+
+            const sel = document.getElementById('story-preset-select');
+            if (sel) {
+                sel.innerHTML = storyState.presets.map(p =>
+                    `<option value="${escStoryHtml(p.id)}">${escStoryHtml(p.name)}（${(p.entries || []).length} 条）</option>`
+                ).join('');
+                sel.value = storyState.activePresetId;
+            }
+
+            document.getElementById('story-cfg-ctx-count').value = storyState.contextFloors;
+            document.getElementById('story-cfg-length-pref').value = storyState.lengthPref;
+            document.getElementById('story-cfg-sync-online')?.classList.toggle('active', storyState.syncOnlineChat);
+            const syncCntEl = document.getElementById('story-cfg-sync-online-count');
+            if (syncCntEl) syncCntEl.value = storyState.syncOnlineCount;
+            refreshStorySyncOnlineUI();
+
+            const vis = storyState.visuals[storyState.activeCharId] || { wallpaper: '', blur: 0, opacity: 0 };
+            const wpInp = document.getElementById('story-bg-url');
+            if (vis.wallpaper && vis.wallpaper.startsWith('data:image')) {
+                pendingStoryBgData = vis.wallpaper;
+                if (wpInp) wpInp.value = LOCAL_STORY_BG_TOKEN;
+            } else {
+                pendingStoryBgData = '';
+                if (wpInp) wpInp.value = vis.wallpaper || '';
+            }
+            syncStoryWallpaperPreviewUI(wpInp ? wpInp.value : '', vis.blur || 0, vis.opacity || 0);
+
+            syncStoryCardThemeControls();
+            renderStoryPresetEntriesList();
+            renderStoryRegexList();
+        }
+
+        function renderStoryPresetEntriesList() {
+            const host = document.getElementById('story-preset-entries-host');
+            const lbl = document.getElementById('story-preset-count-label');
+            const preset = getActivePresetObj();
+            if (!host) return;
+
+            host.innerHTML = '';
+            if (!preset || !Array.isArray(preset.entries) || preset.entries.length === 0) {
+                if (lbl) lbl.innerText = '预设条目（0 条）';
+                host.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 当前预设暂无条目，可点击上方新增或导入酒馆 JSON //</div>`;
+                return;
+            }
+
+            const onCount = preset.entries.filter(e => e.enabled !== false).length;
+            if (lbl) lbl.innerText = `预设条目 · 已开启 ${onCount} / ${preset.entries.length} 条（轻触内容可编辑）`;
+
+            preset.entries.forEach(entry => {
+                const isOn = entry.enabled !== false;
+                const posTag = entry.position === 'depth' ? `@D${entry.depth || 0}` : (entry.role || 'sys').slice(0, 3);
+                const item = document.createElement('div');
+                item.className = `preset-entry-item ${isOn ? '' : 'is-off'}`;
+                item.innerHTML = `
+                    <div class="preset-entry-head">
+                        <div class="preset-entry-title-wrap" onclick="openStoryPresetEntryModal('${escStoryHtml(entry.id)}')">
+                            <span class="preset-role-pill">${escStoryHtml(posTag)}</span>
+                            <span class="preset-entry-name">${escStoryHtml(entry.name || '未命名条目')}</span>
+                        </div>
+                        <div class="minimal-switch ${isOn ? 'active' : ''}" onclick="toggleStoryPresetEntry('${escStoryHtml(entry.id)}', event)"></div>
+                    </div>
+                    <div class="preset-entry-excerpt" onclick="openStoryPresetEntryModal('${escStoryHtml(entry.id)}')">${escStoryHtml(entry.content || '')}</div>
+                `;
+                host.appendChild(item);
+            });
+        }
+
+        window.toggleStoryPresetMaster = function() {
+            storyState.presetsEnabled = !storyState.presetsEnabled;
+            saveStoryPrefs();
+            renderStorySettingsUI();
+            refreshStoryHeaderInfo();
+        };
+
+        window.selectActiveStoryPreset = function(presetId) {
+            storyState.activePresetId = presetId;
+            saveStoryPrefs();
+            renderStoryPresetEntriesList();
+            refreshStoryHeaderInfo();
+        };
+
+        window.toggleStoryPresetEntry = async function(entryId, e) {
+            if (e) e.stopPropagation();
+            const preset = getActivePresetObj();
+            if (!preset) return;
+            const target = (preset.entries || []).find(item => item.id === entryId);
+            if (!target) return;
+            target.enabled = target.enabled === false ? true : false;
+            await saveStoryPresets();
+            renderStoryPresetEntriesList();
+            refreshStoryHeaderInfo();
+        };
+
+        window.createBlankStoryPreset = async function() {
+            const name = prompt('请输入新预设方案名称（如：古风细腻预设）：');
+            if (!name || !name.trim()) return;
+            const np = { id: 'preset_' + Date.now(), name: name.trim(), entries: [] };
+            storyState.presets.unshift(np);
+            storyState.activePresetId = np.id;
+            await saveStoryPresets();
+            saveStoryPrefs();
+            renderStorySettingsUI();
+        };
+
+        window.deleteActiveStoryPreset = async function() {
+            if (storyState.presets.length <= 1) return alert('至少需保留一套预设方案。');
+            const cur = getActivePresetObj();
+            if (!cur || !confirm(`确认删除预设方案「${cur.name}」？`)) return;
+            storyState.presets = storyState.presets.filter(p => p.id !== cur.id);
+            storyState.activePresetId = storyState.presets[0].id;
+            await saveStoryPresets();
+            saveStoryPrefs();
+            renderStorySettingsUI();
+        };
+
+        window.openStoryPresetEntryModal = function(entryId = null) {
+            const preset = getActivePresetObj();
+            if (!preset) return;
+            const delBtn = document.getElementById('sp-entry-del-btn');
+            const depthWrap = document.getElementById('sp-entry-depth-wrap');
+
+            if (entryId) {
+                const target = (preset.entries || []).find(e => e.id === entryId);
+                if (!target) return;
+                document.getElementById('sp-entry-modal-title').innerText = '修纂预设条目 // EDIT PROMPT';
+                document.getElementById('sp-entry-id').value = target.id;
+                document.getElementById('sp-entry-name').value = target.name || '';
+                document.getElementById('sp-entry-role').value = target.role || 'system';
+                document.getElementById('sp-entry-pos').value = target.position === 'depth' ? 'depth' : 'relative';
+                document.getElementById('sp-entry-depth').value = target.depth ?? 2;
+                document.getElementById('sp-entry-content').value = target.content || '';
+                if (depthWrap) depthWrap.style.display = target.position === 'depth' ? 'flex' : 'none';
+                if (delBtn) delBtn.style.display = 'inline-block';
+            } else {
+                document.getElementById('sp-entry-modal-title').innerText = '新增预设条目 // NEW PROMPT';
+                document.getElementById('sp-entry-id').value = '';
+                document.getElementById('sp-entry-name').value = '';
+                document.getElementById('sp-entry-role').value = 'system';
+                document.getElementById('sp-entry-pos').value = 'relative';
+                document.getElementById('sp-entry-depth').value = 2;
+                document.getElementById('sp-entry-content').value = '';
+                if (depthWrap) depthWrap.style.display = 'none';
+                if (delBtn) delBtn.style.display = 'none';
+            }
+            document.getElementById('story-preset-entry-modal')?.classList.add('active');
+        };
+
+        window.closeStoryPresetEntryModal = function() {
+            document.getElementById('story-preset-entry-modal')?.classList.remove('active');
+        };
+
+        window.commitStoryPresetEntry = async function() {
+            const preset = getActivePresetObj();
+            if (!preset) return;
+            const editId = document.getElementById('sp-entry-id').value.trim();
+            const name = document.getElementById('sp-entry-name').value.trim();
+            const role = document.getElementById('sp-entry-role').value;
+            const pos = document.getElementById('sp-entry-pos').value;
+            const depth = Math.max(0, parseInt(document.getElementById('sp-entry-depth').value) || 0);
+            const content = document.getElementById('sp-entry-content').value.trim();
+
+            if (!name || !content) return alert('条目名称与提示词正文不可留白。');
+            if (!Array.isArray(preset.entries)) preset.entries = [];
+
+            if (editId) {
+                const target = preset.entries.find(e => e.id === editId);
+                if (target) {
+                    target.name = name; target.role = role; target.position = pos; target.depth = depth; target.content = content;
+                }
+            } else {
+                preset.entries.push({ id: 'spe_' + Date.now(), name, role, position: pos, depth, enabled: true, content });
+            }
+
+            await saveStoryPresets();
+            closeStoryPresetEntryModal();
+            renderStoryPresetEntriesList();
+            refreshStoryHeaderInfo();
+        };
+
+        window.deleteEditingStoryPresetEntry = async function() {
+            const preset = getActivePresetObj();
+            const editId = document.getElementById('sp-entry-id').value.trim();
+            if (!preset || !editId || !confirm('确认销毁此条预设模块？')) return;
+            preset.entries = (preset.entries || []).filter(e => e.id !== editId);
+            await saveStoryPresets();
+            closeStoryPresetEntryModal();
+            renderStoryPresetEntriesList();
+            refreshStoryHeaderInfo();
+        };
+
+        window.saveStorySettingsAndClose = async function() {
+            storyState.contextFloors = Math.max(2, Math.min(100, parseInt(document.getElementById('story-cfg-ctx-count')?.value) || 16));
+            storyState.lengthPref = document.getElementById('story-cfg-length-pref')?.value || 'medium';
+            storyState.syncOnlineChat = Boolean(document.getElementById('story-cfg-sync-online')?.classList.contains('active'));
+            storyState.syncOnlineCount = Math.max(1, Math.min(200, parseInt(document.getElementById('story-cfg-sync-online-count')?.value) || 10));
+            saveStoryPrefs();
+
+            storyState.cardTheme = normalizeStoryCardTheme(storyCardDraft);
+            await saveStoryCardTheme();
+            applyStoryCardThemeToChamber();
+
+            const cid = storyState.activeCharId;
+            if (cid) {
+                const rawUrl = (document.getElementById('story-bg-url')?.value || '').trim();
+                const finalWp = rawUrl === LOCAL_STORY_BG_TOKEN ? pendingStoryBgData : rawUrl;
+                const blurVal = Math.max(0, Math.min(24, parseFloat(document.getElementById('story-bg-blur')?.value) || 0));
+                const opVal = Math.max(0, Math.min(85, parseFloat(document.getElementById('story-bg-opacity')?.value) || 0));
+
+                storyState.visuals[cid] = { wallpaper: finalWp, blur: blurVal, opacity: opVal };
+                if (!finalWp) await DossierDB.delete(`story_bg_${cid}`);
+                await saveStoryVisuals();
+                applyStoryChamberBackground(cid);
+            }
+
+            closeStorySettingsSubpage();
+        };
+
+        window.clearCurrentCharStoryHistory = async function() {
+            const cid = storyState.activeCharId;
+            if (!cid) return;
+            const count = (storyState.histories[cid] || []).filter(m => m && m.type !== 'typing' && m.type !== 'streaming').length;
+            if (count === 0) return alert('当前角色尚无线下剧情记录。');
+            if (!confirm(`确认清空当前角色的全部 ${count} 楼线下剧情记录？（不影响线上单聊、记忆库与尺素存档）`)) return;
+            storyState.histories[cid] = [];
+            await saveStoryHistories();
+            renderStoryStream();
+            closeStorySettingsSubpage();
+        };
+
+        // ================= H. 线下剧情「拾萃总结 & 尺素归档」（与线上单聊、群聊完全统一） =================
+        if (typeof openSummarySubpage === 'function' && !openSummarySubpage.__withStoryReset) {
+            const _prevOpenSingleSum = openSummarySubpage;
+            openSummarySubpage = function() {
+                const titleEl = document.getElementById('summary-page-title');
+                if (titleEl) titleEl.innerText = '拾萃总结 // SUMMARY';
+                return _prevOpenSingleSum();
+            };
+            openSummarySubpage.__withStoryReset = true;
+        }
+
+        if (typeof openGroupSummarySubpage === 'function' && !openGroupSummarySubpage.__withStoryReset) {
+            const _prevOpenGroupSum = openGroupSummarySubpage;
+            openGroupSummarySubpage = function() {
+                const titleEl = document.getElementById('summary-page-title');
+                if (titleEl) titleEl.innerText = '拾萃总结 // SUMMARY';
+                return _prevOpenGroupSum();
+            };
+            openGroupSummarySubpage.__withStoryReset = true;
+        }
+
+        if (typeof getValidChatListForSummary === 'function' && !getValidChatListForSummary.__withStory) {
+            const _prevGetValid = getValidChatListForSummary;
+            getValidChatListForSummary = function() {
+                if (window.__DossierSummaryMode === 'story') {
+                    const cid = storyState.activeCharId || currentChatCharId;
+                    return (storyState.histories[cid] || []).filter(m => m && m.type !== 'typing' && m.type !== 'streaming');
+                }
+                return _prevGetValid();
+            };
+            getValidChatListForSummary.__withStory = true;
+        }
+
+        if (typeof formatMessageForSummary === 'function' && !formatMessageForSummary.__withStory) {
+            const _prevFmtSum = formatMessageForSummary;
+            formatMessageForSummary = function(msg, selfName, targetName) {
+                if (window.__DossierSummaryMode === 'story') {
+                    const cid = storyState.activeCharId || currentChatCharId;
+                    const target = characterList.find(c => c.id === cid);
+                    const charName = target ? (target.chatConfig?.alias || target.name) : targetName;
+                    const cleaned = applyStoryRegexRules(msg?.text || '', 'prompt', msg?.role || 'target', charName, selfName);
+                    const speaker = msg?.role === 'self' ? selfName : charName;
+                    const line = `${speaker}：${cleaned}`;
+                    return { line, tokens: estimateTextTokens(line) + 4 };
+                }
+                return _prevFmtSum(msg, selfName, targetName);
+            };
+            formatMessageForSummary.__withStory = true;
+        }
+
+        // 点击线下剧情「总结」按钮 -> 直接开启与线上完全一致的全屏「拾萃总结」界面
+        window.openStorySummaryModal = function() {
+            const cid = storyState.activeCharId;
+            if (!cid) return;
+
+            window.__DossierSummaryMode = 'story';
+            currentChatCharId = cid;
+
+            const target = characterList.find(c => c.id === cid);
+            const activePersona = getEffectivePersonaForChar(cid);
+            const selfName = activePersona ? activePersona.name : '用户';
+            const targetName = target ? (target.chatConfig?.alias || target.name) : '角色';
+            const validList = getValidChatListForSummary();
+
+            let totalTokens = 0;
+            validList.forEach(m => {
+                totalTokens += formatMessageForSummary(m, selfName, targetName).tokens;
+            });
+
+            document.getElementById('summary-page-title').innerText = '临境拾萃 // STORY SUMMARY';
+            document.getElementById('summary-total-count').innerText = validList.length;
+            document.getElementById('summary-total-tokens').innerText = totalTokens.toLocaleString();
+            document.getElementById('summary-char-label').innerText = `线下剧情：${targetName}`;
+
+            const backBtn = document.querySelector('#view-subpage-summary .subpage-back-btn');
+            if (backBtn) backBtn.innerText = '← RETURN / 返回剧情';
+            const archiveBtn = document.querySelector('#summary-result-card .editor-primary-btn');
+            if (archiveBtn) archiveBtn.innerText = '确认存入该角色记忆库 // ARCHIVE';
+
+            const startInput = document.getElementById('summary-range-start');
+            const endInput = document.getElementById('summary-range-end');
+            if (validList.length > 0) {
+                startInput.min = 1;
+                startInput.max = validList.length;
+                endInput.min = 1;
+                endInput.max = validList.length;
+                startInput.value = 1;
+                endInput.value = validList.length;
+            } else {
+                startInput.value = 0;
+                endInput.value = 0;
+            }
+
+            const savedPrompt = localStorage.getItem('dossier_summary_prompt');
+            document.getElementById('summary-custom-prompt').value = savedPrompt || DEFAULT_SUMMARY_PROMPT;
+
+            document.getElementById('summary-result-card').classList.remove('active');
+            setSummaryArchiveMode('always');
+            updateSummaryRangePreview();
+            document.getElementById('view-subpage-summary').classList.add('active');
+        };
+
+        if (typeof executeConversationSummary === 'function' && !executeConversationSummary.__withStory) {
+            const _prevExecSum = executeConversationSummary;
+            executeConversationSummary = async function() {
+                if (window.__DossierSummaryMode !== 'story') {
+                    return _prevExecSum();
+                }
+
+                const cid = storyState.activeCharId || currentChatCharId;
+                const validList = getValidChatListForSummary();
+                const total = validList.length;
+                if (total === 0) return alert('当前暂无可总结的线下剧情记录。');
+
+                const startIdx = parseInt(document.getElementById('summary-range-start').value);
+                const endIdx = parseInt(document.getElementById('summary-range-end').value);
+                if (isNaN(startIdx) || isNaN(endIdx) || startIdx < 1 || endIdx > total || startIdx > endIdx) {
+                    return alert(`区间无效，请输入 1 到 ${total} 之间的合法起止条数。`);
+                }
+
+                const apiKey = (appApiConfig.llm.apiKey || '').trim();
+                if (!apiKey) return alert('请先在「接口枢纽 // LINK MATRIX」中配置 API KEY。');
+
+                const target = characterList.find(c => c.id === cid);
+                const cfg = target?.chatConfig || {};
+                const chosenModel = (cfg.model && cfg.model.trim()) ? cfg.model.trim() : (appApiConfig.llm.model || 'gpt-4o');
+                const activePersona = getEffectivePersonaForChar(cid);
+                const selfName = activePersona ? activePersona.name : '用户';
+                const targetName = target ? (cfg.alias || target.name) : '角色';
+
+                const sliced = validList.slice(startIdx - 1, endIdx);
+                const transcript = sliced
+                    .map((m, idx) => `#${startIdx + idx} ${formatMessageForSummary(m, selfName, targetName).line}`)
+                    .join('\n\n');
+
+                const customPrompt = (document.getElementById('summary-custom-prompt').value || '').trim() || DEFAULT_SUMMARY_PROMPT;
+                const btn = document.getElementById('btn-run-summary');
+                const oldBtnText = btn.innerText;
+                btn.disabled = true;
+                btn.innerText = '正在凝练线下剧情...';
+
+                window.__storyModeInternalReq++;
+                try {
+                    const summaryText = await callLlmSimpleForVoice(chosenModel, [
+                        { role: 'system', content: customPrompt },
+                        { role: 'user', content: `以下为【${selfName}】与【${targetName}】第 ${startIdx} 楼至第 ${endIdx} 楼的线下剧情记录：\n\n${transcript}` }
+                    ], 2048);
+
+                    if (!summaryText) throw new Error('模型未返回有效总结内容。');
+
+                    document.getElementById('summary-res-title').value = `线下剧情纪要（第 ${startIdx}~${endIdx} 楼）`;
+                    document.getElementById('summary-res-content').value = summaryText;
+                    document.getElementById('summary-res-keywords').value = '';
+
+                    const resCard = document.getElementById('summary-result-card');
+                    resCard.classList.add('active');
+                    resCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                } catch (err) {
+                    alert(`总结生成受阻：${err.message}`);
+                } finally {
+                    window.__storyModeInternalReq = Math.max(0, window.__storyModeInternalReq - 1);
+                    btn.disabled = false;
+                    btn.innerText = oldBtnText;
+                }
+            };
+            executeConversationSummary.__withStory = true;
+        }
+
+        // 在「封存入尺素」标题弹窗中为线下剧情提供雅致默认题名（完全沿用原尺素归档管道与内存同步）
+        if (typeof openTranscriptSaveModal === 'function' && !openTranscriptSaveModal.__withStory) {
+            const _prevOpenTrSave = openTranscriptSaveModal;
+            openTranscriptSaveModal = function() {
+                _prevOpenTrSave();
+                if (window.__DossierSummaryMode === 'story') {
+                    const cid = storyState.activeCharId || currentChatCharId;
+                    const target = characterList.find(c => c.id === cid);
+                    const charName = target ? (target.chatConfig?.alias || target.name) : '角色';
+                    const validLen = getValidChatListForSummary().length;
+                    const s = Math.max(1, Math.min(validLen, parseInt(document.getElementById('summary-range-start')?.value) || 1));
+                    const e = Math.max(s, Math.min(validLen, parseInt(document.getElementById('summary-range-end')?.value) || validLen));
+                    const now = new Date();
+                    const pad = n => String(n).padStart(2, '0');
+                    const titleInput = document.getElementById('tr-save-title-input');
+                    if (titleInput && validLen > 0) {
+                        titleInput.value = `临境 · ${charName} · ${pad(now.getMonth() + 1)}月${pad(now.getDate())}日剧情（第 ${s}~${e} 楼）`;
+                    }
+                }
+            };
+            openTranscriptSaveModal.__withStory = true;
+        }
+
+        if (typeof openChatFromToast === 'function' && !openChatFromToast.__withStoryClose) {
+            const _prevToast = openChatFromToast;
+            openChatFromToast = function(...args) {
+                document.getElementById('view-story-chamber')?.classList.remove('active');
+                document.getElementById('view-subpage-story-cfg')?.classList.remove('active');
+                return _prevToast.apply(this, args);
+            };
+            openChatFromToast.__withStoryClose = true;
+        }
+
+        (async function bootStoryModule() {
+            await hydrateStoryData();
+        })();
     })();
     </script>
 </body>
