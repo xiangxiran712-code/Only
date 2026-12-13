@@ -7670,6 +7670,7 @@
         <div class="msg-action-bubble" id="msg-action-bubble">
             <button class="msg-action-btn" onclick="triggerQuoteMessage()">引用</button>
             <button class="msg-action-btn" onclick="triggerEditMessage()">润笔</button>
+            <button class="msg-action-btn" onclick="triggerRewindMessage()">回溯</button>
             <button class="msg-action-btn" onclick="enterBatchSelectMode()">多选</button>
             <button class="msg-action-btn danger" onclick="triggerSingleDelete()">销毁</button>
         </div>
@@ -9093,6 +9094,7 @@
         <div class="msg-action-bubble" id="grp-msg-action-bubble">
             <button type="button" class="msg-action-btn" onclick="triggerGroupQuoteMessage()">引用</button>
             <button type="button" class="msg-action-btn" onclick="triggerGroupEditMessage()">润笔</button>
+            <button type="button" class="msg-action-btn" onclick="triggerGroupRewindMessage()">回溯</button>
             <button type="button" class="msg-action-btn" onclick="enterGroupBatchMode()">多选</button>
             <button type="button" class="msg-action-btn danger" onclick="triggerGroupSingleDelete()">销毁</button>
         </div>
@@ -11544,12 +11546,19 @@
             exitBatchSelectMode();
             clearCurrentQuote();
             syncChatBlockedComposerUI();
-            renderChatStream();
 
+            // 先显现聊天室视口，再渲染消息流，确保 scrollHeight 准确并稳稳滚到最底部
             if (chamber) chamber.classList.add('active');
             if (dock) dock.style.display = 'none';
-
             closeAddonTray();
+
+            renderChatStream();
+            const snapToLatest = () => {
+                const streamEl = document.getElementById('chat-message-stream');
+                if (streamEl) streamEl.scrollTop = streamEl.scrollHeight;
+            };
+            requestAnimationFrame(snapToLatest);
+            setTimeout(snapToLatest, 120);
 
             setTimeout(() => {
                 const input = document.getElementById('chat-input-field');
@@ -11937,6 +11946,45 @@
             }
             saveChatToStorage(); // 润笔后同步更新本地
             renderChatStream({ preserveScroll: true });
+        }
+
+        // 2.5 回溯：保留当前长按的这条消息，清空其下方的全部消息
+        async function triggerRewindMessage() {
+            if (!activeLongPressMsgId || !currentChatCharId) return;
+            const targetId = activeLongPressMsgId;
+            dismissMsgActionBubble();
+
+            const list = chatHistories[currentChatCharId] || [];
+            const idx = list.findIndex(m => m.id === targetId);
+            if (idx === -1) return;
+
+            const trailingList = list.slice(idx + 1).filter(m => m && m.type !== 'typing');
+            if (trailingList.length === 0) {
+                alert('这已经是最新的消息，下方暂无可回溯清空的记录。');
+                return;
+            }
+
+            if (!confirm(`确认回溯至此条消息？\n将清空其下方的 ${trailingList.length} 条记录（保留本条及更早消息），此操作不可撤回。`)) {
+                return;
+            }
+
+            stopCurrentVoicePlay();
+            const removedAll = list.slice(idx + 1);
+            chatHistories[currentChatCharId] = list.slice(0, idx + 1);
+
+            // 同步清理被回溯删除的图音缓存，避免残留僵尸文件
+            for (const m of removedAll) {
+                if (!m || !m.id) continue;
+                if (m.type === 'image') await DossierDB.delete(`chat_img_${m.id}`);
+                if (m.type === 'sticker' && !m.stickerId) await DossierDB.delete(`chat_stk_${m.id}`);
+                if (m.type === 'voice') {
+                    if (m.audioDbKey) await DossierDB.delete(m.audioDbKey);
+                    await DossierDB.delete(`chat_audio_${m.id}`);
+                }
+            }
+
+            saveChatToStorage();
+            renderChatStream();
         }
 
         // 3. 单条销毁
@@ -25158,6 +25206,44 @@ ${blockedNote}
             setTimeout(() => ta.focus(), 50);
         };
 
+        window.triggerGroupRewindMessage = async function() {
+            if (!grpLongPressMsgId || !currentGroupId) return;
+            const targetId = grpLongPressMsgId;
+            dismissGroupActionBubble();
+
+            const list = groupHistories[currentGroupId] || [];
+            const idx = list.findIndex(m => m.id === targetId);
+            if (idx === -1) return;
+
+            const trailingList = list.slice(idx + 1).filter(m => m && m.type !== 'typing');
+            if (trailingList.length === 0) {
+                alert('这已经是最新的群消息，下方暂无可回溯清空的记录。');
+                return;
+            }
+
+            if (!confirm(`确认回溯至此条群消息？\n将清空其下方的 ${trailingList.length} 条群记录（保留本条及更早消息），此操作不可撤回。`)) {
+                return;
+            }
+
+            stopCurrentVoicePlay();
+            const removedAll = list.slice(idx + 1);
+            groupHistories[currentGroupId] = list.slice(0, idx + 1);
+
+            for (const m of removedAll) {
+                if (!m || !m.id) continue;
+                if (m.type === 'image') await DossierDB.delete(`grp_img_${m.id}`);
+                if (m.type === 'sticker' && !m.stickerId) await DossierDB.delete(`grp_stk_${m.id}`);
+                if (m.type === 'voice') {
+                    if (m.audioDbKey) await DossierDB.delete(m.audioDbKey);
+                    await DossierDB.delete(`grp_audio_${m.id}`);
+                }
+            }
+
+            await saveGroupsToStorage();
+            renderGroupStream();
+            renderGroupConclavesList();
+        };
+
         window.triggerGroupSingleDelete = async function() {
             if (!grpLongPressMsgId || !currentGroupId) return;
             const tid = grpLongPressMsgId;
@@ -25804,27 +25890,29 @@ ${blockedNote}
             }, 300);
         }
 
-        // 挂钩语音/视频通话结束：从群聊拨出时彻底屏蔽单聊写入，仅把通话实录归入该群聊
+        // 挂钩语音/视频通话结束：群内拨出或群成员来电均彻底屏蔽单聊写入，仅归入该群聊并按呼入/呼出站位
         if (typeof finishVoiceCallWithRecord === 'function' && !finishVoiceCallWithRecord.__withGroupHook) {
             const _origFinishVoice = finishVoiceCallWithRecord;
             finishVoiceCallWithRecord = function(status, summaryLabel, callHint, durationSec = 0) {
                 const originGid = activeGroupCallOriginId;
                 const calledCharId = voiceCallState.charId;
+                const callDir = voiceCallState.direction;
                 const transcriptSnap = [...(voiceCallState.transcript || [])];
                 activeGroupCallOriginId = null;
 
                 if (originGid) {
-                    // 置空 charId，使原函数仅清理麦克风与关闭通话页，绝不写入单聊记录
                     voiceCallState.charId = null;
                     _origFinishVoice.call(this, status, summaryLabel, callHint, durationSec);
                     currentChatCharId = prevSingleCharBeforeGroupCall;
                     prevSingleCharBeforeGroupCall = null;
 
                     if (groupHistories[originGid]) {
+                        const isIncoming = callDir === 'incoming';
                         groupHistories[originGid].push({
                             id: 'gcall_' + Date.now(),
-                            role: 'self',
-                            senderId: 'self',
+                            role: isIncoming ? 'target' : 'self',
+                            senderId: isIncoming ? calledCharId : 'self',
+                            senderName: isIncoming ? getCharDisplayName(calledCharId) : undefined,
                             targetId: calledCharId,
                             targetName: getCharDisplayName(calledCharId),
                             type: 'call',
@@ -25852,21 +25940,23 @@ ${blockedNote}
             finishVideoCallWithRecord = function(status, summaryLabel, callHint, durationSec = 0) {
                 const originGid = activeGroupCallOriginId;
                 const calledCharId = videoCallState.charId;
+                const callDir = videoCallState.direction;
                 const transcriptSnap = [...(videoCallState.transcript || [])];
                 activeGroupCallOriginId = null;
 
                 if (originGid) {
-                    // 置空 charId，使原函数仅清理相机与关闭通话页，绝不写入单聊记录
                     videoCallState.charId = null;
                     _origFinishVideo.call(this, status, summaryLabel, callHint, durationSec);
                     currentChatCharId = prevSingleCharBeforeGroupCall;
                     prevSingleCharBeforeGroupCall = null;
 
                     if (groupHistories[originGid]) {
+                        const isIncoming = callDir === 'incoming';
                         groupHistories[originGid].push({
                             id: 'gvcall_' + Date.now(),
-                            role: 'self',
-                            senderId: 'self',
+                            role: isIncoming ? 'target' : 'self',
+                            senderId: isIncoming ? calledCharId : 'self',
+                            senderName: isIncoming ? getCharDisplayName(calledCharId) : undefined,
                             targetId: calledCharId,
                             targetName: getCharDisplayName(calledCharId),
                             type: 'call',
@@ -26571,8 +26661,13 @@ ${speakerCountRule}
    ${eligibleIds[1] ? getCharDisplayName(eligibleIds[1]) + ':::我刚点开就晚了一步。' : ''}
 3. 角色名必须严格使用上面给出的准确称谓；禁止输出任何旁白解释、序号或系统前缀。
 ${voiceRuleLine}${stickerRuleLine}
-5. 角色可偶尔在群里发拼手气红包：角色称谓:::[REDPACKET:总金额|份数|留言]
-6. 【群转私聊能力】：若某位角色在群聊过程中有不方便当众说的悄悄话，想偷偷跑到单聊窗口私聊主人，可额外输出一行：角色称谓:::[DM:你想私下对主人说的话]（不要滥用，仅在确有私下想说的话时自然触发）。
+5. 【拼手气红包】：角色可偶尔在群里发拼手气红包，格式：角色称谓:::[REDPACKET:总金额|份数|留言]
+6. 【定位共享】：角色可主动共享所在位置，格式：角色称谓:::[LOCATION:地点名称|距离或说明]
+7. 【引用回复】：若想精准针对群里某条发言回复，可在正文开头加引用标签：角色称谓:::[QUOTE:那条发言的原文]你的回复内容
+8. 【主动来电】：仅当某位成员单聊允许主动来电、且当下非常想单独听主人声音或见面时，可单独发一行发起语音或视频来电（每轮最多一人触发，勿滥用）：
+   - 语音来电：角色称谓:::[CALL:简短来电开场白]
+   - 视频来电：角色称谓:::[VIDEO:简短来电开场白]
+9. 【群转私聊能力】：若某位角色有不方便当众说的悄悄话，想偷偷跑到单聊窗口私聊主人，可额外输出一行：角色称谓:::[DM:你想私下对主人说的话]（仅在确有私下想说的话时自然触发）。
 `.trim();
 
             const ctxLimit = Math.max(5, parseInt(grp.contextCount) || 25);
@@ -26692,6 +26787,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 const lines = meta.text.split(/\n+/).map(s => s.trim()).filter(Boolean);
                 const parsedEvents = [];
                 const dmEvents = [];
+                let pendingIncomingCall = null; // 每轮最多触发一次群内主动来电
                 const spokenSpeakerSet = new Set();
                 let lastSpeakerId = eligibleIds[0];
 
@@ -26727,29 +26823,62 @@ ${voiceRuleLine}${stickerRuleLine}
                     spokenSpeakerSet.add(speakerId);
                     lastSpeakerId = speakerId;
 
+                    const speakerChar = characterList.find(c => c.id === speakerId);
+                    const speakerAllowsCall = speakerChar?.chatConfig?.allowProactiveCall !== false;
+
                     const segs = contentStr.split('|||').map(x => x.trim()).filter(Boolean);
                     segs.forEach(rawSeg => {
-                        const seg = rawSeg.replace(/^(?:\[20\d{2}年\d{1,2}月\d{1,2}日[^\]]*\])\s*/g, '').trim();
+                        let seg = rawSeg.replace(/^(?:\[20\d{2}年\d{1,2}月\d{1,2}日[^\]]*\])\s*/g, '').trim();
                         if (!seg) return;
-                        // 捕获群聊中途跑去单聊的私信 [DM:...]
+
+                        // 1. 引用前缀解析：[QUOTE:原句]回复正文
+                        let segQuote = null;
+                        const quoteM = seg.match(/^\[QUOTE[:：]([\s\S]*?)\]\s*([\s\S]*)$/i);
+                        if (quoteM) {
+                            segQuote = quoteM[1].trim() || null;
+                            seg = quoteM[2].trim();
+                            if (!seg) return;
+                        }
+
+                        // 2. 群转私聊：[DM:...]
                         const dmM = seg.match(/^\[DM[:：]([\s\S]*?)\]$/i);
                         if (dmM && dmM[1].trim()) {
                             dmEvents.push({ charId: speakerId, text: dmM[1].trim() });
                             return;
                         }
+
+                        // 3. 主动视频 / 语音来电：[VIDEO:...] / [CALL:...]
+                        const videoM = seg.match(/^\[VIDEO[:：]([\s\S]*?)\]$/i);
+                        if (videoM) {
+                            if (speakerAllowsCall && !pendingIncomingCall) {
+                                pendingIncomingCall = { charId: speakerId, kind: 'video', greeting: videoM[1].trim() };
+                            }
+                            return;
+                        }
+                        const callM = seg.match(/^\[CALL[:：]([\s\S]*?)\]$/i);
+                        if (callM) {
+                            if (speakerAllowsCall && !pendingIncomingCall) {
+                                pendingIncomingCall = { charId: speakerId, kind: 'voice', greeting: callM[1].trim() };
+                            }
+                            return;
+                        }
+
+                        // 4. 语音条：[VOICE:...]
                         const voiceM = seg.match(/^\[VOICE[:：](.*?)\]$/s);
                         if (voiceM) {
                             const spokenText = voiceM[1].trim();
                             if (spokenText) {
-                                // 若该角色单聊未开启语音，自动降级为纯文字气泡，绝不违规发语音
                                 parsedEvents.push({
                                     senderId: speakerId,
                                     type: isGroupCharVoiceAllowed(speakerId) ? 'voice' : 'text',
-                                    text: spokenText
+                                    text: spokenText,
+                                    quote: isGroupCharVoiceAllowed(speakerId) ? null : segQuote
                                 });
                             }
                             return;
                         }
+
+                        // 5. 表情包：[STICKER:...]
                         const stkM = seg.match(/^\[STICKER[:：]\s*(.*?)\s*\]$/is);
                         if (stkM) {
                             if (!isGroupCharStickerAllowed(speakerId)) return;
@@ -26759,6 +26888,20 @@ ${voiceRuleLine}${stickerRuleLine}
                                 return;
                             }
                         }
+
+                        // 6. 定位共享：[LOCATION:地点|距离]
+                        const locM = seg.match(/^\[LOCATION[:：](.*?)[|｜](.*?)\]$/s);
+                        if (locM) {
+                            parsedEvents.push({
+                                senderId: speakerId,
+                                type: 'location',
+                                locationName: locM[1].trim(),
+                                distance: locM[2].trim() || '群内坐标'
+                            });
+                            return;
+                        }
+
+                        // 7. 拼手气红包：[REDPACKET:总金额|份数|留言]
                         const rpM = seg.match(/^\[REDPACKET[:：](.*?)[|｜](.*?)[|｜](.*?)\]$/s);
                         if (rpM) {
                             const amt = parseFloat(rpM[1]);
@@ -26780,7 +26923,11 @@ ${voiceRuleLine}${stickerRuleLine}
                                 } catch (e) {}
                             }
                         }
-                        parsedEvents.push({ senderId: speakerId, type: 'text', text: seg });
+
+                        // 8. 普通文字气泡（含引用）
+                        const textEv = { senderId: speakerId, type: 'text', text: seg };
+                        if (segQuote) textEv.quote = segQuote;
+                        parsedEvents.push(textEv);
                     });
                 });
 
@@ -26825,6 +26972,20 @@ ${voiceRuleLine}${stickerRuleLine}
                     if (typeof showGlobalMessageToast === 'function') {
                         showGlobalMessageToast(dm.charId, dmMsg, blockedMark);
                     }
+                }
+
+                // 若有群成员主动发起语音或视频来电，标记归属当前群聊并响铃呼入
+                if (pendingIncomingCall) {
+                    setTimeout(() => {
+                        if (voiceCallState.active || videoCallState.active) return;
+                        activeGroupCallOriginId = targetGid;
+                        prevSingleCharBeforeGroupCall = currentChatCharId;
+                        if (pendingIncomingCall.kind === 'video') {
+                            triggerIncomingVideoCall(pendingIncomingCall.charId, pendingIncomingCall.greeting);
+                        } else {
+                            triggerIncomingVoiceCall(pendingIncomingCall.charId, pendingIncomingCall.greeting);
+                        }
+                    }, 600);
                 }
 
                 renderGroupConclavesList();
