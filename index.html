@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Dossier">
+    <meta name="theme-color" content="#e9e7e1">
     <title>Classified Dossier Collage</title>
     <!-- 引入高级排印字体库：打字机体 / 古雅衬线 / 极简无衬线 / 手写批注体 -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -8335,6 +8340,147 @@
             width: 12px !important;
             height: 12px !important;
         }
+
+        /* ================= 线下剧情顶栏：完整高透通栏（1% 磨砂）+ 中置标题 + 纯图标双键 ================= */
+        #view-story-chamber .story-masthead {
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
+            transform: none !important;
+            width: 100% !important;
+            max-width: none !important;
+            height: 54px !important;
+            padding: 0 10px !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            background: rgba(255, 255, 255, 0.01) !important;
+            backdrop-filter: blur(14px) !important;
+            -webkit-backdrop-filter: blur(14px) !important;
+            border: none !important;
+            border-bottom: 0.5px solid rgba(255, 255, 255, 0.24) !important;
+            pointer-events: auto !important;
+        }
+        #view-story-chamber .story-head-left {
+            background: transparent !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            border: none !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            gap: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+        }
+        #view-story-chamber .story-back-btn,
+        #view-story-chamber .story-cfg-btn {
+            width: 36px !important;
+            height: 36px !important;
+            padding: 0 !important;
+            border: none !important;
+            border-radius: 50% !important;
+            background: transparent !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            position: relative;
+            z-index: 2;
+        }
+        #view-story-chamber .story-back-btn:hover,
+        #view-story-chamber .story-cfg-btn:hover {
+            background: rgba(255, 255, 255, 0.14) !important;
+        }
+        #view-story-chamber .story-head-meta {
+            position: absolute !important;
+            left: 50% !important;
+            top: 50% !important;
+            transform: translate(-50%, -50%) !important;
+            align-items: center !important;
+            text-align: center !important;
+            max-width: calc(100% - 104px) !important;
+            pointer-events: none;
+        }
+        #view-story-chamber .story-head-title,
+        #view-story-chamber .story-head-sub {
+            max-width: 100% !important;
+            text-align: center !important;
+        }
+        #view-story-chamber .story-stream-viewport {
+            padding-top: 64px !important;
+        }
+        /* 智能明暗适配：浅底深墨 / 深底素白 */
+        #view-story-chamber .story-back-btn,
+        #view-story-chamber .story-cfg-btn,
+        #view-story-chamber .story-head-title,
+        #view-story-chamber .story-head-sub {
+            transition: color 0.28s ease;
+        }
+        #view-story-chamber:not(.is-dark-header) .story-head-title,
+        #view-story-chamber:not(.is-dark-header) .story-head-sub {
+            text-shadow: 0 1px 4px rgba(255, 255, 255, 0.55);
+        }
+        #view-story-chamber:not(.is-dark-header) .story-back-btn svg,
+        #view-story-chamber:not(.is-dark-header) .story-cfg-btn svg {
+            filter: drop-shadow(0 1px 3px rgba(255, 255, 255, 0.55));
+        }
+        #view-story-chamber.is-dark-header .story-masthead {
+            border-bottom-color: rgba(255, 255, 255, 0.16) !important;
+        }
+        #view-story-chamber.is-dark-header .story-back-btn,
+        #view-story-chamber.is-dark-header .story-cfg-btn,
+        #view-story-chamber.is-dark-header .story-head-title {
+            color: #f6f5f0 !important;
+        }
+        #view-story-chamber.is-dark-header .story-head-sub {
+            color: rgba(246, 245, 240, 0.72) !important;
+        }
+        #view-story-chamber.is-dark-header .story-head-title,
+        #view-story-chamber.is-dark-header .story-head-sub {
+            text-shadow: 0 1px 5px rgba(0, 0, 0, 0.38);
+        }
+        #view-story-chamber.is-dark-header .story-back-btn svg,
+        #view-story-chamber.is-dark-header .story-cfg-btn svg {
+            filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.38));
+        }
+
+        /* ================= 语音通话：未接通头像居中放大 -> 接通丝滑上移 ================= */
+        #view-voice-call .vc-top-section {
+            transition: transform 0.52s cubic-bezier(0.16, 1, 0.3, 1), gap 0.42s ease;
+            will-change: transform;
+        }
+        #view-voice-call .vc-avatar-ring {
+            transition: width 0.52s cubic-bezier(0.16, 1, 0.3, 1), height 0.52s cubic-bezier(0.16, 1, 0.3, 1), padding 0.42s ease;
+        }
+        #view-voice-call .vc-char-name {
+            transition: font-size 0.42s ease;
+        }
+        #view-voice-call .vc-middle-section {
+            transition: opacity 0.38s ease;
+        }
+        #view-voice-call.is-ringing .vc-top-section {
+            transform: translateY(min(18dvh, 150px));
+            gap: 14px;
+        }
+        #view-voice-call.is-ringing .vc-avatar-ring {
+            width: 158px;
+            height: 158px;
+            padding: 6px;
+        }
+        #view-voice-call.is-ringing .vc-avatar-inner svg {
+            width: 48px;
+            height: 48px;
+        }
+        #view-voice-call.is-ringing .vc-char-name {
+            font-size: 18px;
+            letter-spacing: 1.4px;
+        }
+        #view-voice-call.is-ringing .vc-middle-section {
+            opacity: 0;
+            pointer-events: none;
+        }
     </style>
 </head>
 <body>
@@ -8852,6 +8998,15 @@
                         <input type="file" id="subpage-bg-file" accept="image/*" style="display:none;" onchange="handleSubpageFileUpload(event)">
                         <button class="setting-btn outline" style="flex:1;" onclick="document.getElementById('subpage-bg-file').click()">SELECT LOCAL IMAGE / 上传原图</button>
                         <button class="setting-btn outline" onclick="resetDefaultBackground()">RESET / 清除</button>
+                    </div>
+
+                    <!-- 沉浸全屏视界开关 -->
+                    <div style="margin-top:4px; padding-top:10px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                        <div>
+                            <div class="setting-section-title">FULLSCREEN / 沉浸全屏视界</div>
+                            <div id="cfg-fullscreen-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px; line-height:1.45;">开启后隐藏浏览器导航栏（亦可「添加到主屏幕」永久满屏）</div>
+                        </div>
+                        <div class="minimal-switch" id="cfg-fullscreen-switch" onclick="toggleAppFullscreenMode()"></div>
                     </div>
                 </div>
 
@@ -20506,6 +20661,8 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
             const ring = document.getElementById('vc-avatar-ring');
             const subBox = document.getElementById('vc-subtitle-box');
             const kbBar = document.getElementById('vc-keyboard-bar');
+
+            view.classList.toggle('is-ringing', voiceCallState.phase === 'ringing');
 
             if (voiceCallState.phase === 'ringing') {
                 ring.classList.add('pulsing');
@@ -32813,6 +32970,89 @@ ${snap.visibleText}
             return { wallpaper: '', blur: 0, opacity: 0, isInherited: true };
         }
 
+        const storyTopRgbCache = new Map();
+        let storyHeaderContrastToken = 0;
+
+        function applyStoryHeaderToneByRgb(view, rgb, frostOpacityPct) {
+            const alpha = Math.max(0, Math.min(0.85, (Number(frostOpacityPct) || 0) / 100));
+            const effR = rgb.r * (1 - alpha) + 244 * alpha;
+            const effG = rgb.g * (1 - alpha) + 241 * alpha;
+            const effB = rgb.b * (1 - alpha) + 235 * alpha;
+            const luma = 0.299 * effR + 0.587 * effG + 0.114 * effB;
+            view.classList.toggle('is-dark-header', luma < 145);
+        }
+
+        function updateStoryHeaderContrast(view, spec) {
+            if (!view) return;
+            const myToken = ++storyHeaderContrastToken;
+
+            if (!spec || !spec.wallpaper) {
+                view.classList.remove('is-dark-header');
+                return;
+            }
+
+            const cached = storyTopRgbCache.get(spec.wallpaper);
+            if (cached) {
+                applyStoryHeaderToneByRgb(view, cached, spec.opacity);
+                return;
+            }
+
+            const img = new Image();
+            if (!spec.wallpaper.startsWith('data:')) {
+                img.crossOrigin = 'anonymous';
+            }
+            img.onload = () => {
+                if (myToken !== storyHeaderContrastToken) return;
+                try {
+                    const iw = img.naturalWidth || img.width;
+                    const ih = img.naturalHeight || img.height;
+                    if (!iw || !ih) {
+                        view.classList.remove('is-dark-header');
+                        return;
+                    }
+                    // 按 background-size: cover; background-position: center 精确裁剪顶栏背后的 56px 区域
+                    const vw = window.innerWidth || 390;
+                    const vh = window.innerHeight || 844;
+                    const scale = Math.max(vw / iw, vh / ih);
+                    const ox = (iw * scale - vw) / 2;
+                    const oy = (ih * scale - vh) / 2;
+                    const sx = Math.max(0, ox / scale);
+                    const sy = Math.max(0, oy / scale);
+                    const sw = Math.min(iw - sx, vw / scale);
+                    const sh = Math.min(ih - sy, Math.max(1, 56 / scale));
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 32;
+                    canvas.height = 8;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 32, 8);
+                    const data = ctx.getImageData(0, 0, 32, 8).data;
+
+                    let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
+                    for (let i = 0; i < data.length; i += 4) {
+                        rSum += data[i];
+                        gSum += data[i + 1];
+                        bSum += data[i + 2];
+                        cnt++;
+                    }
+                    const rgb = cnt > 0
+                        ? { r: rSum / cnt, g: gSum / cnt, b: bSum / cnt }
+                        : { r: 235, g: 232, b: 226 };
+                    storyTopRgbCache.set(spec.wallpaper, rgb);
+                    applyStoryHeaderToneByRgb(view, rgb, spec.opacity);
+                } catch (err) {
+                    // 极少数禁止跨域读取像素的外链图片，安全回退为深墨配微白光晕
+                    view.classList.remove('is-dark-header');
+                }
+            };
+            img.onerror = () => {
+                if (myToken === storyHeaderContrastToken) {
+                    view.classList.remove('is-dark-header');
+                }
+            };
+            img.src = spec.wallpaper;
+        }
+
         function applyStoryChamberBackground(charId, overrideSpec = null) {
             const view = document.getElementById('view-story-chamber');
             const bgEl = document.getElementById('story-chamber-backdrop');
@@ -32833,6 +33073,7 @@ ${snap.visibleText}
                 frostEl.style.webkitBackdropFilter = 'none';
                 frostEl.style.background = 'transparent';
             }
+            updateStoryHeaderContrast(view, spec);
         }
 
         function syncStoryWallpaperPreviewUI(rawUrl, blurVal, opacityVal) {
@@ -34406,6 +34647,124 @@ ${lengthRule}
         (async function bootStoryModule() {
             await hydrateStoryData();
         })();
+    })();
+    </script>
+    <!-- ================= 沉浸全屏视界 & 主屏幕独立应用清单 ================= -->
+    <script>
+    (function installFullscreenAndPwaModule() {
+        // 1. 在 HTTP(S) 环境下动态挂载独立应用 Manifest，确保安卓/苹果「添加到主屏幕」后永久无地址栏
+        if (/^https?:$/i.test(window.location.protocol)) {
+            try {
+                const manifestObj = {
+                    name: 'Classified Dossier',
+                    short_name: 'Dossier',
+                    start_url: window.location.href,
+                    display: 'standalone',
+                    background_color: '#e9e7e1',
+                    theme_color: '#e9e7e1'
+                };
+                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const link = document.createElement('link');
+                link.rel = 'manifest';
+                link.href = URL.createObjectURL(blob);
+                document.head.appendChild(link);
+            } catch (e) {}
+        }
+
+        function isStandaloneMode() {
+            return Boolean(
+                (window.matchMedia && (
+                    window.matchMedia('(display-mode: standalone)').matches ||
+                    window.matchMedia('(display-mode: fullscreen)').matches
+                )) || window.navigator.standalone === true
+            );
+        }
+
+        function getActiveFullscreenEl() {
+            return document.fullscreenElement ||
+                document.webkitFullscreenElement ||
+                document.mozFullScreenElement ||
+                document.msFullscreenElement ||
+                null;
+        }
+
+        function syncFullscreenSwitchUI() {
+            const sw = document.getElementById('cfg-fullscreen-switch');
+            const tip = document.getElementById('cfg-fullscreen-tip');
+            if (!sw || !tip) return;
+
+            if (isStandaloneMode()) {
+                sw.classList.add('active');
+                tip.innerText = '已处于主屏幕独立全屏模式 · 浏览器导航栏已永久隐藏';
+                return;
+            }
+
+            const isFull = Boolean(getActiveFullscreenEl());
+            sw.classList.toggle('active', isFull);
+            tip.innerText = isFull
+                ? '已开启沉浸全屏 · 再次轻触或按返回键可退出'
+                : '开启后隐藏浏览器导航栏（亦可「添加到主屏幕」永久满屏）';
+        }
+
+        window.toggleAppFullscreenMode = async function() {
+            if (isStandaloneMode()) {
+                alert('当前已是通过「添加到主屏幕」启动的永久全屏模式，无需再手动切换。');
+                syncFullscreenSwitchUI();
+                return;
+            }
+
+            const docEl = document.documentElement;
+            if (getActiveFullscreenEl()) {
+                try {
+                    if (document.exitFullscreen) await document.exitFullscreen();
+                    else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+                    else if (document.mozCancelFullScreen) await document.mozCancelFullScreen();
+                    else if (document.msExitFullscreen) await document.msExitFullscreen();
+                } catch (e) {}
+                syncFullscreenSwitchUI();
+                return;
+            }
+
+            try {
+                if (docEl.requestFullscreen) {
+                    try {
+                        await docEl.requestFullscreen({ navigationUI: 'hide' });
+                    } catch (optErr) {
+                        await docEl.requestFullscreen();
+                    }
+                } else if (docEl.webkitRequestFullscreen) {
+                    await docEl.webkitRequestFullscreen();
+                } else if (docEl.mozRequestFullScreen) {
+                    await docEl.mozRequestFullScreen();
+                } else if (docEl.msRequestFullscreen) {
+                    await docEl.msRequestFullscreen();
+                } else {
+                    throw new Error('UNSUPPORTED');
+                }
+            } catch (err) {
+                alert(
+                    '「沉浸全屏提示」\n\n' +
+                    '当前浏览器限制网页一键全屏（如 iPhone Safari 或部分内置浏览器）。\n' +
+                    '建议点击浏览器菜单里的「添加到主屏幕」，之后从桌面图标打开即可永久去除导航栏！'
+                );
+            }
+            syncFullscreenSwitchUI();
+        };
+
+        document.addEventListener('fullscreenchange', syncFullscreenSwitchUI);
+        document.addEventListener('webkitfullscreenchange', syncFullscreenSwitchUI);
+
+        if (typeof openAestheticsSubpage === 'function' && !openAestheticsSubpage.__withFsSync) {
+            const _prevOpenAes = openAestheticsSubpage;
+            openAestheticsSubpage = function(...args) {
+                const res = _prevOpenAes.apply(this, args);
+                syncFullscreenSwitchUI();
+                return res;
+            };
+            openAestheticsSubpage.__withFsSync = true;
+        }
+
+        syncFullscreenSwitchUI();
     })();
     </script>
 </body>
