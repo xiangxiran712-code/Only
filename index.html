@@ -8535,6 +8535,15 @@
                 <input type="file" id="repo-import-file" accept=".json,application/json" style="display:none;" onchange="handleRepositoryImportFile(event)">
                 <button type="button" class="setting-btn outline" id="btn-repo-import" onclick="document.getElementById('repo-import-file').click()">选择备份文件并还原</button>
             </div>
+
+            <!-- 4. 清零归素 // 双重保险清除全部数据 -->
+            <div class="backdrop-setting-card" style="border:1px dashed rgba(181,74,63,0.36); background:rgba(255,252,250,0.46);">
+                <div class="setting-section-title" style="color:#9e443b;">FACTORY RESET / 清零归素（清除全部数据）</div>
+                <div style="font-family:var(--font-typewriter); font-size:7.5px; line-height:1.6; color:var(--ink-muted);">
+                    彻底清空本应用的全部角色档案、单聊与群聊记录、尺素存档、记忆库、世界书、面具、接口配置、表情包与自定义壁纸，恢复至初始空白状态。操作前强烈建议先在上方导出备份。
+                </div>
+                <button type="button" class="editor-delete-btn" id="btn-repo-purge-all" style="width:100%; padding:8px 12px; font-size:8.5px; letter-spacing:0.8px;" onclick="purgeAllDossierDataWithDoubleCheck()">CLEAR ALL DATA / 清除全部本地数据</button>
+            </div>
         </div>
     </div>
 
@@ -9275,6 +9284,17 @@
                         <button type="button" class="setting-btn" onclick="document.getElementById('grp-cfg-bg-file').click()">上传原图</button>
                         <button type="button" class="setting-btn outline" onclick="clearGroupWallpaperInput()">清除</button>
                         <input type="file" id="grp-cfg-bg-file" accept="image/*" style="display:none;" onchange="handleGroupWallpaperUpload(event)">
+                    </div>
+                </div>
+
+                <!-- 现实世界时间感知开关 -->
+                <div class="editor-field" style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(0,0,0,0.08);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <div>
+                            <label class="editor-label">TIME PERCEPTION / 现实世界感知</label>
+                            <div style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;" id="grp-time-awareness-tip">已关闭 · 群内成员不感知现实时间</div>
+                        </div>
+                        <div class="minimal-switch" id="grp-cfg-time-awareness" onclick="toggleGroupTimeAwarenessSwitch()"></div>
                     </div>
                 </div>
 
@@ -25911,6 +25931,15 @@ ${blockedNote}
             document.getElementById('grp-cfg-max-speakers').value = grp.maxSpeakers || 3;
             document.getElementById('grp-cfg-context-count').value = grp.contextCount || 25;
             document.getElementById('grp-cfg-notice').value = grp.notice || '';
+            const grpTimeSw = document.getElementById('grp-cfg-time-awareness');
+            const grpTimeTip = document.getElementById('grp-time-awareness-tip');
+            const isGrpTimeAware = Boolean(grp.timeAwareness);
+            if (grpTimeSw) grpTimeSw.classList.toggle('active', isGrpTimeAware);
+            if (grpTimeTip) {
+                grpTimeTip.innerText = isGrpTimeAware
+                    ? '已开启 · 群成员知晓当前现实时间与每条消息发送时刻'
+                    : '已关闭 · 群内成员不感知现实时间';
+            }
 
             const wpInput = document.getElementById('grp-cfg-bg-url');
             if (grp.wallpaper && grp.wallpaper.startsWith('data:')) {
@@ -26199,6 +26228,7 @@ ${blockedNote}
             grp.maxSpeakers = maxS;
             grp.contextCount = Math.max(5, Math.min(200, parseInt(document.getElementById('grp-cfg-context-count')?.value) || 25));
             grp.notice = (document.getElementById('grp-cfg-notice')?.value || '').trim();
+            grp.timeAwareness = Boolean(document.getElementById('grp-cfg-time-awareness')?.classList.contains('active'));
 
             const rawWp = (document.getElementById('grp-cfg-bg-url')?.value || '').trim();
             grp.wallpaper = rawWp === LOCAL_BG_TOKEN ? pendingGroupWallpaperData : rawWp;
@@ -26298,30 +26328,76 @@ ${blockedNote}
             return null;
         }
 
-        // 汇总群内所有成员的全局 + 角色专属世界书（按标题自动去重）
+        function isGroupCharVoiceAllowed(charId) {
+            const c = characterList.find(x => x.id === charId);
+            return Boolean(c && c.chatConfig && c.chatConfig.voiceEnabled);
+        }
+
+        function isGroupCharStickerAllowed(charId) {
+            const c = characterList.find(x => x.id === charId);
+            const freq = c && c.chatConfig && c.chatConfig.stickerFreq ? c.chatConfig.stickerFreq : 'low';
+            return freq !== 'none';
+        }
+
+        // 汇总群内全局世界书 + 各成员专属世界书（自动去重，并为专属条目明确标注所属角色）
         function evaluateWorldbookForGroupMembers(memberIds, validHistory) {
             if (typeof evaluateWorldbookForChat !== 'function') {
                 return { beforeChar: '', afterChar: '', depthInjections: [] };
             }
-            const beforeSet = new Set();
-            const afterSet = new Set();
-            const depthMap = new Map();
-            const targets = [null, ...(memberIds || [])];
+            const globalRes = evaluateWorldbookForChat(null, validHistory);
+            const globalBefore = new Set((globalRes.beforeChar || '').split('\n\n').filter(Boolean));
+            const globalAfter = new Set((globalRes.afterChar || '').split('\n\n').filter(Boolean));
+            const globalDepthKeys = new Set((globalRes.depthInjections || []).map(d => `${d.title}|${d.depth}|${d.role}|${d.content}`));
 
-            targets.forEach(cid => {
+            const boundBeforeMap = new Map();
+            const boundAfterMap = new Map();
+            const boundDepthMap = new Map();
+
+            (memberIds || []).forEach(cid => {
+                const cName = getCharDisplayName(cid);
                 const res = evaluateWorldbookForChat(cid, validHistory);
-                if (res.beforeChar) res.beforeChar.split('\n\n').filter(Boolean).forEach(b => beforeSet.add(b));
-                if (res.afterChar) res.afterChar.split('\n\n').filter(Boolean).forEach(a => afterSet.add(a));
+
+                (res.beforeChar || '').split('\n\n').filter(Boolean).forEach(blk => {
+                    if (!globalBefore.has(blk)) {
+                        if (!boundBeforeMap.has(blk)) boundBeforeMap.set(blk, new Set());
+                        boundBeforeMap.get(blk).add(cName);
+                    }
+                });
+
+                (res.afterChar || '').split('\n\n').filter(Boolean).forEach(blk => {
+                    if (!globalAfter.has(blk)) {
+                        if (!boundAfterMap.has(blk)) boundAfterMap.set(blk, new Set());
+                        boundAfterMap.get(blk).add(cName);
+                    }
+                });
+
                 (res.depthInjections || []).forEach(d => {
-                    const key = `${d.title}|${d.depth}|${d.role}`;
-                    if (!depthMap.has(key)) depthMap.set(key, d);
+                    const key = `${d.title}|${d.depth}|${d.role}|${d.content}`;
+                    if (!globalDepthKeys.has(key)) {
+                        if (!boundDepthMap.has(key)) boundDepthMap.set(key, { entry: { ...d }, owners: new Set() });
+                        boundDepthMap.get(key).owners.add(cName);
+                    }
                 });
             });
 
+            const tagScoped = (blk, ownersSet) => `（专属角色：${[...ownersSet].join('、')}）\n${blk}`;
+
             return {
-                beforeChar: [...beforeSet].join('\n\n'),
-                afterChar: [...afterSet].join('\n\n'),
-                depthInjections: [...depthMap.values()]
+                beforeChar: [
+                    ...globalBefore,
+                    ...[...boundBeforeMap.entries()].map(([blk, owners]) => tagScoped(blk, owners))
+                ].join('\n\n'),
+                afterChar: [
+                    ...globalAfter,
+                    ...[...boundAfterMap.entries()].map(([blk, owners]) => tagScoped(blk, owners))
+                ].join('\n\n'),
+                depthInjections: [
+                    ...(globalRes.depthInjections || []),
+                    ...[...boundDepthMap.values()].map(({ entry, owners }) => ({
+                        ...entry,
+                        content: tagScoped(entry.content, owners)
+                    }))
+                ]
             };
         }
 
@@ -26447,10 +26523,17 @@ ${blockedNote}
             const wbResult = evaluateWorldbookForGroupMembers(activeCandidateIds, validHistory);
             const bridgedSingleTxt = buildBridgedSingleContextForGroup(grp, selfName);
 
-            let stickerRule = '';
-            if (Array.isArray(globalStickers) && globalStickers.length > 0) {
+            const voiceAllowedNames = activeCandidateIds.filter(isGroupCharVoiceAllowed).map(getCharDisplayName);
+            const stickerAllowedNames = activeCandidateIds.filter(isGroupCharStickerAllowed).map(getCharDisplayName);
+
+            const voiceRuleLine = voiceAllowedNames.length > 0
+                ? `4. 【语音权限】：仅允许（${voiceAllowedNames.join('、')}）偶尔发语音条，格式：角色称谓:::[VOICE:要说的口语内容]；其余未列出成员严禁发送语音。`
+                : `4. 【语音权限】：本次回复全部使用文字，严禁任何成员使用 [VOICE:...] 格式。`;
+
+            let stickerRuleLine = '';
+            if (stickerAllowedNames.length > 0 && Array.isArray(globalStickers) && globalStickers.length > 0) {
                 const stkList = globalStickers.slice(0, 15).map(s => `${s.id}(${s.desc})`).join('、');
-                stickerRule = `\n- 偶尔可在某行正文里只发一个表情包，格式：[STICKER:表情ID]。可用表情：${stkList}`;
+                stickerRuleLine = `\n   【表情权限】：仅允许（${stickerAllowedNames.join('、')}）偶尔单独发一个表情包，格式：角色称谓:::[STICKER:表情ID]（可用：${stkList}）；其余成员严禁发表情包。`;
             }
 
             const rpContextTip = rpGrabEvents.length > 0
@@ -26471,6 +26554,7 @@ ${wbResult.beforeChar ? '【世界书 · 前置法则】:\n' + wbResult.beforeCh
 - 群主：${ownerName}
 ${mutedNames.length > 0 ? `- 已被禁言成员（绝对不可发言）：${mutedNames.join('、')}` : ''}
 ${grp.notice ? `- 群公告/场景：${grp.notice}` : ''}
+${grp.timeAwareness ? `- 【现实世界时间感知】：当前现实时间为 ${formatRealWorldTime(Date.now())}；下方消息开头的 [时间] 为真实发送时刻，请自然感知时间流逝，严禁在回复中输出或模仿 [时间] 前缀。` : ''}
 - 主人面具设定：${selfName}（${activePersona?.desc || '群内核心成员'}）
 ${wbResult.afterChar ? '\n【世界书 · 设定补充】:\n' + wbResult.afterChar : ''}
 
@@ -26486,7 +26570,7 @@ ${speakerCountRule}
    ${getCharDisplayName(eligibleIds[0])}:::刚才那句话可算说到点子上了。
    ${eligibleIds[1] ? getCharDisplayName(eligibleIds[1]) + ':::我刚点开就晚了一步。' : ''}
 3. 角色名必须严格使用上面给出的准确称谓；禁止输出任何旁白解释、序号或系统前缀。
-4. 若某位角色想发语音条，可写成：角色称谓:::[VOICE:要说的口语内容]${stickerRule}
+${voiceRuleLine}${stickerRuleLine}
 5. 角色可偶尔在群里发拼手气红包：角色称谓:::[REDPACKET:总金额|份数|留言]
 6. 【群转私聊能力】：若某位角色在群聊过程中有不方便当众说的悄悄话，想偷偷跑到单聊窗口私聊主人，可额外输出一行：角色称谓:::[DM:你想私下对主人说的话]（不要滥用，仅在确有私下想说的话时自然触发）。
 `.trim();
@@ -26496,10 +26580,16 @@ ${speakerCountRule}
                 .filter(m => m && m.type !== 'typing')
                 .slice(-ctxLimit);
 
+            const isGrpTimeAware = Boolean(grp.timeAwareness);
             const messagesPayload = [{ role: 'system', content: systemPrompt }];
             histWindow.forEach(m => {
+                let timePrefix = '';
+                if (isGrpTimeAware) {
+                    const mTs = m.timestamp || (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(m) : null);
+                    if (mTs) timePrefix = `[${formatRealWorldTime(mTs)}] `;
+                }
                 if (m.type === 'system') {
-                    messagesPayload.push({ role: 'user', content: `[群室动态] ${m.text}` });
+                    messagesPayload.push({ role: 'user', content: `${timePrefix}[群室动态] ${m.text}` });
                     return;
                 }
                 const who = m.role === 'self' ? selfName : (m.senderName || getCharDisplayName(m.senderId));
@@ -26507,7 +26597,7 @@ ${speakerCountRule}
                     messagesPayload.push({
                         role: 'user',
                         content: [
-                            { type: 'text', text: `${who} 在群里发了一张图片：` },
+                            { type: 'text', text: `${timePrefix}${who} 在群里发了一张图片：` },
                             { type: 'image_url', image_url: { url: m.imageUrl, detail: 'auto' } }
                         ]
                     });
@@ -26532,7 +26622,7 @@ ${speakerCountRule}
 
                 messagesPayload.push({
                     role: m.role === 'self' ? 'user' : 'assistant',
-                    content: `${who}:::${txt}`
+                    content: `${timePrefix}${who}:::${txt}`
                 });
             });
 
@@ -26638,7 +26728,9 @@ ${speakerCountRule}
                     lastSpeakerId = speakerId;
 
                     const segs = contentStr.split('|||').map(x => x.trim()).filter(Boolean);
-                    segs.forEach(seg => {
+                    segs.forEach(rawSeg => {
+                        const seg = rawSeg.replace(/^(?:\[20\d{2}年\d{1,2}月\d{1,2}日[^\]]*\])\s*/g, '').trim();
+                        if (!seg) return;
                         // 捕获群聊中途跑去单聊的私信 [DM:...]
                         const dmM = seg.match(/^\[DM[:：]([\s\S]*?)\]$/i);
                         if (dmM && dmM[1].trim()) {
@@ -26647,11 +26739,20 @@ ${speakerCountRule}
                         }
                         const voiceM = seg.match(/^\[VOICE[:：](.*?)\]$/s);
                         if (voiceM) {
-                            parsedEvents.push({ senderId: speakerId, type: 'voice', text: voiceM[1].trim() });
+                            const spokenText = voiceM[1].trim();
+                            if (spokenText) {
+                                // 若该角色单聊未开启语音，自动降级为纯文字气泡，绝不违规发语音
+                                parsedEvents.push({
+                                    senderId: speakerId,
+                                    type: isGroupCharVoiceAllowed(speakerId) ? 'voice' : 'text',
+                                    text: spokenText
+                                });
+                            }
                             return;
                         }
                         const stkM = seg.match(/^\[STICKER[:：]\s*(.*?)\s*\]$/is);
                         if (stkM) {
+                            if (!isGroupCharStickerAllowed(speakerId)) return;
                             const stk = typeof resolveStickerFromTag === 'function' ? resolveStickerFromTag(stkM[1]) : null;
                             if (stk) {
                                 parsedEvents.push({ senderId: speakerId, type: 'sticker', stickerId: stk.id, desc: stk.desc, url: stk.url });
@@ -27313,11 +27414,89 @@ ${modeRules}
                     }
                 });
 
+                // 若该群开启了现实世界感知，群内语音/视频通话也同步知晓当前现实时间
+                if (grp && grp.timeAwareness && payload[0] && typeof payload[0].content === 'string') {
+                    payload[0].content += `\n【现实世界时间感知】：当前现实时间为 ${formatRealWorldTime(Date.now())}，请自然贴合此时段语境。`;
+                }
+
                 applyWorldbookDepthInjections(payload, wbResult.depthInjections);
                 return payload;
             };
             buildSharedCallPayload.__withGroupIsolation = true;
         }
+
+        // ================= 5. 群聊现实时间开关交互 =================
+        window.toggleGroupTimeAwarenessSwitch = function() {
+            const sw = document.getElementById('grp-cfg-time-awareness');
+            const tip = document.getElementById('grp-time-awareness-tip');
+            if (!sw) return;
+            const willEnable = !sw.classList.contains('active');
+            sw.classList.toggle('active', willEnable);
+            if (tip) {
+                tip.innerText = willEnable
+                    ? '已开启 · 群成员知晓当前现实时间与每条消息发送时刻'
+                    : '已关闭 · 群内成员不感知现实时间';
+            }
+        };
+
+        // ================= 6. 溯影 // 双重保险彻底清除本应用全部数据 =================
+        window.purgeAllDossierDataWithDoubleCheck = async function() {
+            // 第一重保险：明确风险告知
+            const step1 = confirm(
+                '【第一重确认 · 危险操作】\n\n' +
+                '即将彻底清除本应用的全部本地数据，包括：\n' +
+                '· 所有特工角色档案、单聊与群聊记录\n' +
+                '· 尺素历史存档、识海记忆库、世界书与面具\n' +
+                '· 接口配置、表情包、字体与自定义壁纸\n\n' +
+                '此操作不可撤销！如尚未备份，请先点「取消」并导出备份文件。\n' +
+                '确定要继续吗？'
+            );
+            if (!step1) return;
+
+            // 第二重保险：必须手动准确输入口令，彻底杜绝误触
+            const confirmCode = prompt(
+                '【第二重确认 · 最终锁定】\n\n' +
+                '为防止误删，请在下方输入「确认清空」四个字后点击确定：'
+            );
+            if (confirmCode === null) return;
+            if (confirmCode.trim() !== '确认清空') {
+                alert('口令不匹配，已安全中止清除操作，您的数据分毫未动。');
+                return;
+            }
+
+            const btn = document.getElementById('btn-repo-purge-all');
+            const oldText = btn ? btn.innerText : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '正在清零本地库...';
+            }
+
+            try {
+                // 1. 清空本应用专属 IndexedDB (DossierVaultDB)
+                if (typeof DossierDB !== 'undefined' && typeof DossierDB.importAllStores === 'function') {
+                    await DossierDB.importAllStores({}, true);
+                }
+
+                // 2. 仅清除属于本应用的 localStorage 键值，绝不影响同域名其他网页
+                const ownKeys = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && (k.startsWith('dossier_') || k === 'anniversary_origin')) {
+                        ownKeys.push(k);
+                    }
+                }
+                ownKeys.forEach(k => localStorage.removeItem(k));
+
+                alert('全部数据已安全清零，即将重新载入初始工作台。');
+                window.location.reload();
+            } catch (err) {
+                alert(`清除过程出现异常：${err.message}`);
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = oldText;
+                }
+            }
+        };
     })();
     </script>
 </body>
