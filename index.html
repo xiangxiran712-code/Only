@@ -25859,17 +25859,22 @@ ${blockedNote}
             return box;
         }
 
+        window.openDossierImageLightboxByUrl = function(imgUrl) {
+            if (!imgUrl || String(imgUrl).startsWith('[DB_REF]:')) return;
+            const box = ensureImageLightbox();
+            lightboxCurrentUrl = imgUrl;
+            const img = document.getElementById('dossier-lightbox-img');
+            if (img) img.src = imgUrl;
+            box.classList.add('active');
+        };
+
         window.openChatImageLightbox = function(msgId, e) {
             if (e) e.stopPropagation();
             if (isBatchSelectMode) return;
             const list = chatHistories[currentChatCharId] || [];
             const msg = list.find(m => m.id === msgId);
             if (!msg || !msg.imageUrl || msg.imageUrl.startsWith('[DB_REF]:')) return;
-            const box = ensureImageLightbox();
-            lightboxCurrentUrl = msg.imageUrl;
-            const img = document.getElementById('dossier-lightbox-img');
-            if (img) img.src = msg.imageUrl;
-            box.classList.add('active');
+            window.openDossierImageLightboxByUrl(msg.imageUrl);
         };
 
         window.closeChatImageLightbox = function() {
@@ -26939,14 +26944,11 @@ ${blockedNote}
 
         window.openTranscriptImagePreview = function(imgSrc) {
             if (!imgSrc) return;
-            let box = document.getElementById('dossier-img-lightbox');
-            if (!box) {
+            if (typeof window.openDossierImageLightboxByUrl === 'function') {
+                window.openDossierImageLightboxByUrl(imgSrc);
+            } else {
                 window.open(imgSrc);
-                return;
             }
-            const img = document.getElementById('dossier-lightbox-img');
-            if (img) img.src = imgSrc;
-            box.classList.add('active');
         };
 
         window.renderTranscriptReaderMessages = function() {
@@ -28023,11 +28025,11 @@ ${blockedNote}
             if (isGrpBatchMode || !currentGroupId) return;
             const msg = (groupHistories[currentGroupId] || []).find(m => m.id === msgId);
             if (!msg || !msg.imageUrl || msg.imageUrl.startsWith('[DB_REF]:')) return;
-            const box = document.getElementById('dossier-img-lightbox');
-            if (!box) { window.open(msg.imageUrl); return; }
-            const img = document.getElementById('dossier-lightbox-img');
-            if (img) img.src = msg.imageUrl;
-            box.classList.add('active');
+            if (typeof window.openDossierImageLightboxByUrl === 'function') {
+                window.openDossierImageLightboxByUrl(msg.imageUrl);
+            } else {
+                window.open(msg.imageUrl);
+            }
         };
 
         function renderGroupStickerGrid() {
@@ -28195,9 +28197,14 @@ ${blockedNote}
             renderGroupStream({ preserveScroll: true });
         };
 
+        const grpRuntimeAudioUrls = new Map();
+        let grpVoicePlayToken = 0;
+
         window.playGroupMessageVoice = function(msgId) {
             const msg = (groupHistories[currentGroupId] || []).find(m => m.id === msgId);
             if (!msg) return;
+
+            const myToken = ++grpVoicePlayToken;
             stopCurrentVoicePlay();
             const wrap = document.getElementById(`grp-voice-wrap-${msgId}`);
             if (wrap) wrap.classList.add('playing');
@@ -28205,43 +28212,105 @@ ${blockedNote}
             const audioObj = new Audio();
             currentAudioInstance = audioObj;
 
-            if (msg.audioDbKey) {
-                DossierDB.get(msg.audioDbKey).then(asset => {
-                    if (asset instanceof Blob) {
-                        audioObj.src = URL.createObjectURL(asset);
-                        audioObj.onended = () => stopCurrentVoicePlay();
-                        audioObj.onerror = () => stopCurrentVoicePlay();
-                        audioObj.play().catch(() => stopCurrentVoicePlay());
-                    } else {
-                        setTimeout(stopCurrentVoicePlay, (msg.duration || 2) * 1000);
-                    }
-                });
-                return;
-            }
+            const finishStop = () => {
+                if (myToken === grpVoicePlayToken) stopCurrentVoicePlay();
+            };
 
-            if (msg.role === 'target') {
+            const synthesizeAndCacheGroupVoice = () => {
                 const ttsKey = (appApiConfig.tts.apiKey || '').trim();
                 // 严格遵循：单聊填了专属声纹用专属，未填用接口通用声纹 ID
                 const voiceId = getCharVoiceIdWithFallback(msg.senderId);
                 if (!ttsKey || !voiceId) {
-                    setTimeout(stopCurrentVoicePlay, (msg.duration || 2) * 1000);
+                    setTimeout(finishStop, (msg.duration || 2) * 1000);
                     return;
                 }
                 fetchTtsAudioUrl(msg.text, voiceId, audioObj)
-                    .then(url => {
+                    .then(async url => {
+                        if (myToken !== grpVoicePlayToken) return;
+                        grpRuntimeAudioUrls.set(msg.id, url);
+
+                        // 将合成后的音频持久化落盘至 IndexedDB，后续重播彻底免费秒开
+                        if (String(url).startsWith('blob:')) {
+                            try {
+                                const blob = await fetch(url).then(r => r.blob());
+                                const dbKey = `grp_audio_${msg.id}`;
+                                await DossierDB.save(dbKey, blob);
+                                msg.audioDbKey = dbKey;
+                                msg.audioBlobUrl = null;
+                                saveGroupsToStorage();
+                            } catch (e) {}
+                        } else if (url) {
+                            msg.audioBlobUrl = url;
+                            saveGroupsToStorage();
+                        }
+
                         audioObj.src = url;
-                        audioObj.onended = () => stopCurrentVoicePlay();
-                        audioObj.onerror = () => stopCurrentVoicePlay();
+                        audioObj.onended = finishStop;
+                        audioObj.onerror = finishStop;
                         return audioObj.play();
                     })
                     .catch(err => {
-                        stopCurrentVoicePlay();
+                        finishStop();
                         if (err.message !== 'NO_CONFIG') alert(`「音律合成受阻」\n${err.message}`);
                     });
+            };
+
+            // 1. 优先命中本次会话已解冻的鲜活音频缓存
+            const liveUrl = grpRuntimeAudioUrls.get(msg.id)
+                || (msg.audioBlobUrl && !String(msg.audioBlobUrl).startsWith('blob:') ? msg.audioBlobUrl : null);
+            if (liveUrl) {
+                audioObj.src = liveUrl;
+                audioObj.onended = finishStop;
+                audioObj.onerror = () => {
+                    grpRuntimeAudioUrls.delete(msg.id);
+                    if (msg.role === 'target') {
+                        msg.audioBlobUrl = null;
+                        synthesizeAndCacheGroupVoice();
+                    } else {
+                        finishStop();
+                    }
+                };
+                audioObj.play().catch(finishStop);
                 return;
             }
 
-            setTimeout(stopCurrentVoicePlay, (msg.duration || 2) * 1000);
+            // 2. 命中 IndexedDB 永久音频缓存（含用户原声与已合成的群成员语音）
+            if (msg.audioDbKey) {
+                DossierDB.get(msg.audioDbKey).then(asset => {
+                    if (myToken !== grpVoicePlayToken) return;
+                    if (asset instanceof Blob) {
+                        const freshUrl = URL.createObjectURL(asset);
+                        grpRuntimeAudioUrls.set(msg.id, freshUrl);
+                        audioObj.src = freshUrl;
+                        audioObj.onended = finishStop;
+                        audioObj.onerror = finishStop;
+                        audioObj.play().catch(finishStop);
+                        return;
+                    }
+                    if (typeof asset === 'string' && asset) {
+                        grpRuntimeAudioUrls.set(msg.id, asset);
+                        audioObj.src = asset;
+                        audioObj.onended = finishStop;
+                        audioObj.onerror = finishStop;
+                        audioObj.play().catch(finishStop);
+                        return;
+                    }
+                    if (msg.role === 'target') synthesizeAndCacheGroupVoice();
+                    else setTimeout(finishStop, (msg.duration || 2) * 1000);
+                }).catch(() => {
+                    if (msg.role === 'target') synthesizeAndCacheGroupVoice();
+                    else finishStop();
+                });
+                return;
+            }
+
+            // 3. 首次合成并缓存
+            if (msg.role === 'target') {
+                synthesizeAndCacheGroupVoice();
+                return;
+            }
+
+            setTimeout(finishStop, (msg.duration || 2) * 1000);
         };
 
         // ================= 6. 拼手气群红包引擎（精确到分 · 严控领取份数） =================
@@ -32032,9 +32101,11 @@ ${snap.visibleText}
             syncOnlineChat: false,
             syncOnlineCount: 10,
             activeCharId: null,
+            visibleCount: 20,
             generatingChars: new Set(),
             abortControllers: new Map()
         };
+        const STORY_PAGE_SIZE = 20;
 
         let storySaveQueue = Promise.resolve();
         let pendingStoryBgData = '';
@@ -32874,6 +32945,7 @@ ${snap.visibleText}
             if (!currentChatCharId) return;
             await hydrateStoryData();
             storyState.activeCharId = currentChatCharId;
+            storyState.visibleCount = STORY_PAGE_SIZE;
             if (!storyState.histories[storyState.activeCharId]) {
                 storyState.histories[storyState.activeCharId] = [];
             }
@@ -32884,6 +32956,15 @@ ${snap.visibleText}
             syncStoryGenButtonUI(storyState.activeCharId);
             document.getElementById('view-story-chamber')?.classList.add('active');
             renderStoryStream();
+        };
+
+        window.loadEarlierStoryFloors = function() {
+            const cid = storyState.activeCharId;
+            if (!cid) return;
+            const total = (storyState.histories[cid] || []).length;
+            if (storyState.visibleCount >= total) return;
+            storyState.visibleCount = Math.min(total, storyState.visibleCount + STORY_PAGE_SIZE);
+            renderStoryStream({ anchorBottom: true });
         };
 
         window.closeOfflineStoryChamber = function() {
@@ -32922,6 +33003,7 @@ ${snap.visibleText}
             const cid = storyState.activeCharId;
             if (!host || !cid) return;
 
+            const prevScrollHeight = host.scrollHeight;
             const prevTop = host.scrollTop;
             const target = characterList.find(c => c.id === cid);
             const charName = target ? (target.chatConfig?.alias || target.name) : '角色';
@@ -32940,8 +33022,23 @@ ${snap.visibleText}
                 return;
             }
 
-            let floorIndex = 0;
-            list.forEach(msg => {
+            const limitCount = Math.max(STORY_PAGE_SIZE, storyState.visibleCount || STORY_PAGE_SIZE);
+            const visibleList = list.length > limitCount ? list.slice(-limitCount) : list;
+            const hiddenCount = list.length - visibleList.length;
+
+            if (hiddenCount > 0) {
+                const nextBatch = Math.min(STORY_PAGE_SIZE, hiddenCount);
+                const loadMoreWrap = document.createElement('div');
+                loadMoreWrap.className = 'chat-load-more-wrap';
+                loadMoreWrap.innerHTML = `
+                    <button type="button" class="chat-load-more-btn" onclick="loadEarlierStoryFloors()">
+                        ↑ 展阅更早剧情 · 本轮 ${nextBatch} 楼（余 ${hiddenCount} 楼）
+                    </button>`;
+                host.appendChild(loadMoreWrap);
+            }
+
+            let floorIndex = list.slice(0, hiddenCount).filter(m => m && m.type !== 'typing').length;
+            visibleList.forEach(msg => {
                 const isSelf = msg.role === 'self';
                 const isTyping = msg.type === 'typing';
                 const isStreaming = msg.type === 'streaming';
@@ -33002,9 +33099,16 @@ ${snap.visibleText}
                 host.appendChild(card);
             });
 
-            if (options.preserveScroll) host.scrollTop = prevTop;
-            else host.scrollTop = host.scrollHeight;
+            if (options.anchorBottom) {
+                const delta = host.scrollHeight - prevScrollHeight;
+                host.scrollTop = Math.max(0, prevTop + delta);
+            } else if (options.preserveScroll) {
+                host.scrollTop = prevTop;
+            } else {
+                host.scrollTop = host.scrollHeight;
+            }
         }
+                
 
         window.editStoryFloor = function(msgId) {
             const cid = storyState.activeCharId;
