@@ -11799,7 +11799,7 @@
                 <input type="number" class="editor-input" id="sp-entry-depth" min="0" max="99" value="2">
             </div>
             <div class="editor-field">
-                <label class="editor-label">CONTENT / 提示词正文（支持 代码小助手 与 姜喻柔）</label>
+                <label class="editor-label">CONTENT / 提示词正文（支持角色与主角酒馆双花括号宏）</label>
                 <textarea class="editor-textarea" id="sp-entry-content" style="min-height:130px;" placeholder="写入该预设模块的具体指令..."></textarea>
             </div>
             <div style="display:flex; gap:8px;">
@@ -15291,13 +15291,17 @@ ${stickerGuidance}
                 }
 
                 if (m.type === 'image') {
-                    messagesPayload.push({
-                        role: role,
-                        content: [
-                            { type: "text", text: `${timePrefix}请看这张图片里的具体画面内容并回应我：` },
-                            { type: "image_url", image_url: { url: m.imageUrl, detail: "auto" } }
-                        ]
-                    });
+                    if (m.imageUrl && !String(m.imageUrl).startsWith('[DB_REF]:')) {
+                        messagesPayload.push({
+                            role: role,
+                            content: [
+                                { type: "text", text: `${timePrefix}请看这张图片里的具体画面内容并回应我：` },
+                                { type: "image_url", image_url: { url: m.imageUrl, detail: "auto" } }
+                            ]
+                        });
+                    } else {
+                        messagesPayload.push({ role: role, content: `${timePrefix}[发送了一张图片]` });
+                    }
                 } else {
                     let textPayload = '';
                     if (m.type === 'voice') textPayload = `[发送了语音] "${m.text || ''}"`;
@@ -15342,13 +15346,17 @@ ${stickerGuidance}
                 const isClaude = lowerModel.includes('claude');
                 const isGemini = lowerModel.includes('gemini');
                 const isReasoning = /(^|[\/\-_])(o1|o3|o4|gpt-5)|reasoner|deepseek-r1|thinking|qwq/.test(lowerModel);
-                const configuredMax = parseInt(appApiConfig.llm.max_tokens) || 2048;
+                const rawMaxCfg = appApiConfig.llm.max_tokens;
+                const isUnlimitedMax = rawMaxCfg === 0 || rawMaxCfg === '0';
+                const configuredMax = isUnlimitedMax ? 0 : (parseInt(rawMaxCfg, 10) || 4096);
 
                 const requestBody = {
                     model: chosenModel,
-                    messages: safeMessages,
-                    max_tokens: (isGemini || isReasoning || isClaude) ? Math.max(4096, configuredMax) : configuredMax
+                    messages: safeMessages
                 };
+                if (!isUnlimitedMax) {
+                    requestBody.max_tokens = (isGemini || isReasoning || isClaude) ? Math.max(4096, configuredMax) : configuredMax;
+                }
 
                 if (isClaude) {
                     requestBody.temperature = Math.min(1.0, appApiConfig.llm.temperature ?? 0.85);
@@ -15660,6 +15668,7 @@ ${stickerGuidance}
             const contextCount = Math.max(1, Math.min(500, rawContext));
 
             target.chatConfig = {
+                ...(target.chatConfig || {}),
                 alias: aliasVal,
                 model: document.getElementById('cfg-char-model').value.trim(),
                 minBurst: Math.min(minBurst, maxBurst),
@@ -15936,6 +15945,7 @@ ${stickerGuidance}
         function saveCurrentAsApiPreset() {
             const name = prompt('为当前 API 配置命名方案 (例如: DeepSeek官方 / GPT主力)：');
             if (!name || !name.trim()) return;
+            syncFormToAppApiConfig();
 
             const presets = getSavedApiPresets();
             presets[name.trim()] = {
@@ -19808,12 +19818,16 @@ ${modeRules}
             const isClaude = lowerModel.includes('claude');
             const isGemini = lowerModel.includes('gemini');
             const isReasoning = /(^|[\/\-_])(o1|o3|o4|gpt-5)|reasoner|deepseek-r1|thinking|qwq/.test(lowerModel);
-            const configuredMax = parseInt(appApiConfig.llm.max_tokens) || 2048;
-            const finalMaxTokens = (isGemini || isReasoning || isClaude)
-                ? Math.max(4096, configuredMax)
-                : Math.max(minTok, configuredMax);
+            const rawMaxCfg = appApiConfig.llm.max_tokens;
+            const isUnlimitedMax = rawMaxCfg === 0 || rawMaxCfg === '0';
+            const configuredMax = isUnlimitedMax ? 0 : (parseInt(rawMaxCfg, 10) || 4096);
 
-            const body = { model: chosenModel, messages: safeMessages, max_tokens: finalMaxTokens };
+            const body = { model: chosenModel, messages: safeMessages };
+            if (!isUnlimitedMax) {
+                body.max_tokens = (isGemini || isReasoning || isClaude)
+                    ? Math.max(4096, configuredMax)
+                    : Math.max(minTok, configuredMax);
+            }
             if (isClaude) {
                 body.temperature = Math.min(1.0, appApiConfig.llm.temperature ?? 0.85);
             } else if (isGemini) {
@@ -20752,12 +20766,15 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
             const isClaude = lowerModel.includes('claude');
             const isGemini = lowerModel.includes('gemini');
             const isReasoning = /(^|[\/\-_])(o1|o3|o4|gpt-5)|reasoner|deepseek-r1|thinking|qwq/.test(lowerModel);
-            const configuredMax = parseInt(appApiConfig.llm.max_tokens) || 2048;
-            const finalMaxTokens = (isGemini || isReasoning || isClaude)
-                ? Math.max(4096, configuredMax)
-                : Math.max(minTok, configuredMax);
+            const rawMaxCfg = appApiConfig.llm.max_tokens;
+            const isUnlimitedMax = rawMaxCfg === 0 || rawMaxCfg === '0';
+            const configuredMax = isUnlimitedMax ? 0 : (parseInt(rawMaxCfg, 10) || 4096);
+            const finalMaxTokens = isUnlimitedMax
+                ? 0
+                : ((isGemini || isReasoning || isClaude) ? Math.max(4096, configuredMax) : Math.max(minTok, configuredMax));
 
-            const body = { model: chosenModel, messages: safeMessages, max_tokens: finalMaxTokens };
+            const body = { model: chosenModel, messages: safeMessages };
+            if (!isUnlimitedMax) body.max_tokens = finalMaxTokens;
             if (isClaude) {
                 body.temperature = Math.min(1.0, appApiConfig.llm.temperature ?? 0.85);
             } else if (isGemini) {
@@ -20787,9 +20804,13 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
 
             // 400 兼容：先尝试剥离采样参数，再尝试剥离图片纯文本重连
             if (resp.status === 400) {
-                resp = await sendReq({ model: chosenModel, messages: safeMessages, max_tokens: finalMaxTokens });
+                const retryMin = { model: chosenModel, messages: safeMessages };
+                if (!isUnlimitedMax) retryMin.max_tokens = finalMaxTokens;
+                resp = await sendReq(retryMin);
                 if (resp.status === 400) {
-                    resp = await sendReq({ model: chosenModel, messages: buildTextOnlyMsgs(), max_tokens: finalMaxTokens });
+                    const retryText = { model: chosenModel, messages: buildTextOnlyMsgs() };
+                    if (!isUnlimitedMax) retryText.max_tokens = finalMaxTokens;
+                    resp = await sendReq(retryText);
                 }
             }
 
@@ -24342,6 +24363,7 @@ ${blockedNote}
             const finalVm = rawVm === LOCAL_MEDIA_TOKEN ? pendingMediaValues.videoMedia : rawVm;
 
             target.chatConfig = {
+                ...(target.chatConfig || {}),
                 alias: aliasVal,
                 model: document.getElementById('cfg-char-model').value.trim(),
                 minBurst: Math.min(minBurst, maxBurst),
@@ -25476,14 +25498,141 @@ ${blockedNote}
             return { bytes, count };
         };
 
+        // 辅助：安全将备份里的 DataURL 还原为 Blob（防大文件与格式异常）
+        async function restoreSerializedBlobValue(val) {
+            if (val && typeof val === 'object' && val.__dossierBlob && typeof val.dataUrl === 'string') {
+                try {
+                    const resp = await fetch(val.dataUrl);
+                    return await resp.blob();
+                } catch (err) {
+                    try {
+                        const parts = val.dataUrl.split(',');
+                        const mime = parts[0].match(/:(.*?);/)?.[1] || 'application/octet-stream';
+                        const bin = atob(parts[1] || '');
+                        const arr = new Uint8Array(bin.length);
+                        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                        return new Blob([arr], { type: mime });
+                    } catch (e2) {
+                        return null;
+                    }
+                }
+            }
+            return val;
+        }
+
+        // 辅助：按 id 去重合并对象数组（保留现有优先，补入备份新增项）
+        function mergeArrayById(existingArr, incomingArr) {
+            const cur = Array.isArray(existingArr) ? [...existingArr] : [];
+            const inc = Array.isArray(incomingArr) ? incomingArr : [];
+            const seen = new Set(cur.map(item => item && item.id).filter(Boolean));
+            inc.forEach(item => {
+                if (!item) return;
+                if (item.id) {
+                    if (!seen.has(item.id)) {
+                        seen.add(item.id);
+                        cur.push(item);
+                    }
+                } else {
+                    cur.push(item);
+                }
+            });
+            return cur;
+        }
+
+        // 辅助：按角色/群 ID 深度合并聊天流、记忆库、线下剧情（逐条按 id 去重并按时刻排序）
+        function mergeHistoryMapById(existingMap, incomingMap) {
+            const curMap = (existingMap && typeof existingMap === 'object') ? { ...existingMap } : {};
+            const incMap = (incomingMap && typeof incomingMap === 'object') ? incomingMap : {};
+            const allKeys = new Set([...Object.keys(curMap), ...Object.keys(incMap)]);
+            const result = {};
+
+            const getTs = (m) => {
+                if (!m) return 0;
+                if (Number.isFinite(Number(m.timestamp))) return Number(m.timestamp);
+                if (typeof m.id === 'string') {
+                    const hit = m.id.match(/(\d{13})/);
+                    if (hit) return parseInt(hit[1], 10);
+                }
+                return 0;
+            };
+
+            allKeys.forEach(k => {
+                const listA = Array.isArray(curMap[k]) ? curMap[k] : [];
+                const listB = Array.isArray(incMap[k]) ? incMap[k] : [];
+                const merged = mergeArrayById(listA, listB);
+                merged.sort((a, b) => getTs(a) - getTs(b));
+                result[k] = merged;
+            });
+            return result;
+        }
+
+        // 核心：按数据类型执行真正的无损深度合并
+        function deepMergeDossierKeyValue(key, existingVal, incomingVal) {
+            if (existingVal === null || existingVal === undefined) return incomingVal;
+            if (incomingVal === null || incomingVal === undefined) return existingVal;
+
+            const cur = parseIfJsonString(existingVal);
+            const inc = parseIfJsonString(incomingVal);
+
+            // 1. 按 id 合并的集合表
+            if ([
+                'dossier_characters',
+                'dossier_persona_repository',
+                'dossier_worldbook_entries',
+                'dossier_stickers',
+                'dossier_transcript_index',
+                'dossier_group_list',
+                'dossier_yuewei_library',
+                'dossier_story_presets',
+                'dossier_story_regexes'
+            ].includes(key)) {
+                return mergeArrayById(cur, inc);
+            }
+
+            // 2. 字符串数组并集（世界书目录、置顶角色、分组等）
+            if (key === 'dossier_worldbook_folders') {
+                return Array.from(new Set([...(Array.isArray(cur) ? cur : []), ...(Array.isArray(inc) ? inc : [])]));
+            }
+
+            // 3. 按对象分桶的消息/记忆/剧情记录表
+            if ([
+                'dossier_chat_histories',
+                'dossier_memory_vault',
+                'dossier_group_histories',
+                'dossier_story_histories'
+            ].includes(key)) {
+                return mergeHistoryMapById(cur, inc);
+            }
+
+            // 4. 气泡美化（保留当前全局，合并各角色专属配置）
+            if (key === 'dossier_bubble_themes' && typeof cur === 'object' && typeof inc === 'object') {
+                return {
+                    global: cur.global || inc.global,
+                    perChar: { ...(inc.perChar || {}), ...(cur.perChar || {}) }
+                };
+            }
+
+            // 5. 线下剧情专属视觉（保留当前角色已设，补入备份中其他角色）
+            if (key === 'dossier_story_visuals' && typeof cur === 'object' && typeof inc === 'object') {
+                return { ...inc, ...cur };
+            }
+
+            // 6. 其他键（壁纸、头像、语音、API配置等）：增量合并默认保留现有，不覆写用户当前设置
+            return cur;
+        }
+
+        // 分片流式导出：等待异步队列落盘 + 防大文件 JSON.stringify 崩内存
         exportAllDossierData = async function() {
             const btn = document.getElementById('btn-repo-export');
             const oldText = btn ? btn.innerText : '';
             if (btn) {
                 btn.disabled = true;
-                btn.innerText = '正在打包全量数据...';
+                btn.innerText = '正在同步并打包全量数据...';
             }
             try {
+                // 等待正在进行中的落盘队列完成，避免漏掉刚发出的数据
+                await new Promise(r => setTimeout(r, 120));
+
                 const lsSnapshot = {};
                 for (let i = 0; i < localStorage.length; i++) {
                     const k = localStorage.key(i);
@@ -25492,14 +25641,30 @@ ${blockedNote}
                     }
                 }
                 const idbSnapshot = await DossierDB.exportAllStores();
-                const backupPayload = {
-                    format: 'DOSSIER_FULL_BACKUP',
-                    version: 1,
-                    exportedAt: new Date().toISOString(),
-                    localStorage: lsSnapshot,
-                    indexedDB: idbSnapshot
-                };
-                const blob = new Blob([JSON.stringify(backupPayload)], { type: 'application/json;charset=utf-8' });
+
+                // 使用分片数组组装 Blob，避免视频/大量原图触发单字符串内存上限
+                const parts = [
+                    '{"format":"DOSSIER_FULL_BACKUP","version":2,"exportedAt":',
+                    JSON.stringify(new Date().toISOString()),
+                    ',"localStorage":',
+                    JSON.stringify(lsSnapshot),
+                    ',"indexedDB":{'
+                ];
+
+                const storeNames = Object.keys(idbSnapshot);
+                storeNames.forEach((sName, sIdx) => {
+                    if (sIdx > 0) parts.push(',');
+                    parts.push(JSON.stringify(sName), ':[');
+                    const items = Array.isArray(idbSnapshot[sName]) ? idbSnapshot[sName] : [];
+                    items.forEach((item, iIdx) => {
+                        if (iIdx > 0) parts.push(',');
+                        parts.push(JSON.stringify(item));
+                    });
+                    parts.push(']');
+                });
+                parts.push('}}');
+
+                const blob = new Blob(parts, { type: 'application/json;charset=utf-8' });
                 const url = URL.createObjectURL(blob);
                 const now = new Date();
                 const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
@@ -25509,7 +25674,7 @@ ${blockedNote}
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                setTimeout(() => URL.revokeObjectURL(url), 8000);
             } catch (err) {
                 alert(`导出失败：${err.message}`);
             } finally {
@@ -25520,6 +25685,7 @@ ${blockedNote}
             }
         };
 
+        // 覆盖还原 + 真正深度增量合并
         handleRepositoryImportFile = async function(e) {
             const file = e.target.files[0];
             e.target.value = '';
@@ -25539,26 +25705,78 @@ ${blockedNote}
                 const ownLsEntries = parsed.localStorage && typeof parsed.localStorage === 'object'
                     ? Object.entries(parsed.localStorage).filter(([k, v]) => isOwnDossierLsKey(k) && typeof v === 'string')
                     : [];
+
                 let idbItemsCount = 0;
-                if (parsed.indexedDB) {
+                const hasValidIdbData = Boolean(
+                    parsed.indexedDB &&
+                    typeof parsed.indexedDB === 'object' &&
+                    Object.values(parsed.indexedDB).some(arr => Array.isArray(arr) && arr.length > 0)
+                );
+                if (parsed.indexedDB && typeof parsed.indexedDB === 'object') {
                     Object.values(parsed.indexedDB).forEach(arr => {
                         if (Array.isArray(arr)) idbItemsCount += arr.length;
                     });
                 }
-                const modeDesc = repositoryImportMode === 'overwrite'
-                    ? '【覆盖还原】仅重置本应用数据并恢复此备份（绝不影响同域名其他网页）'
-                    : '【增量合并】保留现有数据并补入/更新此备份条目';
+
+                if (ownLsEntries.length === 0 && idbItemsCount === 0) {
+                    throw new Error('备份文件为空，已安全中止导入，现有数据未受影响。');
+                }
+
+                const isOverwrite = repositoryImportMode === 'overwrite';
+                const modeDesc = isOverwrite
+                    ? '【覆盖还原】仅重置本应用数据并完整恢复此备份（绝不影响同域名其他网页）'
+                    : '【深度增量合并】保留现有全部角色、聊天、记忆、世界书、群聊与线下剧情，仅补入备份中的新增条目';
                 const exportTime = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('zh-CN') : '未知时间';
 
-                if (!confirm(`确认导入备份文件？\n\n备份时刻：${exportTime}\n包含数据：档案设置 ${ownLsEntries.length} 项，媒体图库 ${idbItemsCount} 项\n模式：${modeDesc}`)) {
+                if (!confirm(`确认导入备份文件？\n\n备份时刻：${exportTime}\n包含数据：档案设置 ${ownLsEntries.length} 项，数据库记录 ${idbItemsCount} 项\n模式：${modeDesc}`)) {
                     return;
                 }
-                if (btn) btn.innerText = '正在写入恢复数据...';
-                const isOverwrite = repositoryImportMode === 'overwrite';
 
+                if (btn) btn.innerText = isOverwrite ? '正在覆盖还原数据...' : '正在深度合并数据...';
+
+                // 1. 处理 IndexedDB 仓库
                 if (parsed.indexedDB && typeof parsed.indexedDB === 'object') {
-                    await DossierDB.importAllStores(parsed.indexedDB, isOverwrite);
+                    if (!DossierDB.instance) await DossierDB.init();
+                    const existingStores = Array.from(DossierDB.instance.objectStoreNames || []);
+
+                    for (const sName of existingStores) {
+                        const incomingItems = Array.isArray(parsed.indexedDB[sName]) ? parsed.indexedDB[sName] : [];
+
+                        if (isOverwrite) {
+                            // 仅当备份包含有效 IDB 数据（或确为旧版纯 LS 备份）时才清空并写入
+                            const prepared = [];
+                            for (const item of incomingItems) {
+                                if (!item || item.key === undefined) continue;
+                                const restoredVal = await restoreSerializedBlobValue(item.value);
+                                if (restoredVal !== null) {
+                                    prepared.push({ key: item.key, value: restoredVal });
+                                }
+                            }
+                            if (hasValidIdbData || ownLsEntries.length > 0) {
+                                await new Promise((resolve, reject) => {
+                                    const tx = DossierDB.instance.transaction(sName, 'readwrite');
+                                    const store = tx.objectStore(sName);
+                                    store.clear();
+                                    prepared.forEach(p => store.put(p.value, p.key));
+                                    tx.oncomplete = () => resolve(true);
+                                    tx.onerror = () => reject(tx.error || new Error('数据库覆盖写入失败'));
+                                });
+                            }
+                        } else {
+                            // 真正的深度合并：逐 key 读取现有值，聚合表按 ID/时间合并，独立媒体缺则补入
+                            for (const item of incomingItems) {
+                                if (!item || item.key === undefined) continue;
+                                const restoredVal = await restoreSerializedBlobValue(item.value);
+                                if (restoredVal === null) continue;
+                                const currentVal = await DossierDB.get(item.key);
+                                const mergedVal = deepMergeDossierKeyValue(String(item.key), currentVal, restoredVal);
+                                await DossierDB.save(item.key, mergedVal);
+                            }
+                        }
+                    }
                 }
+
+                // 2. 处理 localStorage（严格限定本应用键名）
                 if (isOverwrite) {
                     const toRemove = [];
                     for (let i = 0; i < localStorage.length; i++) {
@@ -25567,22 +25785,50 @@ ${blockedNote}
                     }
                     toRemove.forEach(k => localStorage.removeItem(k));
                 }
+
                 for (const [k, v] of ownLsEntries) {
                     if (IDB_PRIMARY_KEYS.has(k)) {
-                        const alreadyInDb = await DossierDB.get(k);
-                        if (!alreadyInDb) await DossierDB.save(k, parseIfJsonString(v));
+                        const currentInDb = await DossierDB.get(k);
+                        if (isOverwrite) {
+                            if (!currentInDb) await DossierDB.save(k, parseIfJsonString(v));
+                        } else {
+                            const merged = deepMergeDossierKeyValue(k, currentInDb, parseIfJsonString(v));
+                            await DossierDB.save(k, merged);
+                        }
                         if (SMALL_MIRROR_KEYS.has(k)) {
-                            try { localStorage.setItem(k, v); } catch (err) {}
+                            const finalMirror = await DossierDB.get(k);
+                            try { localStorage.setItem(k, typeof finalMirror === 'string' ? finalMirror : JSON.stringify(finalMirror)); } catch (err) {}
                         }
                         continue;
                     }
+
+                    if (!isOverwrite) {
+                        const existingLs = localStorage.getItem(k);
+                        if (existingLs !== null) {
+                            // 对分组、API 方案、置顶角色等数组/字典型小配置执行安全合并
+                            if (k === 'dossier_sectors' || k === 'dossier_memory_pinned_chars') {
+                                try {
+                                    const mergedArr = Array.from(new Set([...JSON.parse(existingLs), ...JSON.parse(v)]));
+                                    localStorage.setItem(k, JSON.stringify(mergedArr));
+                                } catch (err) {}
+                            } else if (k === 'dossier_api_presets') {
+                                try {
+                                    const mergedObj = { ...JSON.parse(v), ...JSON.parse(existingLs) };
+                                    localStorage.setItem(k, JSON.stringify(mergedObj));
+                                } catch (err) {}
+                            }
+                            continue;
+                        }
+                    }
+
                     try {
                         localStorage.setItem(k, v);
                     } catch (lsErr) {
                         await DossierDB.save(k, parseIfJsonString(v));
                     }
                 }
-                alert('数据已全部还原完毕！即将刷新工作台。');
+
+                alert(isOverwrite ? '数据已完整覆盖还原！即将刷新工作台。' : '增量合并已完成（现有数据已妥善保留）！即将刷新工作台。');
                 window.location.reload();
             } catch (err) {
                 alert(`导入受阻：${err.message}`);
@@ -25945,6 +26191,45 @@ ${blockedNote}
             await DossierDB.delete(`char_avatar_${id}`);
             await DossierDB.delete(`char_chatbg_${id}`);
             await DossierDB.delete(`char_videomedia_${id}`);
+            await DossierDB.delete(`story_bg_${id}`);
+
+            // 同步清理记忆库、专属气泡、面具/世界书绑定与置顶记录，杜绝僵尸数据
+            if (typeof memoryVault === 'object' && memoryVault[id]) {
+                delete memoryVault[id];
+                if (typeof saveMemoryVault === 'function') saveMemoryVault();
+            }
+            if (typeof bubbleThemeStore === 'object' && bubbleThemeStore.perChar && bubbleThemeStore.perChar[id]) {
+                delete bubbleThemeStore.perChar[id];
+                if (typeof saveBubbleThemeStore === 'function') await saveBubbleThemeStore();
+            }
+            if (Array.isArray(personaList)) {
+                personaList.forEach(p => {
+                    if (Array.isArray(p.boundChars)) p.boundChars = p.boundChars.filter(cid => cid !== id);
+                });
+                if (typeof savePersonaToStorage === 'function') await savePersonaToStorage();
+            }
+            if (Array.isArray(worldEntries)) {
+                worldEntries.forEach(w => {
+                    if (Array.isArray(w.boundChars)) w.boundChars = w.boundChars.filter(cid => cid !== id);
+                });
+                if (typeof saveWorldEntriesToStorage === 'function') await saveWorldEntriesToStorage();
+            }
+            if (Array.isArray(pinnedMemoryCharIds) && pinnedMemoryCharIds.includes(id)) {
+                pinnedMemoryCharIds = pinnedMemoryCharIds.filter(cid => cid !== id);
+                if (typeof savePinnedMemoryChars === 'function') savePinnedMemoryChars();
+            }
+            try {
+                const stHist = await DossierDB.get('dossier_story_histories');
+                if (stHist && typeof stHist === 'object' && stHist[id]) {
+                    delete stHist[id];
+                    await DossierDB.save('dossier_story_histories', stHist);
+                }
+                const stVis = await DossierDB.get('dossier_story_visuals');
+                if (stVis && typeof stVis === 'object' && stVis[id]) {
+                    delete stVis[id];
+                    await DossierDB.save('dossier_story_visuals', stVis);
+                }
+            } catch (e) {}
 
             characterList = characterList.filter(c => c.id !== id);
             if (activeCharIndex >= characterList.length) {
@@ -29112,13 +29397,17 @@ ${voiceRuleLine}${stickerRuleLine}
                 const isClaude = lowerModel.includes('claude');
                 const isGemini = lowerModel.includes('gemini');
                 const isReasoning = /(^|[\/\-_])(o1|o3|o4|gpt-5)|reasoner|deepseek-r1|thinking|qwq/.test(lowerModel);
-                const configuredMax = parseInt(appApiConfig.llm.max_tokens) || 2048;
+                const rawMaxCfg = appApiConfig.llm.max_tokens;
+                const isUnlimitedMax = rawMaxCfg === 0 || rawMaxCfg === '0';
+                const configuredMax = isUnlimitedMax ? 0 : (parseInt(rawMaxCfg, 10) || 4096);
 
                 const reqBody = {
                     model: chosenModel,
-                    messages: safeMessages,
-                    max_tokens: (isGemini || isReasoning || isClaude) ? Math.max(4096, configuredMax) : configuredMax
+                    messages: safeMessages
                 };
+                if (!isUnlimitedMax) {
+                    reqBody.max_tokens = (isGemini || isReasoning || isClaude) ? Math.max(4096, configuredMax) : configuredMax;
+                }
                 if (isClaude) reqBody.temperature = Math.min(1.0, appApiConfig.llm.temperature ?? 0.85);
                 else if (isGemini) {
                     reqBody.temperature = appApiConfig.llm.temperature ?? 0.85;
@@ -29548,6 +29837,7 @@ ${voiceRuleLine}${stickerRuleLine}
             btn.disabled = true;
             btn.innerText = '正在凝练群聊记忆中...';
 
+            window.__storyModeInternalReq = (window.__storyModeInternalReq || 0) + 1;
             try {
                 const summaryText = await callLlmSimpleForVoice(chosenModel, [
                     { role: 'system', content: customPrompt },
@@ -29566,6 +29856,7 @@ ${voiceRuleLine}${stickerRuleLine}
             } catch (err) {
                 alert(`群聊总结受阻：${err.message}`);
             } finally {
+                window.__storyModeInternalReq = Math.max(0, (window.__storyModeInternalReq || 1) - 1);
                 btn.disabled = false;
                 btn.innerText = oldBtnText;
             }
@@ -29744,7 +30035,7 @@ ${voiceRuleLine}${stickerRuleLine}
         const _origBuildMemPrompt = buildActiveMemoryPrompt;
         buildActiveMemoryPrompt = function(charId, historyList = []) {
             const baseMem = _origBuildMemPrompt(charId, historyList);
-            if (window.__inGroupAiRequest) return baseMem;
+            if (window.__inGroupAiRequest || window.__storyModeInternalReq > 0) return baseMem;
             if (typeof voiceCallState !== 'undefined' && voiceCallState.active) return baseMem;
             if (typeof videoCallState !== 'undefined' && videoCallState.active) return baseMem;
 
@@ -30264,12 +30555,16 @@ ${modeRules}
             const isClaude = lowerModel.includes('claude');
             const isGemini = lowerModel.includes('gemini');
             const isReasoning = /(^|[\/\-_])(o1|o3|o4|gpt-5)|reasoner|deepseek-r1|thinking|qwq/.test(lowerModel);
-            const configuredMax = parseInt(appApiConfig.llm.max_tokens) || 2048;
-            const finalMax = (isGemini || isReasoning || isClaude)
-                ? Math.max(4096, configuredMax)
-                : Math.max(minTokens, configuredMax);
+            const rawMaxCfg = appApiConfig.llm.max_tokens;
+            const isUnlimitedMax = rawMaxCfg === 0 || rawMaxCfg === '0';
+            const configuredMax = isUnlimitedMax ? 0 : (parseInt(rawMaxCfg, 10) || 4096);
 
-            const body = { model: chosenModel, messages: messagesPayload, max_tokens: finalMax };
+            const body = { model: chosenModel, messages: messagesPayload };
+            if (!isUnlimitedMax) {
+                body.max_tokens = (isGemini || isReasoning || isClaude)
+                    ? Math.max(4096, configuredMax)
+                    : Math.max(minTokens, configuredMax);
+            }
             if (isClaude) {
                 body.temperature = Math.min(1.0, appApiConfig.llm.temperature ?? 0.88);
             } else if (isGemini) {
@@ -31302,10 +31597,19 @@ ${prevTail ? `【上一章结尾衔接】：\n…${prevTail}` : ''}
             };
         }
 
-        function buildCoReadingPromptBlock() {
+        function buildCoReadingPromptBlock(reqPayload) {
             const readerActive = document.getElementById('yw-reader-view')?.classList.contains('active');
             if (!readerActive || !ywState.companionCharId) return '';
             if (currentChatCharId !== ywState.companionCharId) return '';
+            if (window.__inGroupAiRequest || window.__storyModeInternalReq > 0) return '';
+            if (typeof voiceCallState !== 'undefined' && voiceCallState.active) return '';
+            if (typeof videoCallState !== 'undefined' && videoCallState.active) return '';
+
+            // 校验系统提示词确为当前共读角色，彻底杜绝后台其他角色主动寻访时误读共读画面
+            const compChar = characterList.find(c => c.id === ywState.companionCharId);
+            const firstSys = Array.isArray(reqPayload?.messages) ? String(reqPayload.messages[0]?.content || '') : '';
+            if (compChar && firstSys && !firstSys.includes(compChar.name)) return '';
+            if (firstSys.includes('自主寻访决策任务')) return '';
 
             const snap = getCurrentVisiblePageSnapshot();
             if (!snap || !snap.visibleText) return '';
@@ -31335,9 +31639,9 @@ ${snap.visibleText}
                         init && typeof init.body === 'string' &&
                         init.body.trim().startsWith('{')
                     ) {
-                        const coReadBlock = buildCoReadingPromptBlock();
+                        const payload = JSON.parse(init.body);
+                        const coReadBlock = buildCoReadingPromptBlock(payload);
                         if (coReadBlock) {
-                            const payload = JSON.parse(init.body);
                             if (payload && Array.isArray(payload.messages) && payload.messages.length > 0) {
                                 const cloned = payload.messages.map(m => ({ ...m }));
                                 const sysIdx = cloned.findIndex(m => m && m.role === 'system');
@@ -32093,9 +32397,18 @@ ${snap.visibleText}
             return s.replace(/\x00INL(\d+)\x00/g, (_, idx) => tokens[parseInt(idx, 10)] || '');
         }
 
-        // 将 HTML 块级容器（支持嵌套 <div>/<details>/<table> 等）与 <style> / 代码块独立提取，防止被 Markdown 分段破坏
+        // 将 HTML 块级容器（支持嵌套 <div>/<details>/<table> 等）与 <style> / 代码块独立提取，递归还原防乱码
         function renderStoryRichBody(rawText, msgRole, charName, userName, msgId = '') {
             let src = applyStoryRegexRules(rawText, 'display', msgRole, charName, userName);
+
+            // 若开启了隐藏思维链，流式输出中途尚未闭合的 <think>... 也同步折叠，避免思维链裸奔闪现
+            if (storyState.regexEnabled && msgRole !== 'self') {
+                const hasThinkStripper = (storyState.regexes || []).some(r => r && r.enabled !== false && /<think>/i.test(r.findRegex || ''));
+                if (hasThinkStripper) {
+                    src = String(src || '').replace(/<think>[\s\S]*$/i, '').trim();
+                }
+            }
+
             src = String(src || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
             if (!src) return '<p>（空白楼层）</p>';
 
@@ -32114,17 +32427,19 @@ ${snap.visibleText}
                 return putBlock(`<pre><code${cls}>${escStoryHtml(code.replace(/\n$/, ''))}</code></pre>`);
             });
 
-            // 2. 提取并作用域隔离 <style>...</style>（兼容酒馆 HTML 状态栏美化卡片，绝不污染外部界面）
+            // 2. 提取并作用域隔离 <style>...</style>（兼容 :root 与 body 选择器，绝不污染外部界面）
             const cardScopeSel = msgId ? `#story-body-${msgId}` : '.story-card-body';
             src = src.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (_, cssInner) => {
-                const safeCss = String(cssInner || '').replace(/@import[\s\S]*?;/gi, '');
+                const safeCss = String(cssInner || '')
+                    .replace(/@import[\s\S]*?;/gi, '')
+                    .replace(/(^|[,}\s])(:root|html|body)(?=[\s,{:.#\[])/gi, `$1${cardScopeSel}`);
                 const scoped = typeof scopeCustomBubbleCss === 'function'
                     ? scopeCustomBubbleCss(safeCss, cardScopeSel)
                     : safeCss;
                 return putBlock(`<style>${scoped}</style>`);
             });
 
-            // 3. 提取顶层块级 HTML（精确配对嵌套同标签，例如 <div><div>...</div></div> 或 <details>...</details>）
+            // 3. 提取顶层块级 HTML（精确配对嵌套同标签）
             const openTagRe = new RegExp(`^<(${BLOCK_HTML_TAG_NAMES})(?:\\s[^<>]*)?>`, 'i');
             let extracted = '';
             let cursor = 0;
@@ -32153,7 +32468,6 @@ ${snap.visibleText}
                     continue;
                 }
 
-                // 寻找匹配的闭合标签 </tagName>
                 const pairRe = new RegExp(`<(\\/?)${tagName}(?:\\s[^<>]*)?>`, 'gi');
                 pairRe.lastIndex = mOpen[0].length;
                 let depth = 1;
@@ -32173,13 +32487,12 @@ ${snap.visibleText}
                     extracted += putBlock(`<div class="story-html-block">${htmlChunk}</div>`);
                     cursor = ltPos + endIdx;
                 } else {
-                    // 未闭合标签（例如流式输出中途），尽量作为纯 HTML 容错渲染而不吞字
                     extracted += mOpen[0];
                     cursor = ltPos + mOpen[0].length;
                 }
             }
 
-            // 4. 逐行解析 Markdown 块级语法（标题 / 引用 / 分割线 / 有序无序列表 / 表格 / 段落）
+            // 4. 逐行解析 Markdown 块级语法
             const lines = extracted.split('\n');
             const outParts = [];
             let i = 0;
@@ -32190,7 +32503,6 @@ ${snap.visibleText}
 
                 if (!trimmed) { i++; continue; }
 
-                // 占位块还原
                 const blkMatch = trimmed.match(/^@@ST_BLK_(\d+)@@$/);
                 if (blkMatch) {
                     outParts.push(blocks[parseInt(blkMatch[1], 10)] || '');
@@ -32198,14 +32510,12 @@ ${snap.visibleText}
                     continue;
                 }
 
-                // 分割线 --- / *** / ___
                 if (/^(?:[-*_]\s*){3,}$/.test(trimmed)) {
                     outParts.push('<hr class="story-md-hr">');
                     i++;
                     continue;
                 }
 
-                // 标题 # ~ ######
                 const hMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
                 if (hMatch) {
                     const lvl = Math.min(4, hMatch[1].length);
@@ -32214,7 +32524,6 @@ ${snap.visibleText}
                     continue;
                 }
 
-                // 引用块 > ...
                 if (/^>\s?/.test(trimmed)) {
                     const qLines = [];
                     while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
@@ -32225,7 +32534,6 @@ ${snap.visibleText}
                     continue;
                 }
 
-                // 无序列表 - / * / +
                 if (/^[-*+]\s+/.test(trimmed)) {
                     const items = [];
                     while (i < lines.length && /^[-*+]\s+/.test(lines[i].trim())) {
@@ -32236,7 +32544,6 @@ ${snap.visibleText}
                     continue;
                 }
 
-                // 有序列表 1. 2.
                 if (/^\d+\.\s+/.test(trimmed)) {
                     const items = [];
                     while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
@@ -32247,7 +32554,6 @@ ${snap.visibleText}
                     continue;
                 }
 
-                // Markdown 表格
                 if (trimmed.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
                     const parseRow = (rowStr) => rowStr.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
                     const headers = parseRow(lines[i]);
@@ -32263,14 +32569,18 @@ ${snap.visibleText}
                     continue;
                 }
 
-                // 普通长文段落（含行内 Markdown + 行内 HTML + 嵌入块还原）
                 let paraHtml = renderInlineMarkdownWithHtml(trimmed);
                 paraHtml = paraHtml.replace(/@@ST_BLK_(\d+)@@/g, (_, idx) => blocks[parseInt(idx, 10)] || '');
                 outParts.push(`<p>${paraHtml}</p>`);
                 i++;
             }
 
-            return outParts.join('') || '<p>（空白楼层）</p>';
+            // 5. 递归还原嵌套块（根治 <div> 内含 <style> 或代码块时吐出 @@ST_BLK_0@@）
+            let finalHtml = outParts.join('');
+            for (let pass = 0; pass < 4 && /@@ST_BLK_\d+@@/.test(finalHtml); pass++) {
+                finalHtml = finalHtml.replace(/@@ST_BLK_(\d+)@@/g, (_, idx) => blocks[parseInt(idx, 10)] || '');
+            }
+            return finalHtml || '<p>（空白楼层）</p>';
         }
 
         // ================= 数据水合与存盘 =================
@@ -32698,6 +33008,7 @@ ${snap.visibleText}
 
         window.editStoryFloor = function(msgId) {
             const cid = storyState.activeCharId;
+            if (storyState.generatingChars.has(cid)) return alert('当前正在生成剧情，请先点击右下角停止按钮后再润笔。');
             const list = storyState.histories[cid] || [];
             const msg = list.find(m => m.id === msgId);
             const bodyEl = document.getElementById(`story-body-${msgId}`);
@@ -32737,6 +33048,7 @@ ${snap.visibleText}
 
         window.rewindStoryToFloor = function(msgId) {
             const cid = storyState.activeCharId;
+            if (storyState.generatingChars.has(cid)) return alert('当前正在生成剧情，请等待完成或先点击停止按钮。');
             const list = storyState.histories[cid] || [];
             const idx = list.findIndex(m => m.id === msgId);
             if (idx === -1) return;
@@ -32750,6 +33062,7 @@ ${snap.visibleText}
 
         window.deleteStoryFloor = function(msgId) {
             const cid = storyState.activeCharId;
+            if (storyState.generatingChars.has(cid)) return alert('当前正在生成剧情，请等待完成或先点击停止按钮。');
             if (!confirm('确认删除这一楼剧情记录？')) return;
             storyState.histories[cid] = (storyState.histories[cid] || []).filter(m => m.id !== msgId);
             saveStoryHistories();
@@ -32759,6 +33072,7 @@ ${snap.visibleText}
         // ================= D. 发信、流式/非流式演进（遵循接口开关）、重写、续写 =================
         window.sendStoryUserMessage = function() {
             const cid = storyState.activeCharId;
+            if (storyState.generatingChars.has(cid)) return alert('当前正在生成剧情，请等待完成或先点击停止按钮。');
             const input = document.getElementById('story-input-field');
             if (!cid || !input) return;
             const text = input.value.trim();
@@ -32948,9 +33262,35 @@ ${lengthRule}
                 });
             }
 
-            const mergedDepths = [...(wbResult.depthInjections || []), ...presetDepthItems];
-            if (typeof applyWorldbookDepthInjections === 'function' && mergedDepths.length > 0) {
-                applyWorldbookDepthInjections(messagesPayload, mergedDepths);
+            if (typeof applyWorldbookDepthInjections === 'function' && wbResult.depthInjections && wbResult.depthInjections.length > 0) {
+                applyWorldbookDepthInjections(messagesPayload, wbResult.depthInjections);
+            }
+
+            // 独立按酒馆深度注入预设条目（不附加任何世界书标签前缀）
+            if (presetDepthItems.length > 0) {
+                const sysHead = messagesPayload[0];
+                const bodyMsgs = messagesPayload.slice(1);
+                const totalLen = bodyMsgs.length;
+                const depthBuckets = {};
+                presetDepthItems.forEach(item => {
+                    const d = Math.min(totalLen, Math.max(0, parseInt(item.depth) || 0));
+                    if (!depthBuckets[d]) depthBuckets[d] = [];
+                    depthBuckets[d].push(item);
+                });
+                const rebuiltWithPresets = [sysHead];
+                for (let idx = 0; idx <= totalLen; idx++) {
+                    const curD = totalLen - idx;
+                    if (depthBuckets[curD]) {
+                        depthBuckets[curD]
+                            .sort((a, b) => a.order - b.order)
+                            .forEach(entry => {
+                                rebuiltWithPresets.push({ role: entry.role, content: entry.content });
+                            });
+                    }
+                    if (idx < totalLen) rebuiltWithPresets.push(bodyMsgs[idx]);
+                }
+                messagesPayload.length = 0;
+                rebuiltWithPresets.forEach(m => messagesPayload.push(m));
             }
 
             const streamMsgId = 'st_' + Date.now();
@@ -32998,7 +33338,29 @@ ${lengthRule}
             };
 
             try {
-                const safeMessages = normalizeChatMessagesForLlm(messagesPayload);
+                // 线下剧情专属消息规范化：用自然分段代替单聊 |||，不污染酒馆深度预设，并完整保留 assistant 预填
+                const hasAssistantPrefill = presetDepthItems.some(item => item.role === 'assistant' && item.depth === 0);
+                const safeMessages = [];
+                for (let mIdx = 0; mIdx < messagesPayload.length; mIdx++) {
+                    const m = messagesPayload[mIdx];
+                    if (!m || !m.role) continue;
+                    const txt = typeof m.content === 'string' ? m.content.trim() : '';
+                    if (!txt) continue;
+
+                    const role = (mIdx > 0 && m.role === 'system') ? 'user' : m.role;
+                    const last = safeMessages[safeMessages.length - 1];
+                    if (last && last.role === role && role !== 'system') {
+                        last.content += '\n\n' + txt;
+                    } else {
+                        safeMessages.push({ role, content: txt });
+                    }
+                }
+                if (!safeMessages.some(m => m.role !== 'system')) {
+                    safeMessages.push({ role: 'user', content: `[开篇指令] 请由 ${charName} 率先开启这场线下剧情。` });
+                } else if (safeMessages[safeMessages.length - 1].role === 'assistant' && !hasAssistantPrefill) {
+                    safeMessages.push({ role: 'user', content: '[续写指令] 请自然承接上文情节与氛围，继续向下演进剧情。' });
+                }
+
                 const lowerModel = chosenModel.toLowerCase();
                 const isClaude = lowerModel.includes('claude');
                 const isGemini = lowerModel.includes('gemini');
@@ -33190,10 +33552,22 @@ ${lengthRule}
                 };
 
                 if (orderList) {
+                    let afterChatHistory = false;
                     orderList.forEach(ord => {
                         if (!ord || !ord.identifier) return;
                         seenIds.add(ord.identifier);
-                        pushPromptObj(promptMap.get(ord.identifier), ord.enabled);
+                        if (ord.identifier === 'chatHistory') {
+                            afterChatHistory = true;
+                            return;
+                        }
+                        const rawP = promptMap.get(ord.identifier);
+                        if (!rawP) return;
+                        const clonedP = { ...rawP };
+                        if (afterChatHistory && Number(clonedP.injection_position) !== 1) {
+                            clonedP.injection_position = 1;
+                            clonedP.injection_depth = 0;
+                        }
+                        pushPromptObj(clonedP, ord.enabled);
                     });
                 }
                 parsed.prompts.forEach(p => {
