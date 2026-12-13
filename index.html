@@ -8,6 +8,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Dossier">
     <meta name="theme-color" content="#e9e7e1">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./icon.png">
     <title>Classified Dossier Collage</title>
     <!-- 引入高级排印字体库：打字机体 / 古雅衬线 / 极简无衬线 / 手写批注体 -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34652,25 +34654,6 @@ ${lengthRule}
     <!-- ================= 沉浸全屏视界 & 主屏幕独立应用清单 ================= -->
     <script>
     (function installFullscreenAndPwaModule() {
-        // 1. 在 HTTP(S) 环境下动态挂载独立应用 Manifest，确保安卓/苹果「添加到主屏幕」后永久无地址栏
-        if (/^https?:$/i.test(window.location.protocol)) {
-            try {
-                const manifestObj = {
-                    name: 'Classified Dossier',
-                    short_name: 'Dossier',
-                    start_url: window.location.href,
-                    display: 'standalone',
-                    background_color: '#e9e7e1',
-                    theme_color: '#e9e7e1'
-                };
-                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-                const link = document.createElement('link');
-                link.rel = 'manifest';
-                link.href = URL.createObjectURL(blob);
-                document.head.appendChild(link);
-            } catch (e) {}
-        }
-
         function isStandaloneMode() {
             return Boolean(
                 (window.matchMedia && (
