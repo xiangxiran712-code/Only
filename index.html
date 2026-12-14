@@ -17287,18 +17287,16 @@
             return null;
         }
 
-        // 预处理模型可能模仿历史记录写出的非标准格式（如 [发送了语音] "..."、[引用了: "..."]）
+        // 预处理模型可能模仿历史记录写出的非标准格式（不吞外层括号，安全兼容嵌套 [DM:...]）
         function normalizeLooseReplyTags(rawText) {
             let text = String(rawText || '');
             text = text
-                // 还原模型模仿历史写出的系统格式
-                .replace(/[\[【]\s*发送了语音\s*[\]】]\s*["“]?([^"”\n|]+)["”]?/g, '[VOICE:$1]')
-                .replace(/[\[【]\s*发送了表情包\s*[\]】]\s*(?:含义[:：]?)?\s*([^\n|]+)/g, '[STICKER:$1]')
-                .replace(/[\[【]\s*发起了转账\s*[\]】]\s*金额[:：]?\s*([^，,\n|]+)(?:[，,\s]*备注[:：]?\s*([^\n|]+))?/g, (_, a, n) => `[TRANSFER:${(a || '').trim()}|${(n || '转账').trim()}]`)
-                .replace(/[\[【]\s*共享了位置\s*[\]】]\s*地点[:：]?\s*([^，,\n|]+)(?:[，,\s]*距离[:：]?\s*([^\n|]+))?/g, (_, l, d) => `[LOCATION:${(l || '').trim()}|${(d || '附近').trim()}]`)
+                .replace(/[\[【]\s*发送了语音\s*[\]】]\s*["“]?([^"”\n|\]】]+)["”]?/g, '[VOICE:$1]')
+                .replace(/[\[【]\s*发送了表情包\s*[\]】]\s*(?:含义[:：]?)?\s*([^\n|\]】]+)/g, '[STICKER:$1]')
+                .replace(/[\[【]\s*发起了转账\s*[\]】]\s*金额[:：]?\s*([^，,\n|\]】]+)(?:[，,\s]*备注[:：]?\s*([^\n|\]】]+))?/g, (_, a, n) => `[TRANSFER:${(a || '').trim()}|${(n || '转账').trim()}]`)
+                .replace(/[\[【]\s*共享了位置\s*[\]】]\s*地点[:：]?\s*([^，,\n|\]】]+)(?:[，,\s]*距离[:：]?\s*([^\n|\]】]+))?/g, (_, l, d) => `[LOCATION:${(l || '').trim()}|${(d || '附近').trim()}]`)
                 .replace(/[\[【]\s*引用了?\s*[:：]\s*["“]?([\s\S]*?)["”]?\s*[\]】]/g, '[QUOTE:$1]')
-                // 剥离模型随手加在标签外层的反引号或星号，如 `[STICKER:xxx]`、**[VOICE:xxx]**
-                .replace(/[`*]{1,2}\s*([\[【]\s*(?:VOICE|语音|TRANSFER|转账|LOCATION|定位|STICKER|表情包|表情|CALL|电话|VIDEO|视频|QUOTE|引用|REDPACKET|红包|DM|私聊)\s*[:：][\s\S]*?[\]】])\s*[`*]{1,2}/gi, '$1');
+                .replace(/[`*]{1,2}\s*([\[【]\s*(?:VOICE|语音|TRANSFER|转账|LOCATION|定位|STICKER|表情包|表情|CALL|电话|VIDEO|视频|QUOTE|引用|REDPACKET|红包|DM|私聊|DM_TRANSFER|私聊转账|私下转账|DM_VOICE|私聊语音|私下语音|DM_STICKER|私聊表情包?|私下表情包?|DM_LOCATION|私聊定位|私下定位)\s*[:：][\s\S]*?[\]】])\s*[`*]{1,2}/gi, '$1');
             return text;
         }
 
@@ -32609,8 +32607,8 @@ ${blockedNote}
             if (multiColon) {
                 const candidate = multiColon[1].trim();
                 const rest = multiColon[2].trim();
-                // 避免误伤单独的协议标签（含群主管理指令与拆红包指令）
-                if (!/^[\[【]\s*(?:VOICE|语音|STICKER|表情包?|REDPACKET|红包|GRAB_RP|抢红包|领红包|拆红包|LOCATION|定位|QUOTE|引用|CALL|电话|VIDEO|视频|DM|私聊|MUTE|禁言|UNMUTE|解禁|解除禁言|KICK|踢群|踢出|移出群聊)$/i.test(candidate)) {
+                // 避免误伤单独的协议标签（含群主管理、拆红包与全套群转私聊指令）
+                if (!/^[\[【]\s*(?:VOICE|语音|STICKER|表情包?|REDPACKET|红包|GRAB_RP|抢红包|领红包|拆红包|LOCATION|定位|QUOTE|引用|CALL|电话|VIDEO|视频|DM|私聊|DM_TRANSFER|私聊转账|私下转账|TRANSFER|转账|DM_VOICE|私聊语音|私下语音|DM_STICKER|私聊表情包?|私下表情包?|DM_LOCATION|私聊定位|私下定位|MUTE|禁言|UNMUTE|解禁|解除禁言|KICK|踢群|踢出|移出群聊)$/i.test(candidate)) {
                     const matchedId = resolveGroupSpeakerId(candidate, eligibleIds);
                     return { speakerId: matchedId, content: rest, matched: true };
                 }
@@ -33078,9 +33076,13 @@ ${voiceRuleLine}${stickerRuleLine}
 8. 【主动来电】：仅当某位成员单聊允许主动来电、且当下非常想单独听主人声音或见面时，可单独发一行发起语音或视频来电（每轮最多一人触发，勿滥用）：
    - 语音来电：角色称谓:::[CALL:简短来电开场白]
    - 视频来电：角色称谓:::[VIDEO:简短来电开场白]
-9. 【群转私聊与私下转账能力】：
-   - 私信悄悄话：若角色有不方便当众说的话，可额外输出一行：角色称谓:::[DM:你想私下对主人说的话]
-   - 私下转账给主人：若角色决定私下给主人转钱，务必附带真实转账指令：角色称谓:::[DM_TRANSFER:金额|备注]（例如：角色称谓:::[DM_TRANSFER:5200|私下给你的零花钱]），系统会直接把真实转账卡送入你们的单聊窗口并提醒主人；切勿只口头说“私下转你了”却不带指令。${ownerAuthorityBlock}
+9. 【群转私聊全套能力（悄悄话 / 转账 / 语音 / 表情包 / 定位直达单聊窗口）】：
+   若某位角色想私下在单聊窗口联系主人，可额外输出以下指令（每条均会真实送达你们的单聊界面并弹窗提醒主人，切勿光口头说却不带指令）：
+   - 私信文字：角色称谓:::[DM:你想私下对主人说的话]
+   - 私下转账：角色称谓:::[DM_TRANSFER:金额|备注]（例：角色称谓:::[DM_TRANSFER:5200|私下给你的零花钱]）
+   - 私下语音（限具备语音权限成员）：角色称谓:::[DM_VOICE:要私下说的口语内容]
+   - 私下表情包（限具备表情权限成员）：角色称谓:::[DM_STICKER:表情ID]
+   - 私下定位：角色称谓:::[DM_LOCATION:地点名称|距离或说明]${ownerAuthorityBlock}
 `.trim();
 
             const ctxLimit = Math.max(5, parseInt(grp.contextCount) || 25);
@@ -33206,7 +33208,7 @@ ${voiceRuleLine}${stickerRuleLine}
                     ? normalizeLooseReplyTags(meta.text)
                     : String(meta.text || '');
                 preNormalized = preNormalized.replace(
-                    /[`*]{1,2}\s*([\[【]\s*(?:MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊|GRAB_RP|抢红包|领红包|拆红包|DM_TRANSFER|私聊转账|私下转账|TRANSFER|转账)(?:\s*[:：][\s\S]*?)?\s*[\]】])\s*[`*]{1,2}/gi,
+                    /[`*]{1,2}\s*([\[【]\s*(?:MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊|GRAB_RP|抢红包|领红包|拆红包|DM_TRANSFER|私聊转账|私下转账|TRANSFER|转账|DM_VOICE|私聊语音|私下语音|DM_STICKER|私聊表情包?|私下表情包?|DM_LOCATION|私聊定位|私下定位)(?:\s*[:：][\s\S]*?)?\s*[\]】])\s*[`*]{1,2}/gi,
                     '$1'
                 );
 
@@ -33246,7 +33248,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 let pendingIncomingCall = null; // 每轮最多触发一次群内主动来电
                 const spokenSpeakerSet = new Set();
                 let lastSpeakerId = eligibleIds[0];
-                const grpTagSplitter = /([\[【]\s*(?:GRAB_RP|抢红包|领红包|拆红包)(?:\s*[:：][\s\S]*?)?\s*[\]】]|[\[【]\s*(?:DM|私聊)\s*[:：]\s*(?:[^\[\]【】]|[\[【][^\[\]【】]*[\]】])*?[\]】]|[\[【]\s*(?:QUOTE|引用了?|DM_TRANSFER|私聊转账|私下转账|TRANSFER|转账|VIDEO|视频|CALL|电话|VOICE|语音|STICKER|表情包|表情|LOCATION|定位|REDPACKET|红包|MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊)\s*[:：][\s\S]*?[\]】])/gi;
+                const grpTagSplitter = /([\[【]\s*(?:GRAB_RP|抢红包|领红包|拆红包)(?:\s*[:：][\s\S]*?)?\s*[\]】]|[\[【]\s*(?:DM|私聊)\s*[:：]\s*(?:[^\[\]【】]|[\[【][^\[\]【】]*[\]】])*?[\]】]|[\[【]\s*(?:QUOTE|引用了?|DM_TRANSFER|私聊转账|私下转账|TRANSFER|转账|DM_VOICE|私聊语音|私下语音|DM_STICKER|私聊表情包?|私下表情包?|DM_LOCATION|私聊定位|私下定位|VIDEO|视频|CALL|电话|VOICE|语音|STICKER|表情包|表情|LOCATION|定位|REDPACKET|红包|MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊)\s*[:：][\s\S]*?[\]】])/gi;
 
                 rawChunks.forEach(rawChunk => {
                     const extracted = extractGroupSpeakerPrefix(rawChunk, eligibleIds);
@@ -33265,6 +33267,7 @@ ${voiceRuleLine}${stickerRuleLine}
                     const speakerChar = characterList.find(c => c.id === speakerId);
                     const speakerAllowsCall = speakerChar?.chatConfig?.allowProactiveCall !== false;
                     let pendingSegQuote = null;
+                    let lineInDmMode = false; // 只要本行进入了私聊模式，同行后续的语音/表情/定位也自动归入单聊
 
                     const pieces = contentStr.split(grpTagSplitter).map(x => x.trim()).filter(Boolean);
                     pieces.forEach(rawPiece => {
@@ -33310,9 +33313,10 @@ ${voiceRuleLine}${stickerRuleLine}
                             return;
                         }
 
-                        // 2-a. 群转私聊专属转账（同时兼容 [DM_TRANSFER:...] / [私聊转账:...] / 裸 [TRANSFER:...]）
+                        // 2-a. 群转私聊专属转账
                         const dmTransferM = seg.match(/^[\[【]\s*(?:DM_TRANSFER|私聊转账|私下转账|TRANSFER|转账)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (dmTransferM) {
+                            lineInDmMode = true;
                             const parts = dmTransferM[1].split(/[|｜,，]/).map(s => s.trim()).filter(Boolean);
                             const amt = (parts[0] || '').replace(/^金额[:：]?\s*/, '').trim();
                             const note = (parts.slice(1).join(' ') || '').replace(/^备注[:：]?\s*/, '').trim() || '私下转账';
@@ -33322,9 +33326,46 @@ ${voiceRuleLine}${stickerRuleLine}
                             return;
                         }
 
-                        // 2. 群转私聊（支持文本及内部嵌套的转账/语音/表情标签）
+                        // 2-b. 群转私聊专属语音
+                        const dmVoiceM = seg.match(/^[\[【]\s*(?:DM_VOICE|私聊语音|私下语音)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                        if (dmVoiceM) {
+                            lineInDmMode = true;
+                            const vTxt = dmVoiceM[1].replace(/^["“]+|["”]+$/g, '').trim();
+                            if (vTxt) {
+                                dmEvents.push({ charId: speakerId, type: 'voice', text: vTxt });
+                            }
+                            return;
+                        }
+
+                        // 2-c. 群转私聊专属表情包
+                        const dmStkM = seg.match(/^[\[【]\s*(?:DM_STICKER|私聊表情包?|私下表情包?)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                        if (dmStkM) {
+                            lineInDmMode = true;
+                            if (!isGroupCharStickerAllowed(speakerId)) return;
+                            const stk = typeof resolveStickerFromTag === 'function' ? resolveStickerFromTag(dmStkM[1]) : null;
+                            if (stk) {
+                                dmEvents.push({ charId: speakerId, type: 'sticker', stickerId: stk.id, desc: stk.desc, url: stk.url });
+                            }
+                            return;
+                        }
+
+                        // 2-d. 群转私聊专属定位
+                        const dmLocM = seg.match(/^[\[【]\s*(?:DM_LOCATION|私聊定位|私下定位)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                        if (dmLocM) {
+                            lineInDmMode = true;
+                            const parts = dmLocM[1].split(/[|｜,，]/).map(s => s.trim()).filter(Boolean);
+                            const locName = (parts[0] || '').replace(/^地点[:：]?\s*/, '').trim();
+                            const dist = (parts.slice(1).join(' ') || '').replace(/^距离[:：]?\s*/, '').trim() || '附近';
+                            if (locName) {
+                                dmEvents.push({ charId: speakerId, type: 'location', locationName: locName, distance: dist });
+                            }
+                            return;
+                        }
+
+                        // 2. 群转私聊（支持文本及内部嵌套的转账/语音/表情/定位标签）
                         const dmM = seg.match(/^[\[【]\s*(?:DM|私聊)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (dmM) {
+                            lineInDmMode = true;
                             if (dmM[1].trim()) dmEvents.push({ charId: speakerId, type: 'raw', text: dmM[1].trim() });
                             return;
                         }
@@ -33345,42 +33386,54 @@ ${voiceRuleLine}${stickerRuleLine}
                             return;
                         }
 
-                        // 4. 语音条（未开启语音权限时自动降级为干净文字）
+                        // 4. 语音条（同行紧跟私聊标签时直达单聊，否则发到群聊）
                         const voiceM = seg.match(/^[\[【]\s*(?:VOICE|语音)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (voiceM) {
                             const spokenText = voiceM[1].replace(/^["“]+|["”]+$/g, '').trim();
                             if (spokenText) {
-                                const canVoice = isGroupCharVoiceAllowed(speakerId);
-                                parsedEvents.push({
-                                    senderId: speakerId,
-                                    type: canVoice ? 'voice' : 'text',
-                                    text: spokenText,
-                                    quote: canVoice ? null : pendingSegQuote
-                                });
-                                if (!canVoice) pendingSegQuote = null;
+                                if (lineInDmMode) {
+                                    dmEvents.push({ charId: speakerId, type: 'voice', text: spokenText });
+                                } else {
+                                    const canVoice = isGroupCharVoiceAllowed(speakerId);
+                                    parsedEvents.push({
+                                        senderId: speakerId,
+                                        type: canVoice ? 'voice' : 'text',
+                                        text: spokenText,
+                                        quote: canVoice ? null : pendingSegQuote
+                                    });
+                                    if (!canVoice) pendingSegQuote = null;
+                                }
                             }
                             return;
                         }
 
-                        // 5. 表情包（未命中库时静默丢弃，绝不吐原标签）
+                        // 5. 表情包（同行紧跟私聊标签时直达单聊，未命中库时静默丢弃）
                         const stkM = seg.match(/^[\[【]\s*(?:STICKER|表情包|表情)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (stkM) {
                             if (!isGroupCharStickerAllowed(speakerId)) return;
                             const stk = typeof resolveStickerFromTag === 'function' ? resolveStickerFromTag(stkM[1]) : null;
                             if (stk) {
-                                parsedEvents.push({ senderId: speakerId, type: 'sticker', stickerId: stk.id, desc: stk.desc, url: stk.url });
+                                if (lineInDmMode) {
+                                    dmEvents.push({ charId: speakerId, type: 'sticker', stickerId: stk.id, desc: stk.desc, url: stk.url });
+                                } else {
+                                    parsedEvents.push({ senderId: speakerId, type: 'sticker', stickerId: stk.id, desc: stk.desc, url: stk.url });
+                                }
                             }
                             return;
                         }
 
-                        // 6. 定位共享（容错漏写竖线）
+                        // 6. 定位共享（同行紧跟私聊标签时直达单聊，容错漏写竖线）
                         const locM = seg.match(/^[\[【]\s*(?:LOCATION|定位)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (locM) {
                             const parts = locM[1].split(/[|｜,，]/).map(s => s.trim()).filter(Boolean);
                             const locName = (parts[0] || '').replace(/^地点[:：]?\s*/, '').trim();
-                            const dist = (parts.slice(1).join(' ') || '').replace(/^距离[:：]?\s*/, '').trim() || '群内坐标';
+                            const dist = (parts.slice(1).join(' ') || '').replace(/^距离[:：]?\s*/, '').trim() || (lineInDmMode ? '附近' : '群内坐标');
                             if (locName) {
-                                parsedEvents.push({ senderId: speakerId, type: 'location', locationName: locName, distance: dist });
+                                if (lineInDmMode) {
+                                    dmEvents.push({ charId: speakerId, type: 'location', locationName: locName, distance: dist });
+                                } else {
+                                    parsedEvents.push({ senderId: speakerId, type: 'location', locationName: locName, distance: dist });
+                                }
                             }
                             return;
                         }
@@ -33410,8 +33463,12 @@ ${voiceRuleLine}${stickerRuleLine}
                         }
 
                         // 8. 普通文字气泡（兜底剥离空壳标签）
-                        const cleanText = seg.replace(/[\[【]\s*(?:QUOTE|DM|VIDEO|CALL|VOICE|STICKER|LOCATION|REDPACKET|MUTE|UNMUTE|KICK|禁言|解禁|解除禁言|踢群|踢出|移出群聊)\s*[:：]?\s*[\]】]/gi, '').trim();
+                        const cleanText = seg.replace(/[\[【]\s*(?:QUOTE|DM|DM_TRANSFER|DM_VOICE|DM_STICKER|DM_LOCATION|VIDEO|CALL|VOICE|STICKER|LOCATION|REDPACKET|MUTE|UNMUTE|KICK|禁言|解禁|解除禁言|踢群|踢出|移出群聊|私聊转账|私下转账|私聊语音|私下语音|私聊表情包?|私下表情包?|私聊定位|私下定位)\s*[:：]?\s*[\]】]/gi, '').trim();
                         if (!cleanText) return;
+                        if (lineInDmMode) {
+                            dmEvents.push({ charId: speakerId, type: 'raw', text: cleanText });
+                            return;
+                        }
                         const textEv = { senderId: speakerId, type: 'text', text: cleanText };
                         if (pendingSegQuote) {
                             textEv.quote = pendingSegQuote;
@@ -33530,7 +33587,7 @@ ${voiceRuleLine}${stickerRuleLine}
                     }
                 }
 
-                // 若有角色在群聊中途跑去单聊私信或私下转账给主人，完整解析并落盘至其单聊记录
+                // 若有角色在群聊中途跑去单聊发悄悄话、转账、语音、表情包或定位，全部完整落盘至其单聊界面
                 for (let j = 0; j < dmEvents.length; j++) {
                     const dm = dmEvents[j];
                     if (!dm || !dm.charId) continue;
@@ -33540,6 +33597,13 @@ ${voiceRuleLine}${stickerRuleLine}
                     let dmBursts = [];
                     if (dm.type === 'transfer') {
                         dmBursts = [{ type: 'transfer', amount: dm.amount, note: dm.note || '私下转账' }];
+                    } else if (dm.type === 'voice') {
+                        const canVoice = isGroupCharVoiceAllowed(dm.charId);
+                        dmBursts = [{ type: canVoice ? 'voice' : 'text', text: dm.text }];
+                    } else if (dm.type === 'sticker') {
+                        dmBursts = [{ type: 'sticker', stickerId: dm.stickerId, desc: dm.desc, url: dm.url }];
+                    } else if (dm.type === 'location') {
+                        dmBursts = [{ type: 'location', locationName: dm.locationName, distance: dm.distance || '附近' }];
                     } else if (typeof parseSingleChatBursts === 'function') {
                         const res = parseSingleChatBursts(dm.text || '', {
                             allowVoice: isGroupCharVoiceAllowed(dm.charId),
@@ -33568,7 +33632,11 @@ ${voiceRuleLine}${stickerRuleLine}
                         chatHistories[dm.charId].push(dmMsg);
                         if (typeof markCharInteraction === 'function') markCharInteraction(dm.charId);
                         saveChatToStorage();
-                        if (typeof showGlobalMessageToast === 'function') {
+
+                        const singleOpen = currentChatCharId === dm.charId && document.getElementById('view-chat-chamber')?.classList.contains('active');
+                        if (singleOpen && typeof renderChatStream === 'function') {
+                            renderChatStream();
+                        } else if (typeof showGlobalMessageToast === 'function') {
                             showGlobalMessageToast(dm.charId, dmMsg, blockedMark);
                         }
                     }
