@@ -9599,6 +9599,185 @@
         body.is-dark-backdrop #view-messages .folio-act-primary:hover {
             background: #ffffff;
         }
+        /* ================= 单聊 / 群聊 / 线下剧情 · 顶栏与底栏交互件明暗自适应 ================= */
+        /* 1. 顶部双岛与加载更早按钮（单聊 & 群聊 & 线下剧情顶部翻页） */
+        #view-chat-chamber.is-dark-top .chat-island-left,
+        #view-chat-chamber.is-dark-top .chat-island-right,
+        #view-chat-chamber.is-dark-top .chat-island-story-btn,
+        #view-group-chamber.is-dark-top .chat-island-left,
+        #view-group-chamber.is-dark-top .chat-island-right {
+            background: rgba(18, 20, 26, 0.48) !important;
+            border-color: rgba(255, 255, 255, 0.22) !important;
+            color: #f3f1ec !important;
+        }
+        #view-chat-chamber.is-dark-top .chat-island-back,
+        #view-chat-chamber.is-dark-top .chat-island-name,
+        #view-group-chamber.is-dark-top .chat-island-back,
+        #view-group-chamber.is-dark-top .chat-island-name {
+            color: #f3f1ec !important;
+        }
+        #view-group-chamber.is-dark-top .grp-island-sub {
+            color: rgba(243, 241, 236, 0.68) !important;
+        }
+        #view-chat-chamber.is-dark-top .chat-island-right svg,
+        #view-chat-chamber.is-dark-top .chat-island-story-btn svg,
+        #view-group-chamber.is-dark-top .chat-island-right svg {
+            stroke: #f3f1ec !important;
+        }
+        #view-chat-chamber.is-dark-top .chat-island-avatar {
+            background: rgba(255, 255, 255, 0.14);
+            border-color: rgba(255, 255, 255, 0.30);
+        }
+        #view-chat-chamber.is-dark-top .chat-island-avatar svg {
+            stroke: rgba(243, 241, 236, 0.78);
+        }
+        #view-chat-chamber.is-dark-top .chat-load-more-btn,
+        #view-group-chamber.is-dark-top .chat-load-more-btn,
+        #view-story-chamber.is-dark-top .chat-load-more-btn {
+            background: rgba(18, 20, 26, 0.46);
+            border-color: rgba(255, 255, 255, 0.22);
+            color: rgba(243, 241, 236, 0.84);
+        }
+        #view-chat-chamber.is-dark-top .chat-load-more-btn:hover,
+        #view-group-chamber.is-dark-top .chat-load-more-btn:hover,
+        #view-story-chamber.is-dark-top .chat-load-more-btn:hover {
+            background: rgba(28, 31, 40, 0.68);
+            border-color: rgba(255, 255, 255, 0.42);
+            color: #ffffff;
+        }
+
+        /* 2. 中部辅助信息（气泡外侧时刻小字、群成员昵称、群主标与群系统动态，不干涉气泡本体美化） */
+        #view-chat-chamber.is-dark-mid .chat-bubble-time-stamp:not(.pos-inside) {
+            color: rgba(243, 241, 236, 0.74);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+        }
+        #view-group-chamber.is-dark-mid .grp-sender-line {
+            color: rgba(243, 241, 236, 0.86);
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+        }
+        #view-group-chamber.is-dark-mid .grp-owner-badge {
+            background: rgba(18, 20, 26, 0.56);
+            border-color: rgba(255, 255, 255, 0.28);
+            color: #f3f1ec;
+        }
+        #view-group-chamber.is-dark-mid .grp-sys-notice {
+            background: rgba(18, 20, 26, 0.48);
+            border-color: rgba(255, 255, 255, 0.20);
+            color: rgba(243, 241, 236, 0.84);
+        }
+        #view-chat-chamber.is-dark-mid .msg-select-checkbox,
+        #view-group-chamber.is-dark-mid .msg-select-checkbox {
+            border-color: rgba(255, 255, 255, 0.55);
+        }
+        #view-chat-chamber.is-dark-mid .msg-select-checkbox.checked,
+        #view-group-chamber.is-dark-mid .msg-select-checkbox.checked {
+            background: #f3f1ec;
+            border-color: #f3f1ec;
+        }
+        #view-chat-chamber.is-dark-mid .msg-select-checkbox.checked::after,
+        #view-group-chamber.is-dark-mid .msg-select-checkbox.checked::after {
+            background: #161618;
+        }
+
+        /* 3. 底部输入区、按钮、引用条与拉黑条（单聊 & 群聊） */
+        #view-chat-chamber.is-dark-bottom .chat-btn-addon,
+        #view-chat-chamber.is-dark-bottom .chat-btn-reply,
+        #view-group-chamber.is-dark-bottom .chat-btn-addon,
+        #view-group-chamber.is-dark-bottom .chat-btn-reply {
+            background: rgba(18, 20, 26, 0.50) !important;
+            border-color: rgba(255, 255, 255, 0.24) !important;
+            color: #f3f1ec !important;
+        }
+        #view-chat-chamber.is-dark-bottom .chat-btn-addon:hover,
+        #view-chat-chamber.is-dark-bottom .chat-btn-reply:hover,
+        #view-group-chamber.is-dark-bottom .chat-btn-addon:hover,
+        #view-group-chamber.is-dark-bottom .chat-btn-reply:hover {
+            background: rgba(34, 38, 48, 0.70) !important;
+            border-color: rgba(255, 255, 255, 0.44) !important;
+        }
+        #view-chat-chamber.is-dark-bottom .chat-text-input,
+        #view-group-chamber.is-dark-bottom .chat-text-input {
+            background: rgba(18, 20, 26, 0.48);
+            border-color: rgba(255, 255, 255, 0.24);
+            color: #f3f1ec;
+        }
+        #view-chat-chamber.is-dark-bottom .chat-text-input::placeholder,
+        #view-group-chamber.is-dark-bottom .chat-text-input::placeholder {
+            color: rgba(243, 241, 236, 0.52);
+        }
+        #view-chat-chamber.is-dark-bottom .chat-btn-send,
+        #view-group-chamber.is-dark-bottom .chat-btn-send {
+            background: rgba(243, 241, 236, 0.90);
+            border-color: rgba(255, 255, 255, 0.92);
+            color: #161618;
+        }
+        #view-chat-chamber.is-dark-bottom .chat-btn-send:hover,
+        #view-group-chamber.is-dark-bottom .chat-btn-send:hover {
+            background: #ffffff;
+        }
+        #view-chat-chamber.is-dark-bottom .chat-quote-bar,
+        #view-group-chamber.is-dark-bottom .chat-quote-bar {
+            background: rgba(18, 20, 26, 0.58);
+            border-color: rgba(255, 255, 255, 0.22);
+            color: #f3f1ec;
+        }
+        #view-chat-chamber.is-dark-bottom .quote-badge,
+        #view-group-chamber.is-dark-bottom .quote-badge {
+            color: #f3f1ec;
+        }
+        #view-chat-chamber.is-dark-bottom .quote-content-preview,
+        #view-group-chamber.is-dark-bottom .quote-content-preview {
+            color: rgba(243, 241, 236, 0.72);
+        }
+        #view-chat-chamber.is-dark-bottom .chat-blocked-banner {
+            background: rgba(28, 19, 21, 0.72);
+            border-color: rgba(230, 146, 137, 0.48);
+        }
+        #view-chat-chamber.is-dark-bottom .chat-blocked-banner-text {
+            color: #f0b2aa;
+        }
+        #view-chat-chamber.is-dark-bottom .chat-unblock-chip {
+            background: rgba(255, 255, 255, 0.14);
+            border-color: rgba(255, 255, 255, 0.34);
+            color: #f3f1ec;
+        }
+
+        /* 4. 线下剧情底部操作区（重写/续写/总结小圆钮 + 输入框 + 发信/演进键） */
+        #view-story-chamber.is-dark-bottom .story-quick-btn {
+            background: rgba(18, 20, 26, 0.50) !important;
+            border-color: rgba(255, 255, 255, 0.24) !important;
+            color: #f3f1ec !important;
+        }
+        #view-story-chamber.is-dark-bottom .story-quick-btn:hover {
+            background: rgba(34, 38, 48, 0.72) !important;
+            border-color: rgba(255, 255, 255, 0.44) !important;
+        }
+        #view-story-chamber.is-dark-bottom .story-textarea {
+            background: rgba(18, 20, 26, 0.48);
+            border-color: rgba(255, 255, 255, 0.24);
+            color: #f3f1ec;
+        }
+        #view-story-chamber.is-dark-bottom .story-textarea:focus {
+            background: rgba(24, 27, 35, 0.72);
+            border-color: rgba(255, 255, 255, 0.46);
+        }
+        #view-story-chamber.is-dark-bottom .story-textarea::placeholder {
+            color: rgba(243, 241, 236, 0.52);
+        }
+        #view-story-chamber.is-dark-bottom .story-send-btn {
+            background: rgba(243, 241, 236, 0.90);
+            border-color: rgba(255, 255, 255, 0.92);
+            color: #161618;
+        }
+        #view-story-chamber.is-dark-bottom .story-gen-btn:not(.is-streaming) {
+            background: rgba(18, 20, 26, 0.52);
+            border-color: rgba(255, 255, 255, 0.24);
+            color: #f3f1ec;
+        }
+        #view-story-chamber.is-dark-bottom .story-gen-btn:not(.is-streaming):hover {
+            background: rgba(34, 38, 48, 0.74);
+            border-color: rgba(255, 255, 255, 0.44);
+        }
     </style>
 </head>
 <body>
@@ -38383,6 +38562,182 @@ ${lengthRule}
             }
             updateGlobalAdaptiveTheme();
         })();
+    })();
+    </script>
+    <!-- ================= 单聊 / 群聊 / 线下剧情 · 分区背景明暗自适应引擎 ================= -->
+    <script>
+    (function installChamberAdaptiveControlsEngine() {
+        const chamberSampleCache = new Map();
+        const chamberTokens = { chat: 0, group: 0, story: 0 };
+        let resizeTimer = null;
+
+        function extractUrlFromBgEl(bgEl) {
+            if (!bgEl) return '';
+            const bg = (bgEl.style.backgroundImage || '').trim();
+            if (!bg || bg === 'none') return '';
+            const m = bg.match(/^url\(["']?([\s\S]*?)["']?\)$/i);
+            const url = m ? m[1].trim() : '';
+            if (!url || /^(?:linear|radial)-gradient/i.test(url)) return '';
+            return url;
+        }
+
+        function extractFrostAlpha(frostEl) {
+            if (!frostEl) return 0;
+            const bg = (frostEl.style.background || frostEl.style.backgroundColor || '').trim();
+            const m = bg.match(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)/i);
+            if (!m) return 0;
+            const a = parseFloat(m[1]);
+            return Number.isFinite(a) ? Math.max(0, Math.min(0.85, a)) : 0;
+        }
+
+        function computeZoneRgb(img, sx, sy, sw, sh, cw, ch) {
+            const canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+            const data = ctx.getImageData(0, 0, cw, ch).data;
+            let r = 0, g = 0, b = 0, cnt = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                r += data[i];
+                g += data[i + 1];
+                b += data[i + 2];
+                cnt++;
+            }
+            return cnt > 0 ? { r: r / cnt, g: g / cnt, b: b / cnt } : { r: 235, g: 232, b: 226 };
+        }
+
+        function mixedLuma(rgb, frostAlpha) {
+            const a = Math.max(0, Math.min(0.85, frostAlpha || 0));
+            const effR = rgb.r * (1 - a) + 244 * a;
+            const effG = rgb.g * (1 - a) + 241 * a;
+            const effB = rgb.b * (1 - a) + 235 * a;
+            return 0.299 * effR + 0.587 * effG + 0.114 * effB;
+        }
+
+        function applyChamberZones(viewEl, topDark, midDark, botDark) {
+            if (!viewEl) return;
+            viewEl.classList.toggle('is-dark-top', Boolean(topDark));
+            viewEl.classList.toggle('is-dark-mid', Boolean(midDark));
+            viewEl.classList.toggle('is-dark-bottom', Boolean(botDark));
+        }
+
+        function updateChamberAdaptiveTone(key, viewId, bgId, frostId) {
+            const viewEl = document.getElementById(viewId);
+            const bgEl = document.getElementById(bgId);
+            const frostEl = frostId ? document.getElementById(frostId) : null;
+            if (!viewEl) return;
+
+            const myToken = ++chamberTokens[key];
+            const imgUrl = extractUrlFromBgEl(bgEl);
+
+            // 未设专属壁纸（素纸默认底） -> 统一浅色系控件
+            if (!imgUrl) {
+                applyChamberZones(viewEl, false, false, false);
+                return;
+            }
+
+            const frostAlpha = extractFrostAlpha(frostEl);
+            const cacheKey = `${imgUrl}|${Math.round(window.innerWidth / 24)}x${Math.round(window.innerHeight / 24)}`;
+            if (chamberSampleCache.has(cacheKey)) {
+                const zones = chamberSampleCache.get(cacheKey);
+                applyChamberZones(
+                    viewEl,
+                    mixedLuma(zones.top, frostAlpha) < 145,
+                    mixedLuma(zones.mid, frostAlpha) < 145,
+                    mixedLuma(zones.bot, frostAlpha) < 145
+                );
+                return;
+            }
+
+            const img = new Image();
+            if (!imgUrl.startsWith('data:')) {
+                img.crossOrigin = 'anonymous';
+            }
+            img.onload = () => {
+                if (myToken !== chamberTokens[key]) return;
+                try {
+                    const iw = img.naturalWidth || img.width;
+                    const ih = img.naturalHeight || img.height;
+                    if (!iw || !ih) {
+                        applyChamberZones(viewEl, false, false, false);
+                        return;
+                    }
+
+                    const vw = window.innerWidth || 390;
+                    const vh = window.innerHeight || 844;
+                    const scale = Math.max(vw / iw, vh / ih);
+                    const ox = (iw * scale - vw) / 2;
+                    const oy = (ih * scale - vh) / 2;
+
+                    const mapRect = (vx, vy, rw, rh) => {
+                        const sx = Math.max(0, (vx + ox) / scale);
+                        const sy = Math.max(0, (vy + oy) / scale);
+                        const sw = Math.min(iw - sx, Math.max(1, rw / scale));
+                        const sh = Math.min(ih - sy, Math.max(1, rh / scale));
+                        return { sx, sy, sw, sh };
+                    };
+
+                    const topR = mapRect(0, 0, vw, 72);
+                    const midR = mapRect(0, vh * 0.18, vw, vh * 0.62);
+                    const botR = mapRect(0, Math.max(0, vh - 96), vw, 96);
+
+                    const zones = {
+                        top: computeZoneRgb(img, topR.sx, topR.sy, topR.sw, topR.sh, 24, 8),
+                        mid: computeZoneRgb(img, midR.sx, midR.sy, midR.sw, midR.sh, 20, 20),
+                        bot: computeZoneRgb(img, botR.sx, botR.sy, botR.sw, botR.sh, 24, 10)
+                    };
+                    chamberSampleCache.set(cacheKey, zones);
+
+                    const liveAlpha = extractFrostAlpha(frostEl);
+                    applyChamberZones(
+                        viewEl,
+                        mixedLuma(zones.top, liveAlpha) < 145,
+                        mixedLuma(zones.mid, liveAlpha) < 145,
+                        mixedLuma(zones.bot, liveAlpha) < 145
+                    );
+                } catch (err) {
+                    applyChamberZones(viewEl, false, false, false);
+                }
+            };
+            img.onerror = () => {
+                if (myToken === chamberTokens[key]) {
+                    applyChamberZones(viewEl, false, false, false);
+                }
+            };
+            img.src = imgUrl;
+        }
+
+        const targets = [
+            { key: 'chat',  viewId: 'view-chat-chamber',  bgId: 'chat-chamber-backdrop',  frostId: 'chat-chamber-frost' },
+            { key: 'group', viewId: 'view-group-chamber', bgId: 'group-chamber-backdrop', frostId: null },
+            { key: 'story', viewId: 'view-story-chamber', bgId: 'story-chamber-backdrop', frostId: 'story-chamber-frost' }
+        ];
+
+        // 实时监听各房间背景图与磨砂素雾层样式变化（开房、换壁纸、拖磨砂滑块、清壁纸 100% 自动同步）
+        targets.forEach(t => {
+            const refresh = () => updateChamberAdaptiveTone(t.key, t.viewId, t.bgId, t.frostId);
+            const obs = new MutationObserver(refresh);
+            const bgEl = document.getElementById(t.bgId);
+            const frostEl = t.frostId ? document.getElementById(t.frostId) : null;
+            if (bgEl) obs.observe(bgEl, { attributes: true, attributeFilter: ['style'] });
+            if (frostEl) obs.observe(frostEl, { attributes: true, attributeFilter: ['style'] });
+            refresh();
+        });
+
+        const reSampleActiveChambers = () => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                targets.forEach(t => {
+                    if (document.getElementById(t.viewId)?.classList.contains('active')) {
+                        updateChamberAdaptiveTone(t.key, t.viewId, t.bgId, t.frostId);
+                    }
+                });
+            }, 160);
+        };
+        window.addEventListener('resize', reSampleActiveChambers);
+        document.addEventListener('fullscreenchange', reSampleActiveChambers);
+        document.addEventListener('webkitfullscreenchange', reSampleActiveChambers);
     })();
     </script>
 </body>
