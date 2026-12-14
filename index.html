@@ -32899,12 +32899,86 @@ ${blockedNote}
             window.__inGroupAiRequest = true;
             let allCandidateProfiles = '';
             try {
-                allCandidateProfiles = activeCandidateIds.map(cid => {
+                if (typeof loadMemoryVault === 'function') loadMemoryVault();
+
+                // 汇总最近 6 条群消息用于关键词匹配（词引记忆）
+                const recentGrpCtx = (validHistory || [])
+                    .slice(-6)
+                    .map(m => {
+                        if (m.type === 'call' && Array.isArray(m.transcript)) {
+                            return m.transcript.map(t => t.text).join(' ');
+                        }
+                        return [m.text, m.quote, m.note, m.locationName, m.desc].filter(Boolean).join(' ');
+                    })
+                    .join(' ')
+                    .toLowerCase();
+
+                // 1. 逐位收集已启用的有效记忆，并按内容指纹统计共有成员
+                const memRegistry = new Map();
+                const perCharMemKeys = new Map();
+
+                activeCandidateIds.forEach(cid => {
+                    const list = (typeof memoryVault === 'object' && Array.isArray(memoryVault[cid])) ? memoryVault[cid] : [];
+                    const charKeys = [];
+
+                    list.forEach(mem => {
+                        if (!mem || mem.enabled === false) return;
+                        const mode = mem.triggerMode || 'always';
+                        let matched = mode === 'always';
+                        if (!matched && mode === 'keyword') {
+                            const kwList = String(mem.keywords || '')
+                                .split(/[,，、;；\n]+/)
+                                .map(k => k.trim().toLowerCase())
+                                .filter(Boolean);
+                            matched = kwList.some(k => recentGrpCtx.includes(k));
+                        }
+                        if (!matched) return;
+
+                        const cat = (mem.category || '记忆').trim();
+                        const title = (mem.title || '无题').trim();
+                        const content = (mem.content || '').trim();
+                        if (!content) return;
+
+                        const fingerprint = `${cat}||${title}||${content}`;
+                        if (!memRegistry.has(fingerprint)) {
+                            memRegistry.set(fingerprint, { cat, title, content, ownerIds: [] });
+                        }
+                        const rec = memRegistry.get(fingerprint);
+                        if (!rec.ownerIds.includes(cid)) {
+                            rec.ownerIds.push(cid);
+                            charKeys.push(fingerprint);
+                        }
+                    });
+
+                    perCharMemKeys.set(cid, charKeys);
+                });
+
+                // 2. 分流：2 人及以上共享的记忆自动去重并入「本群共同记忆」，单人独有留在「专属记忆」
+                const sharedMemLines = [];
+                memRegistry.forEach(rec => {
+                    if (rec.ownerIds.length >= 2) {
+                        const scopeTag = rec.ownerIds.length === activeCandidateIds.length
+                            ? '全员知情'
+                            : `仅 ${rec.ownerIds.map(getCharDisplayName).join('、')} 知情`;
+                        sharedMemLines.push(`- [${rec.cat} · ${rec.title}（${scopeTag}）]: ${rec.content}`);
+                    }
+                });
+
+                const profileBlocks = activeCandidateIds.map(cid => {
                     const ch = characterList.find(c => c.id === cid);
-                    const memTxt = typeof buildActiveMemoryPrompt === 'function' ? buildActiveMemoryPrompt(cid, validHistory) : '';
                     const isOwnerTag = grp.ownerId === cid ? '（本群群主）' : '';
-                    return `【候选成员：${getCharDisplayName(cid)}${isOwnerTag}】\n- 人设：${ch?.desc || '保持自然鲜明的个人性格与说话方式。'}${memTxt ? '\n- 专属记忆：\n' + memTxt : ''}`;
-                }).join('\n\n');
+                    const uniqueLines = (perCharMemKeys.get(cid) || [])
+                        .map(k => memRegistry.get(k))
+                        .filter(rec => rec && rec.ownerIds.length === 1)
+                        .map(rec => `- [${rec.cat} · ${rec.title}]: ${rec.content}`);
+                    const uniqueMemTxt = uniqueLines.join('\n');
+                    return `【候选成员：${getCharDisplayName(cid)}${isOwnerTag}】\n- 人设：${ch?.desc || '保持自然鲜明的个人性格与说话方式。'}${uniqueMemTxt ? '\n- 专属记忆：\n' + uniqueMemTxt : ''}`;
+                });
+
+                allCandidateProfiles = profileBlocks.join('\n\n')
+                    + (sharedMemLines.length > 0
+                        ? `\n\n【本群共同记忆（多名成员共享，已自动去重，仅标注知情者记得）】：\n${sharedMemLines.join('\n')}`
+                        : '');
             } finally {
                 window.__inGroupAiRequest = false;
             }
