@@ -866,7 +866,8 @@
             display: none;
             flex-direction: column;
             gap: 12px;
-            padding-bottom: 24px;
+            padding-bottom: 12px;
+            min-height: calc(100dvh - 99px);
         }
         #view-messages.active { display: flex; }
 
@@ -1649,7 +1650,7 @@
             border: none;
             cursor: pointer;
             padding: 6px;
-            color: #8c887e;
+            color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -2256,8 +2257,9 @@
         #pane-operatives-stage {
             display: flex;
             flex-direction: column;
+            flex: 1;
             gap: 10px;
-            margin-top: 6px;
+            margin-top: 0;
         }
 
         /* 分组管辖面板与卡片 */
@@ -8521,11 +8523,15 @@
             stroke-linejoin: round;
         }
 
-        /* 画卡视图容器 */
+        /* 画卡视图容器（全屏与非全屏皆自动垂直居中于选项卡与底栏正中） */
         #operatives-gallery-view {
             display: flex;
             flex-direction: column;
             align-items: center;
+            justify-content: center;
+            flex: 1;
+            min-height: calc(100dvh - 210px);
+            margin: auto 0;
             gap: 10px;
             width: 100%;
         }
@@ -8534,7 +8540,7 @@
         .folio-gallery-stage {
             position: relative;
             width: 100%;
-            height: 432px;
+            height: 424px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -9248,6 +9254,350 @@
         .chamber-light-toast.visible {
             opacity: 1;
             transform: translateY(0);
+        }
+        /* ================= 全局背景明暗联动：四主界面卡片 + 字体 + 底部导航栏 ================= */
+        .bottom-line-dock {
+            transition: background 0.32s ease, border-color 0.32s ease;
+        }
+        /* 默认浅色/白色背景：底部导航栏用克制黑色按钮 */
+        .bottom-line-dock .dock-action-btn {
+            color: rgba(22, 22, 22, 0.66);
+            transition: color 0.28s ease, transform 0.2s ease;
+        }
+        .bottom-line-dock .dock-action-btn.active {
+            color: #111111;
+            transform: translateY(-2px);
+        }
+        .bottom-line-dock .dock-action-btn.active svg {
+            stroke-width: 2.0;
+        }
+
+        /* 深色/黑色背景（含 3D 夜室与深色壁纸）：底部导航栏自动切暗透胶囊 + 柔和素白按钮 */
+        .bottom-line-dock.is-dark-dock {
+            background: rgba(16, 18, 24, 0.42) !important;
+            border: 1px solid rgba(255, 255, 255, 0.20) !important;
+        }
+        .bottom-line-dock.is-dark-dock .dock-action-btn {
+            color: rgba(255, 255, 255, 0.68);
+        }
+        .bottom-line-dock.is-dark-dock .dock-action-btn.active {
+            color: #ffffff;
+            transform: translateY(-2px);
+        }
+
+        /* -------- 深色全局壁纸联动：主页 / 讯息名册 / 识海拾遗 / 个人中心 -------- */
+        body.is-dark-backdrop #view-home,
+        body.is-dark-backdrop #view-messages,
+        body.is-dark-backdrop #view-memories,
+        body.is-dark-backdrop #view-profile {
+            --ink: #f3f1ec;
+            --ink-muted: rgba(243, 241, 236, 0.64);
+            color: var(--ink);
+        }
+
+        /* 1. 主页：暗透磨砂背板、卡片、便签、方形矩阵与悬浮气泡 */
+        body.is-dark-backdrop #view-home .master-board {
+            background: rgba(16, 18, 24, 0.34) !important;
+            border-color: rgba(255, 255, 255, 0.16) !important;
+        }
+        body.is-dark-backdrop #view-home .dossier-base-sheet {
+            background: rgba(16, 18, 24, 0.24) !important;
+            border-color: rgba(255, 255, 255, 0.14) !important;
+        }
+        body.is-dark-backdrop #view-home .board-clamp {
+            background: rgba(255, 255, 255, 0.24) !important;
+            border-color: rgba(255, 255, 255, 0.34) !important;
+        }
+        body.is-dark-backdrop #view-home .washi-tape {
+            background: rgba(255, 255, 255, 0.14) !important;
+            border-color: rgba(255, 255, 255, 0.22) !important;
+        }
+        body.is-dark-backdrop #view-home .polaroid-mount,
+        body.is-dark-backdrop #view-home .kraft-card,
+        body.is-dark-backdrop #view-home .chrono-pass-ticket,
+        body.is-dark-backdrop #view-home .memo-column-block,
+        body.is-dark-backdrop #view-home .app-tile,
+        body.is-dark-backdrop #view-home .anniversary-edit-panel {
+            background: rgba(20, 22, 28, 0.42) !important;
+            border-color: rgba(255, 255, 255, 0.18) !important;
+        }
+        body.is-dark-backdrop #view-home .polaroid-mount:hover,
+        body.is-dark-backdrop #view-home .chrono-pass-ticket:hover,
+        body.is-dark-backdrop #view-home .app-tile:hover {
+            background: rgba(34, 37, 46, 0.56) !important;
+            border-color: rgba(255, 255, 255, 0.34) !important;
+        }
+        body.is-dark-backdrop #view-home .glass-empty-avatar {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.20);
+        }
+        body.is-dark-backdrop #view-home .dossier-masthead,
+        body.is-dark-backdrop #view-home .card-stamp-id,
+        body.is-dark-backdrop #view-home .card-row,
+        body.is-dark-backdrop #view-home .memo-column-header {
+            border-bottom-color: rgba(255, 255, 255, 0.14);
+        }
+        body.is-dark-backdrop #view-home .chrono-pass-ticket > div[style*="border-left"] {
+            border-left-color: rgba(255, 255, 255, 0.24) !important;
+        }
+        body.is-dark-backdrop #view-home .memo-pin-circle {
+            background: rgba(243, 241, 236, 0.72);
+        }
+        body.is-dark-backdrop #view-home .memo-column-body {
+            color: rgba(243, 241, 236, 0.86);
+        }
+        body.is-dark-backdrop #view-home .anni-input-date {
+            background: rgba(255, 255, 255, 0.10);
+            border-color: rgba(255, 255, 255, 0.22);
+            color: var(--ink);
+            color-scheme: dark;
+        }
+        body.is-dark-backdrop #view-home .anni-save-btn {
+            background: rgba(243, 241, 236, 0.90);
+            color: #161618;
+        }
+        body.is-dark-backdrop #view-home .pure-bubble-row.incoming .pure-bubble-content {
+            background: rgba(20, 22, 28, 0.44) !important;
+            border-color: rgba(255, 255, 255, 0.20) !important;
+            color: #f3f1ec;
+        }
+        body.is-dark-backdrop #view-home .pure-bubble-row.outgoing .pure-bubble-content {
+            background: rgba(243, 241, 236, 0.88) !important;
+            border-color: rgba(255, 255, 255, 0.92) !important;
+            color: #161618;
+        }
+        body.is-dark-backdrop #view-home .pure-bubble-row.outgoing .pure-bubble-name {
+            color: rgba(22, 22, 24, 0.64);
+        }
+
+        /* 2. 讯息名册：顶栏、选项卡、双面名刺画卡、素笺名录、分组与群聊 */
+        body.is-dark-backdrop #view-messages .msg-top-bar,
+        body.is-dark-backdrop #view-memories .msg-top-bar {
+            border-bottom-color: rgba(255, 255, 255, 0.14);
+        }
+        body.is-dark-backdrop #view-messages .msg-view-toggle-btn {
+            background: rgba(20, 22, 28, 0.44);
+            border-color: rgba(255, 255, 255, 0.22);
+            color: var(--ink);
+        }
+        body.is-dark-backdrop #view-messages .msg-view-toggle-btn:hover {
+            background: rgba(34, 37, 46, 0.62);
+            border-color: rgba(255, 255, 255, 0.38);
+        }
+        body.is-dark-backdrop #view-messages .msg-create-btn,
+        body.is-dark-backdrop #view-memories .msg-create-btn {
+            background: rgba(243, 241, 236, 0.90);
+            border-color: rgba(255, 255, 255, 0.92);
+            color: #161618;
+        }
+        body.is-dark-backdrop #view-messages .msg-subnav-dock {
+            background: rgba(18, 20, 26, 0.42);
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+        body.is-dark-backdrop #view-messages .msg-subnav-btn.active {
+            background: rgba(243, 241, 236, 0.90);
+            color: #161618;
+        }
+        body.is-dark-backdrop #view-messages .folio-face {
+            background: rgba(20, 22, 28, 0.46);
+            border-color: rgba(255, 255, 255, 0.22);
+        }
+        body.is-dark-backdrop #view-messages .folio-face::before {
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+        body.is-dark-backdrop #view-messages .folio-back {
+            background: rgba(20, 22, 28, 0.68);
+        }
+        body.is-dark-backdrop #view-messages .folio-flip-btn {
+            background: rgba(255, 255, 255, 0.10);
+            border-color: rgba(255, 255, 255, 0.22);
+            color: var(--ink);
+        }
+        body.is-dark-backdrop #view-messages .folio-portrait-frame {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.20);
+        }
+        body.is-dark-backdrop #view-messages .folio-corner {
+            border-color: rgba(255, 255, 255, 0.48);
+        }
+        body.is-dark-backdrop #view-messages .folio-back-header {
+            border-bottom-color: rgba(255, 255, 255, 0.16);
+        }
+        body.is-dark-backdrop #view-messages .folio-metric-box {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+        body.is-dark-backdrop #view-messages .folio-back-synopsis {
+            color: rgba(243, 241, 236, 0.84);
+            border-top-color: rgba(255, 255, 255, 0.14);
+            border-bottom-color: rgba(255, 255, 255, 0.14);
+        }
+        body.is-dark-backdrop #view-messages .folio-act-primary {
+            background: rgba(243, 241, 236, 0.92);
+            border-color: rgba(243, 241, 236, 0.92);
+            color: #161618;
+        }
+        body.is-dark-backdrop #view-messages .folio-act-line {
+            background: rgba(255, 255, 255, 0.10);
+            border-color: rgba(255, 255, 255, 0.24);
+            color: var(--ink);
+        }
+        body.is-dark-backdrop #view-messages .folio-progress-track {
+            background: rgba(255, 255, 255, 0.20);
+        }
+        body.is-dark-backdrop #view-messages .folio-progress-thumb {
+            background: #f3f1ec;
+        }
+        body.is-dark-backdrop #view-messages .folio-nav-arrow:hover {
+            background: rgba(255, 255, 255, 0.14);
+        }
+        body.is-dark-backdrop #view-messages .folio-status-chip {
+            color: #e69289;
+            border-color: rgba(230, 146, 137, 0.45);
+        }
+        body.is-dark-backdrop #view-messages .roster-item-card,
+        body.is-dark-backdrop #view-messages .sector-ctrl-bar,
+        body.is-dark-backdrop #view-messages .sector-group-card,
+        body.is-dark-backdrop #view-messages .conclave-card {
+            background: rgba(20, 22, 28, 0.44);
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+        body.is-dark-backdrop #view-messages .roster-item-card:hover,
+        body.is-dark-backdrop #view-messages .sector-group-card:hover,
+        body.is-dark-backdrop #view-messages .conclave-card:hover {
+            background: rgba(34, 37, 46, 0.58);
+            border-color: rgba(255, 255, 255, 0.34);
+        }
+        body.is-dark-backdrop #view-messages .roster-avatar,
+        body.is-dark-backdrop #view-messages .conclave-avatar-grid {
+            background: rgba(255, 255, 255, 0.10);
+            border-color: rgba(255, 255, 255, 0.24);
+        }
+        body.is-dark-backdrop #view-messages .roster-sector-pill,
+        body.is-dark-backdrop #view-messages .sector-member-pill,
+        body.is-dark-backdrop #view-messages .conclave-count-tag {
+            background: rgba(255, 255, 255, 0.10);
+            border-color: rgba(255, 255, 255, 0.20);
+            color: rgba(243, 241, 236, 0.84);
+        }
+        body.is-dark-backdrop #view-messages .glass-btn {
+            background: rgba(255, 255, 255, 0.12) !important;
+            border-color: rgba(255, 255, 255, 0.24) !important;
+            color: var(--ink);
+        }
+
+        /* 3. 识海拾遗：角色轴、搜索框、分类标签与记忆卡片 */
+        body.is-dark-backdrop #view-memories .memory-char-axis {
+            border-bottom-color: rgba(255, 255, 255, 0.14);
+        }
+        body.is-dark-backdrop #view-memories .memory-char-chip {
+            background: rgba(20, 22, 28, 0.42);
+            border-color: rgba(255, 255, 255, 0.20);
+        }
+        body.is-dark-backdrop #view-memories .memory-char-chip.active,
+        body.is-dark-backdrop #view-memories .memory-char-chip.is-pinned.active {
+            background: rgba(243, 241, 236, 0.22);
+            border-color: rgba(255, 255, 255, 0.58);
+        }
+        body.is-dark-backdrop #view-memories .memory-char-chip.is-pinned {
+            background: rgba(34, 37, 46, 0.56);
+            border-color: rgba(255, 255, 255, 0.36);
+        }
+        body.is-dark-backdrop #view-memories .memory-search-box input {
+            background: rgba(20, 22, 28, 0.44);
+            border-color: rgba(255, 255, 255, 0.20);
+            color: var(--ink);
+        }
+        body.is-dark-backdrop #view-memories .memory-search-box input::placeholder {
+            color: rgba(243, 241, 236, 0.46);
+        }
+        body.is-dark-backdrop #view-memories .memory-tag {
+            border-color: rgba(255, 255, 255, 0.22);
+            color: rgba(243, 241, 236, 0.72);
+        }
+        body.is-dark-backdrop #view-memories .memory-tag.active {
+            background: rgba(243, 241, 236, 0.90);
+            border-color: rgba(243, 241, 236, 0.90);
+            color: #161618;
+        }
+        body.is-dark-backdrop #view-memories .memory-card {
+            background: rgba(20, 22, 28, 0.46);
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+        body.is-dark-backdrop #view-memories .memory-card:hover {
+            background: rgba(32, 35, 44, 0.62);
+            border-color: rgba(255, 255, 255, 0.34);
+        }
+        body.is-dark-backdrop #view-memories .memory-card.is-disabled {
+            background: rgba(20, 22, 28, 0.24);
+        }
+        body.is-dark-backdrop #view-memories .memory-card-cat,
+        body.is-dark-backdrop #view-memories .memory-mode-badge,
+        body.is-dark-backdrop #view-memories .memory-card-keys {
+            background: rgba(255, 255, 255, 0.10);
+            border-color: rgba(255, 255, 255, 0.22);
+            color: rgba(243, 241, 236, 0.84);
+        }
+        body.is-dark-backdrop #view-memories .memory-card-content {
+            color: rgba(243, 241, 236, 0.84);
+        }
+        body.is-dark-backdrop #view-memories .memory-card-footer {
+            border-top-color: rgba(255, 255, 255, 0.14);
+        }
+        body.is-dark-backdrop #view-memories .minimal-switch {
+            background: rgba(255, 255, 255, 0.18);
+            border-color: rgba(255, 255, 255, 0.24);
+        }
+        body.is-dark-backdrop #view-memories .minimal-switch.active {
+            background: rgba(243, 241, 236, 0.88);
+        }
+        body.is-dark-backdrop #view-memories .minimal-switch.active::after {
+            background: #161618;
+        }
+
+        /* 4. 个人中心：寸景画框与功能卡片矩阵 */
+        body.is-dark-backdrop #view-profile .gallery-card,
+        body.is-dark-backdrop #view-profile .feature-card-item {
+            background: rgba(20, 22, 28, 0.44) !important;
+            border-color: rgba(255, 255, 255, 0.18) !important;
+        }
+        body.is-dark-backdrop #view-profile .feature-card-item:hover {
+            background: rgba(34, 37, 46, 0.58) !important;
+            border-color: rgba(255, 255, 255, 0.36) !important;
+        }
+        body.is-dark-backdrop #view-profile .gallery-viewport {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.20);
+        }
+        body.is-dark-backdrop #view-profile .gallery-corner {
+            border-color: rgba(255, 255, 255, 0.50);
+        }
+        body.is-dark-backdrop #view-profile .gallery-replace-trigger {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.24);
+            color: rgba(243, 241, 236, 0.84);
+        }
+        body.is-dark-backdrop #view-profile .feature-index {
+            border-right-color: rgba(255, 255, 255, 0.16);
+        }
+        /* 深色壁纸细节补全：危险小字提亮 & 无头像占位格通透化 */
+        body.is-dark-backdrop #view-messages .sector-del-btn,
+        body.is-dark-backdrop #view-memories .memory-del-btn {
+            color: #e69289;
+            border-color: rgba(230, 146, 137, 0.48);
+        }
+        body.is-dark-backdrop #view-messages .conclave-mini-cell,
+        body.is-dark-backdrop #view-memories .memory-char-chip .chip-no-avatar {
+            background: rgba(255, 255, 255, 0.12);
+            color: rgba(243, 241, 236, 0.78);
+        }
+        body.is-dark-backdrop #view-messages .folio-flip-btn:hover,
+        body.is-dark-backdrop #view-messages .folio-act-line:hover {
+            background: rgba(255, 255, 255, 0.22);
+            border-color: rgba(255, 255, 255, 0.55);
+        }
+        body.is-dark-backdrop #view-messages .folio-act-primary:hover {
+            background: #ffffff;
         }
     </style>
 </head>
@@ -14318,8 +14668,10 @@
                 if (previewTag) previewTag.innerText = 'DEFAULT / 原生工作台';
                 await DossierDB.delete('dossier_custom_backdrop');
             } else {
-                if (backdrop) backdrop.style.backgroundImage = `url("${imageUrl}")`;
-                if (previewBox) previewBox.style.backgroundImage = `url("${imageUrl}")`;
+                const isGradient = /^(?:linear|radial)-gradient\(/i.test(String(imageUrl).trim());
+                const cssBg = isGradient ? imageUrl : `url("${imageUrl}")`;
+                if (backdrop) backdrop.style.backgroundImage = cssBg;
+                if (previewBox) previewBox.style.backgroundImage = cssBg;
                 if (previewTag) previewTag.innerText = label;
                 await DossierDB.save('dossier_custom_backdrop', imageUrl);
             }
@@ -14356,7 +14708,10 @@
             const saved = await DossierDB.get('dossier_custom_backdrop');
             if (saved && saved !== 'none') {
                 const backdrop = document.getElementById('custom-stage-backdrop');
-                if (backdrop) backdrop.style.backgroundImage = `url("${saved}")`;
+                if (backdrop) {
+                    const isGradient = /^(?:linear|radial)-gradient\(/i.test(String(saved).trim());
+                    backdrop.style.backgroundImage = isGradient ? saved : `url("${saved}")`;
+                }
             }
         }
 
@@ -37856,6 +38211,178 @@ ${lengthRule}
 
         loadSoundConfigSync();
         hydrateSoundAssets();
+    })();
+    </script>
+    <!-- ================= 全局背景明暗感知引擎（联动主页卡片、文字与底部导航栏） ================= -->
+    <script>
+    (function installAdaptiveThemeEngine() {
+        const themeLumaCache = new Map();
+        let sampleToken = 0;
+        let resizeTimer = null;
+
+        function extractBgUrlFromElement() {
+            const el = document.getElementById('custom-stage-backdrop');
+            if (!el) return '';
+            const bg = (el.style.backgroundImage || '').trim();
+            if (!bg || bg === 'none') return '';
+            const m = bg.match(/^url\(["']?([\s\S]*?)["']?\)$/i);
+            const url = m ? m[1].trim() : '';
+            if (!url || /^linear-gradient|^radial-gradient/i.test(url)) return '';
+            return url;
+        }
+
+        function applyAdaptiveToneStates(isPageDark, isDockDark) {
+            document.body.classList.toggle('is-dark-backdrop', Boolean(isPageDark));
+            const dock = document.querySelector('.bottom-line-dock');
+            if (dock) {
+                const featuresActive = document.getElementById('view-features')?.classList.contains('active');
+                dock.classList.toggle('is-dark-dock', Boolean(featuresActive || isDockDark));
+            }
+        }
+
+        function computeRectLuma(img, sx, sy, sw, sh, cw, ch) {
+            const canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+            const data = ctx.getImageData(0, 0, cw, ch).data;
+            let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                rSum += data[i];
+                gSum += data[i + 1];
+                bSum += data[i + 2];
+                cnt++;
+            }
+            return cnt > 0
+                ? (0.299 * (rSum / cnt) + 0.587 * (gSum / cnt) + 0.114 * (bSum / cnt))
+                : 220;
+        }
+
+        function updateGlobalAdaptiveTheme(explicitUrl = null) {
+            const myToken = ++sampleToken;
+
+            let imgUrl = '';
+            if (explicitUrl !== null) {
+                const clean = String(explicitUrl || '').trim();
+                if (clean && clean !== 'none' && !/^linear-gradient|^radial-gradient/i.test(clean)) {
+                    imgUrl = clean;
+                }
+            } else {
+                imgUrl = extractBgUrlFromElement();
+            }
+
+            // 无壁纸或浅色素底预设 -> 浅色卡片 + 黑色文字/按钮（3D 夜室时底栏自动切白）
+            if (!imgUrl) {
+                applyAdaptiveToneStates(false, false);
+                return;
+            }
+
+            const cacheKey = `${imgUrl}|${Math.round(window.innerWidth / 24)}x${Math.round(window.innerHeight / 24)}`;
+            if (themeLumaCache.has(cacheKey)) {
+                const cached = themeLumaCache.get(cacheKey);
+                applyAdaptiveToneStates(cached.pageLuma < 142, cached.dockLuma < 142);
+                return;
+            }
+
+            const img = new Image();
+            if (!imgUrl.startsWith('data:')) {
+                img.crossOrigin = 'anonymous';
+            }
+            img.onload = () => {
+                if (myToken !== sampleToken) return;
+                try {
+                    const iw = img.naturalWidth || img.width;
+                    const ih = img.naturalHeight || img.height;
+                    if (!iw || !ih) {
+                        applyAdaptiveToneStates(false, false);
+                        return;
+                    }
+
+                    const vw = window.innerWidth || 390;
+                    const vh = window.innerHeight || 844;
+                    const scale = Math.max(vw / iw, vh / ih);
+                    const ox = (iw * scale - vw) / 2;
+                    const oy = (ih * scale - vh) / 2;
+
+                    // 1. 全屏可见区亮度（决定全主页所有卡片与字体深浅）
+                    const fullSx = Math.max(0, ox / scale);
+                    const fullSy = Math.max(0, oy / scale);
+                    const fullSw = Math.min(iw - fullSx, Math.max(1, vw / scale));
+                    const fullSh = Math.min(ih - fullSy, Math.max(1, vh / scale));
+                    const pageLuma = computeRectLuma(img, fullSx, fullSy, fullSw, fullSh, 24, 36);
+
+                    // 2. 底部导航栏正后方区域亮度（防止上亮下暗壁纸导致底栏图标看不清）
+                    const dockW = Math.min(vw, 280);
+                    const dockX = (vw - dockW) / 2;
+                    const dockY = Math.max(0, vh - 68);
+                    const dockSx = Math.max(0, (dockX + ox) / scale);
+                    const dockSy = Math.max(0, (dockY + oy) / scale);
+                    const dockSw = Math.min(iw - dockSx, Math.max(1, dockW / scale));
+                    const dockSh = Math.min(ih - dockSy, Math.max(1, 48 / scale));
+                    const dockLuma = computeRectLuma(img, dockSx, dockSy, dockSw, dockSh, 20, 8);
+
+                    themeLumaCache.set(cacheKey, { pageLuma, dockLuma });
+                    applyAdaptiveToneStates(pageLuma < 142, dockLuma < 142);
+                } catch (err) {
+                    applyAdaptiveToneStates(false, false);
+                }
+            };
+            img.onerror = () => {
+                if (myToken === sampleToken) applyAdaptiveToneStates(false, false);
+            };
+            img.src = imgUrl;
+        }
+
+        // 挂载到主导航切换、全局壁纸更换与启动载入
+        if (typeof switchMainDock === 'function' && !switchMainDock.__withAdaptiveTheme) {
+            const _prevSwitchDock = switchMainDock;
+            switchMainDock = function(...args) {
+                const res = _prevSwitchDock.apply(this, args);
+                updateGlobalAdaptiveTheme();
+                return res;
+            };
+            switchMainDock.__withAdaptiveTheme = true;
+        }
+
+        if (typeof setGlobalBackdrop === 'function' && !setGlobalBackdrop.__withAdaptiveTheme) {
+            const _prevSetBg = setGlobalBackdrop;
+            setGlobalBackdrop = async function(imageUrl, label) {
+                const res = await _prevSetBg.call(this, imageUrl, label);
+                updateGlobalAdaptiveTheme(imageUrl);
+                return res;
+            };
+            setGlobalBackdrop.__withAdaptiveTheme = true;
+        }
+
+        if (typeof loadSavedBackdrop === 'function' && !loadSavedBackdrop.__withAdaptiveTheme) {
+            const _prevLoadBg = loadSavedBackdrop;
+            loadSavedBackdrop = async function(...args) {
+                const res = await _prevLoadBg.apply(this, args);
+                updateGlobalAdaptiveTheme();
+                return res;
+            };
+            loadSavedBackdrop.__withAdaptiveTheme = true;
+        }
+
+        const scheduleReSample = () => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => updateGlobalAdaptiveTheme(), 160);
+        };
+        window.addEventListener('resize', scheduleReSample);
+        document.addEventListener('fullscreenchange', scheduleReSample);
+        document.addEventListener('webkitfullscreenchange', scheduleReSample);
+
+        (async function bootAdaptiveTheme() {
+            if (typeof DossierDB !== 'undefined' && DossierDB.get) {
+                try {
+                    const saved = await DossierDB.get('dossier_custom_backdrop');
+                    updateGlobalAdaptiveTheme(saved || '');
+                    return;
+                } catch (e) {}
+            }
+            updateGlobalAdaptiveTheme();
+        })();
     })();
     </script>
 </body>
