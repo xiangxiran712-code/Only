@@ -9778,6 +9778,193 @@
             background: rgba(34, 38, 48, 0.74);
             border-color: rgba(255, 255, 255, 0.44);
         }
+        /* ================= 识海拾遗 · 固定顶栏 + 独立记忆滚动区 + 极简纤薄横笺 ================= */
+        #view-memories.active {
+            display: flex;
+            flex-direction: column;
+            height: calc(100dvh - 99px);
+            padding: 0 2px !important;
+            overflow: hidden !important;
+            box-sizing: border-box;
+        }
+        #view-memories .memory-vault-container {
+            height: 100%;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+        #view-memories .msg-top-bar,
+        #view-memories .memory-char-axis,
+        #view-memories .memory-axis-hint,
+        #view-memories .memory-filter-bar {
+            flex-shrink: 0;
+        }
+
+        /* 仅此区域独立上下滚动，上方标题/角色轴/搜索/分类纹丝不动 */
+        #view-memories .memory-waterfall {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 2px 0 18px 0;
+        }
+        #view-memories .memory-waterfall::-webkit-scrollbar { display: none; }
+
+        #view-memories .memory-empty-full {
+            text-align: center;
+            padding: 48px 12px;
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+            color: var(--ink-muted);
+        }
+
+        /* 极简清透纤薄横笺（零正文堆砌，点开即展全文） */
+        #view-memories .memory-card {
+            padding: 11px 13px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.34);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            border: 1px solid rgba(255, 255, 255, 0.66);
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+            cursor: pointer;
+            box-shadow: none !important;
+            transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+        }
+        #view-memories .memory-card:hover {
+            transform: translateX(2px);
+            background: rgba(255, 255, 255, 0.62);
+            border-color: #ffffff;
+        }
+        #view-memories .memory-card.is-disabled {
+            opacity: 0.48;
+            border-style: dashed;
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .mem-row-main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .mem-row-title-line {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+        /* 状态微点：常驻=实心小点，词引=空心极细圆圈 */
+        .mem-row-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--ink);
+            opacity: 0.72;
+            flex-shrink: 0;
+        }
+        #view-memories .memory-card.is-keyword .mem-row-dot {
+            background: transparent;
+            border: 1px solid var(--ink-muted);
+            width: 4.5px;
+            height: 4.5px;
+        }
+        .mem-row-title {
+            font-family: var(--font-sans);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mem-row-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding-left: 12px;
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: var(--ink-muted);
+            opacity: 0.82;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mem-row-sep {
+            opacity: 0.42;
+        }
+        .mem-row-keys {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 右侧精致迷你启闭开关 */
+        .mem-mini-switch {
+            position: relative;
+            width: 30px;
+            height: 16px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.12);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.22s ease;
+        }
+        .mem-mini-switch.active {
+            background: var(--ink);
+            border-color: var(--ink);
+        }
+        .mem-mini-switch::after {
+            content: '';
+            position: absolute;
+            top: 1px;
+            left: 1px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ffffff;
+            transition: transform 0.22s ease;
+        }
+        .mem-mini-switch.active::after {
+            transform: translateX(14px);
+        }
+
+        /* -------- 深色壁纸自动适配 -------- */
+        body.is-dark-backdrop #view-memories .memory-card {
+            background: rgba(20, 22, 28, 0.44);
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+        body.is-dark-backdrop #view-memories .memory-card:hover {
+            background: rgba(34, 37, 46, 0.62);
+            border-color: rgba(255, 255, 255, 0.36);
+        }
+        body.is-dark-backdrop #view-memories .memory-card.is-disabled {
+            background: rgba(20, 22, 28, 0.22);
+        }
+        body.is-dark-backdrop #view-memories .mem-mini-switch {
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.24);
+        }
+        body.is-dark-backdrop #view-memories .mem-mini-switch.active {
+            background: rgba(243, 241, 236, 0.90);
+            border-color: rgba(243, 241, 236, 0.90);
+        }
+        body.is-dark-backdrop #view-memories .mem-mini-switch.active::after {
+            background: #161618;
+        }
     </style>
 </head>
 <body>
@@ -18721,7 +18908,7 @@ ${stickerGuidance}
             renderMemoryStream();
         }
 
-        // 核心渲染卡片流（点击整张卡片修纂，右上角独立启闭开关）
+        // 核心渲染卡片流：极简清透纤薄横笺（零正文外露，轻点展卷修纂，右侧独立启闭）
         function renderMemoryStream() {
             const host = document.getElementById('memory-stream-host');
             if (!host) return;
@@ -18746,46 +18933,43 @@ ${stickerGuidance}
             }
 
             if (memories.length === 0) {
-                host.innerHTML = `<div style="text-align:center; padding: 40px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 识海空灵，暂无${currentMemoryCategory !== 'ALL' ? '此类' : ''}记忆碎片 //</div>`;
+                host.innerHTML = `<div class="memory-empty-full">// 识海空灵，暂无${currentMemoryCategory !== 'ALL' ? '此类' : ''}记忆碎片 //</div>`;
                 return;
             }
 
             memories.forEach(mem => {
                 const isEnabled = mem.enabled !== false;
-                const triggerMode = mem.triggerMode || 'always';
-                const isKeywordMode = triggerMode === 'keyword';
-                const dateStr = new Date(mem.timestamp).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+                const isKeywordMode = (mem.triggerMode || 'always') === 'keyword';
+                const d = new Date(mem.timestamp || Date.now());
+                const shortDate = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+                const charLen = String(mem.content || '').replace(/\s+/g, '').length;
 
                 const card = document.createElement('div');
-                card.className = `memory-card ${isEnabled ? '' : 'is-disabled'}`;
+                card.className = `memory-card ${isEnabled ? '' : 'is-disabled'} ${isKeywordMode ? 'is-keyword' : ''}`;
                 card.onclick = () => openMemoryModal(mem.id);
 
-                const modeBadgeHtml = isKeywordMode
-                    ? `<span class="memory-mode-badge is-keyword">词引匹配</span>`
-                    : `<span class="memory-mode-badge">永久读取</span>`;
-
-                const keysPreviewHtml = (isKeywordMode && mem.keywords && mem.keywords.trim())
-                    ? `<div class="memory-card-keys">词引：${escapeMemoryHtml(mem.keywords)}</div>`
+                const keysPart = (isKeywordMode && mem.keywords && mem.keywords.trim())
+                    ? `<span class="mem-row-sep">·</span><span class="mem-row-keys">#${escapeMemoryHtml(mem.keywords.trim())}</span>`
                     : '';
 
                 card.innerHTML = `
-                    <div class="memory-card-header">
-                        <div class="memory-card-meta-left">
-                            <span class="memory-card-cat">${escapeMemoryHtml(mem.category || '羁绊')}</span>
-                            ${modeBadgeHtml}
+                    <div class="mem-row-main">
+                        <div class="mem-row-title-line">
+                            <span class="mem-row-dot" title="${isKeywordMode ? '词引匹配' : '永久读取'}"></span>
+                            <span class="mem-row-title">${escapeMemoryHtml(mem.title || '无题记忆')}</span>
                         </div>
-                        <div class="memory-card-meta-right">
-                            <span class="memory-card-date">${dateStr}</span>
-                            <div class="minimal-switch ${isEnabled ? 'active' : ''}" onclick="toggleMemoryEnabled('${mem.id}', event)" title="${isEnabled ? '点击关闭此记忆' : '点击开启此记忆'}"></div>
+                        <div class="mem-row-meta">
+                            <span>${escapeMemoryHtml(mem.category || '羁绊')}</span>
+                            <span class="mem-row-sep">·</span>
+                            <span>${isKeywordMode ? '词引' : '常驻'}</span>
+                            <span class="mem-row-sep">·</span>
+                            <span>${shortDate}</span>
+                            <span class="mem-row-sep">·</span>
+                            <span>${charLen}字</span>
+                            ${keysPart}
                         </div>
                     </div>
-                    <div class="memory-card-title">${escapeMemoryHtml(mem.title)}</div>
-                    <div class="memory-card-content">${escapeMemoryHtml(mem.content)}</div>
-                    ${keysPreviewHtml}
-                    <div class="memory-card-footer">
-                        <span class="memory-edit-hint">${isEnabled ? '轻触卡片可修纂内容' : '已静默 · 对话暂不读取'}</span>
-                        <button class="memory-del-btn" onclick="destroyMemoryEntry('${mem.id}', event)">销毁碎片</button>
-                    </div>
+                    <div class="mem-mini-switch ${isEnabled ? 'active' : ''}" onclick="toggleMemoryEnabled('${mem.id}', event)" title="${isEnabled ? '点击静默此记忆' : '点击启用此记忆'}"></div>
                 `;
                 host.appendChild(card);
             });
