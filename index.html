@@ -9123,6 +9123,107 @@
             stroke-linecap: round;
             stroke-linejoin: round;
         }
+        /* ================= 见素扩展 // 声韵（消息提示音与通话铃声） ================= */
+        .sound-preset-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 7px;
+        }
+        .sound-preset-card {
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.44);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            cursor: pointer;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        .sound-preset-card:hover {
+            background: rgba(255, 255, 255, 0.78);
+        }
+        .sound-preset-card.active {
+            background: #ffffff;
+            border-color: var(--ink);
+        }
+        .sound-preset-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .sound-preset-name {
+            font-family: var(--font-sans);
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sound-preset-sub {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            color: var(--ink-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sound-play-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 1px solid rgba(26, 26, 26, 0.14);
+            background: rgba(255, 255, 255, 0.65);
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 8px;
+            transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+        }
+        .sound-preset-card.active .sound-play-dot {
+            background: var(--ink);
+            border-color: var(--ink);
+            color: #ffffff;
+        }
+        .sound-section-divider {
+            border-top: 1px dashed rgba(0, 0, 0, 0.08);
+            padding-top: 10px;
+            margin-top: 2px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+        .sound-switch-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .sound-custom-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 7px 9px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.42);
+            border: 1px dashed rgba(0, 0, 0, 0.14);
+        }
+        .sound-custom-label {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: var(--ink-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+            min-width: 0;
+        }
     </style>
 </head>
 <body>
@@ -9601,11 +9702,12 @@
                     <span class="subpage-title">见素 // AESTHETICS</span>
                 </div>
 
-                <!-- 三段式极简分页导航：壁纸 / 气泡 / 字体 -->
+                <!-- 四段式极简分页导航：壁纸 / 气泡 / 字体 / 声韵 -->
                 <nav class="msg-subnav-dock">
-                    <button type="button" class="msg-subnav-btn active" data-aes-tab="backdrop" onclick="switchAestheticsTab('backdrop', this)">壁纸 // BACKDROP</button>
-                    <button type="button" class="msg-subnav-btn" data-aes-tab="bubbles" onclick="switchAestheticsTab('bubbles', this)">气泡 // BUBBLES</button>
+                    <button type="button" class="msg-subnav-btn active" data-aes-tab="backdrop" onclick="switchAestheticsTab('backdrop', this)">壁纸 // BG</button>
+                    <button type="button" class="msg-subnav-btn" data-aes-tab="bubbles" onclick="switchAestheticsTab('bubbles', this)">气泡 // BUBBLE</button>
                     <button type="button" class="msg-subnav-btn" data-aes-tab="font" onclick="switchAestheticsTab('font', this)">字体 // FONT</button>
+                    <button type="button" class="msg-subnav-btn" data-aes-tab="audio" onclick="switchAestheticsTab('audio', this)">声韵 // AUDIO</button>
                 </nav>
 
                 <!-- 1. 背景配置面板 -->
@@ -9860,6 +9962,144 @@
                         <button type="button" class="setting-btn outline" style="flex:1;" onclick="document.getElementById('app-font-local-file').click()">上传本地字体文件</button>
                         <button type="button" class="setting-btn" onclick="commitCustomAppFont()">应用字体</button>
                         <button type="button" class="setting-btn outline" onclick="resetAppFontToDefault()">恢复默认</button>
+                    </div>
+                </div>
+                <!-- 4. 声韵配置面板（消息提示音 + 语音/视频来电手机铃声） -->
+                <div class="backdrop-setting-card" id="aesthetics-panel-audio" style="display:none;">
+                    <div class="setting-section-title">MASTER VOLUME / 提示音与铃声总音量</div>
+                    <div class="editor-field">
+                        <div class="api-range-row">
+                            <span style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted);">清润适中，不扰人清静</span>
+                            <span class="api-val-badge" id="sound-master-vol-val">75%</span>
+                        </div>
+                        <input type="range" class="api-slider" id="sound-master-vol-slider" min="5" max="100" step="1" value="75" oninput="onSoundVolumeChange(this.value)">
+                    </div>
+
+                    <!-- ① 消息提示音区 -->
+                    <div class="sound-section-divider">
+                        <div class="sound-switch-row">
+                            <div>
+                                <div class="setting-section-title">MESSAGE TONE / 消息提示音开关</div>
+                                <div id="sound-msg-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;">已开启 · 单聊、群聊与弹条来信时轻声提醒</div>
+                            </div>
+                            <div class="minimal-switch active" id="sound-msg-switch" onclick="toggleSoundSettingSwitch('msgEnabled')"></div>
+                        </div>
+
+                        <div id="sound-msg-body" style="display:flex; flex-direction:column; gap:8px;">
+                            <div class="sound-preset-grid" id="sound-msg-preset-grid">
+                                <div class="sound-preset-card active" data-msg-tone="dew" onclick="selectMsgTonePreset('dew')">
+                                    <div class="sound-preset-meta">
+                                        <span class="sound-preset-name">清露</span>
+                                        <span class="sound-preset-sub">水滴清音 · 推荐</span>
+                                    </div>
+                                    <span class="sound-play-dot">♪</span>
+                                </div>
+                                <div class="sound-preset-card" data-msg-tone="bamboo" onclick="selectMsgTonePreset('bamboo')">
+                                    <div class="sound-preset-meta">
+                                        <span class="sound-preset-name">竹磬</span>
+                                        <span class="sound-preset-sub">新中式温润轻叩</span>
+                                    </div>
+                                    <span class="sound-play-dot">♪</span>
+                                </div>
+                                <div class="sound-preset-card" data-msg-tone="porcelain" onclick="selectMsgTonePreset('porcelain')">
+                                    <div class="sound-preset-meta">
+                                        <span class="sound-preset-name">素瓷</span>
+                                        <span class="sound-preset-sub">现代简约双音节</span>
+                                    </div>
+                                    <span class="sound-play-dot">♪</span>
+                                </div>
+                                <div class="sound-preset-card" data-msg-tone="breeze" onclick="selectMsgTonePreset('breeze')">
+                                    <div class="sound-preset-meta">
+                                        <span class="sound-preset-name">微风</span>
+                                        <span class="sound-preset-sub">轻盈余韵泛音</span>
+                                    </div>
+                                    <span class="sound-play-dot">♪</span>
+                                </div>
+                            </div>
+
+                            <!-- 自定义消息提示音上传 -->
+                            <div class="sound-custom-bar">
+                                <span class="sound-custom-label" id="sound-msg-custom-name">自定义提示音：未上传（可导入 MP3 / M4A / WAV）</span>
+                                <input type="file" id="sound-msg-file-input" accept="audio/*" style="display:none;" onchange="handleCustomSoundUpload(event, 'msg')">
+                                <button type="button" class="btn-sub-action" style="padding:3px 7px; font-size:7px;" onclick="document.getElementById('sound-msg-file-input').click()">上传音频</button>
+                                <button type="button" class="btn-sub-action" id="sound-msg-clear-btn" style="display:none; padding:3px 7px; font-size:7px; color:#b54a3f;" onclick="clearCustomSound('msg')">清除</button>
+                            </div>
+
+                            <!-- 可选：发信微触感轻音 -->
+                            <div class="sound-switch-row" style="padding-top:2px;">
+                                <div>
+                                    <div class="editor-label">SEND CLICK / 发信轻触音</div>
+                                    <div id="sound-send-click-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:1px;">已关闭 · 仅对方来信时发声</div>
+                                </div>
+                                <div class="minimal-switch" id="sound-send-click-switch" onclick="toggleSoundSettingSwitch('sendClickEnabled')"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ② 电话 / 视频手机铃声区 -->
+                    <div class="sound-section-divider">
+                        <div class="sound-switch-row">
+                            <div>
+                                <div class="setting-section-title">CALL RINGTONE / 电话与视频铃声开关</div>
+                                <div id="sound-ring-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;">已开启 · 语音与视频来电响铃，接通或挂断自动止音</div>
+                            </div>
+                            <div class="minimal-switch active" id="sound-ring-switch" onclick="toggleSoundSettingSwitch('ringEnabled')"></div>
+                        </div>
+
+                        <div id="sound-ring-body" style="display:flex; flex-direction:column; gap:8px;">
+                            <div class="sound-preset-grid" id="sound-ring-preset-grid">
+                                <div class="sound-preset-card active" data-ring-tone="su_bell" onclick="selectRingtonePreset('su_bell')">
+                                    <div class="sound-preset-meta">
+                                        <span class="sound-preset-name">素铃</span>
+                                        <span class="sound-preset-sub">现代极简清脆铃</span>
+                                    </div>
+                                    <span class="sound-play-dot">♪</span>
+                                </div>
+                                <div class="sound-preset-card" data-ring-tone="jade_harp" onclick="selectRingtonePreset('jade_harp')">
+                                    <div class="sound-preset-meta">
+                                        <span class="sound-preset-name">玉泉</span>
+                                        <span class="sound-preset-sub">东方五声轻琶音</span>
+                                    </div>
+                                    <span class="sound-play-dot">♪</span>
+                                </div>
+                                <div class="sound-preset-card" data-ring-tone="dusk_chord" onclick="selectRingtonePreset('dusk_chord')">
+                                    <div class="sound-preset-meta">
+                                        <span class="sound-preset-name">暮钟</span>
+                                        <span class="sound-preset-sub">柔和浅夜和弦</span>
+                                    </div>
+                                    <span class="sound-play-dot">♪</span>
+                                </div>
+                                <div class="sound-preset-card" data-ring-tone="classic" onclick="selectRingtonePreset('classic')">
+                                    <div class="sound-preset-meta">
+                                        <span class="sound-preset-name">轻振</span>
+                                        <span class="sound-preset-sub">经典手机双振铃</span>
+                                    </div>
+                                    <span class="sound-play-dot">♪</span>
+                                </div>
+                            </div>
+
+                            <!-- 自定义手机铃声上传 -->
+                            <div class="sound-custom-bar">
+                                <span class="sound-custom-label" id="sound-ring-custom-name">自定义手机铃声：未上传（可导入本地铃声）</span>
+                                <input type="file" id="sound-ring-file-input" accept="audio/*" style="display:none;" onchange="handleCustomSoundUpload(event, 'ring')">
+                                <button type="button" class="btn-sub-action" style="padding:3px 7px; font-size:7px;" onclick="document.getElementById('sound-ring-file-input').click()">上传铃声</button>
+                                <button type="button" class="btn-sub-action" id="sound-ring-clear-btn" style="display:none; padding:3px 7px; font-size:7px; color:#b54a3f;" onclick="clearCustomSound('ring')">清除</button>
+                            </div>
+
+                            <!-- 拨出等待回铃音开关 -->
+                            <div class="sound-switch-row" style="padding-top:2px;">
+                                <div>
+                                    <div class="editor-label">RINGBACK / 去电等待回铃音</div>
+                                    <div id="sound-out-ring-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:1px;">已开启 · 主动拨打语音/视频等待接听时播放温和等待音</div>
+                                </div>
+                                <div class="minimal-switch active" id="sound-out-ring-switch" onclick="toggleSoundSettingSwitch('outgoingRingEnabled')"></div>
+                            </div>
+
+                            <div style="display:flex; gap:6px; margin-top:2px;">
+                                <button type="button" class="setting-btn outline" style="flex:1;" onclick="previewCurrentMsgSound()">♪ 试听消息音</button>
+                                <button type="button" class="setting-btn outline" style="flex:1;" id="sound-ring-test-btn" onclick="togglePreviewRingtone()">♪ 试听来电铃声</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -23992,11 +24232,18 @@ ${fullLyricDigest}
             document.getElementById('aesthetics-panel-backdrop').style.display = tabKey === 'backdrop' ? 'flex' : 'none';
             document.getElementById('aesthetics-panel-bubbles').style.display = tabKey === 'bubbles' ? 'flex' : 'none';
             document.getElementById('aesthetics-panel-font').style.display = tabKey === 'font' ? 'flex' : 'none';
+            const audioPanel = document.getElementById('aesthetics-panel-audio');
+            if (audioPanel) audioPanel.style.display = tabKey === 'audio' ? 'flex' : 'none';
 
+            if (tabKey !== 'audio' && typeof stopSoundRingtonePreview === 'function') {
+                stopSoundRingtonePreview();
+            }
             if (tabKey === 'bubbles') {
                 syncBubbleStudioUI();
             } else if (tabKey === 'font') {
                 syncAppFontUI();
+            } else if (tabKey === 'audio' && typeof syncSoundSettingsUI === 'function') {
+                syncSoundSettingsUI();
             }
         }
 
@@ -35784,6 +36031,617 @@ ${lengthRule}
         }
 
         syncFullscreenSwitchUI();
+    })();
+    </script>
+    <!-- ================= 见素 · 声韵 // 消息提示音与语音/视频通话铃声引擎 ================= -->
+    <script>
+    (function installDossierSoundSystem() {
+        const SOUND_LS_KEY = 'dossier_sound_settings';
+        const CUSTOM_MSG_DB_KEY = 'dossier_custom_msg_sound';
+        const CUSTOM_RING_DB_KEY = 'dossier_custom_ringtone';
+
+        const DEFAULT_SOUND_CFG = {
+            volume: 0.75,
+            msgEnabled: true,
+            msgTone: 'dew',            // 'dew' | 'bamboo' | 'porcelain' | 'breeze' | 'custom'
+            msgCustomName: '',
+            sendClickEnabled: false,
+            ringEnabled: true,
+            ringTone: 'su_bell',       // 'su_bell' | 'jade_harp' | 'dusk_chord' | 'classic' | 'custom'
+            ringCustomName: '',
+            outgoingRingEnabled: true
+        };
+
+        let soundCfg = { ...DEFAULT_SOUND_CFG };
+        let customMsgDataUrl = null;
+        let customRingDataUrl = null;
+
+        let sharedAudioCtx = null;
+        let ringLoopTimer = null;
+        let ringCustomAudioEl = null;
+        let activeRingMode = null; // null | 'incoming' | 'outgoing' | 'preview'
+
+        const playedMsgSoundIds = new Set();
+        let lastMsgSoundPlayTs = 0;
+
+        // 1. 读取与保存配置（自动纳入溯影全量备份）
+        function loadSoundConfigSync() {
+            try {
+                const raw = localStorage.getItem(SOUND_LS_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    soundCfg = { ...DEFAULT_SOUND_CFG, ...(parsed || {}) };
+                }
+            } catch (e) {
+                soundCfg = { ...DEFAULT_SOUND_CFG };
+            }
+        }
+
+        async function saveSoundConfig() {
+            try {
+                localStorage.setItem(SOUND_LS_KEY, JSON.stringify(soundCfg));
+            } catch (e) {}
+            if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                await DossierDB.save(SOUND_LS_KEY, soundCfg);
+            }
+        }
+
+        async function hydrateSoundAssets() {
+            if (typeof DossierDB === 'undefined') return;
+            await DossierDB.init();
+            try {
+                const dbCfg = await DossierDB.get(SOUND_LS_KEY);
+                if (dbCfg && typeof dbCfg === 'object') {
+                    soundCfg = { ...DEFAULT_SOUND_CFG, ...dbCfg };
+                    try { localStorage.setItem(SOUND_LS_KEY, JSON.stringify(soundCfg)); } catch (e) {}
+                }
+            } catch (e) {}
+            try {
+                const m = await DossierDB.get(CUSTOM_MSG_DB_KEY);
+                if (typeof m === 'string' && m) customMsgDataUrl = m;
+                const r = await DossierDB.get(CUSTOM_RING_DB_KEY);
+                if (typeof r === 'string' && r) customRingDataUrl = r;
+            } catch (e) {}
+            syncSoundSettingsUI();
+        }
+
+        // 2. Web Audio 上下文管理与移动端首次触控静默解锁
+        function getAudioCtx() {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            if (!sharedAudioCtx) {
+                sharedAudioCtx = new Ctx();
+            }
+            if (sharedAudioCtx.state === 'suspended') {
+                sharedAudioCtx.resume().catch(() => {});
+            }
+            return sharedAudioCtx;
+        }
+
+        function unlockAudioOnFirstGesture() {
+            getAudioCtx();
+            window.removeEventListener('pointerdown', unlockAudioOnFirstGesture);
+            window.removeEventListener('touchstart', unlockAudioOnFirstGesture);
+        }
+        window.addEventListener('pointerdown', unlockAudioOnFirstGesture, { passive: true });
+        window.addEventListener('touchstart', unlockAudioOnFirstGesture, { passive: true });
+
+        function playToneNote(ctx, freq, startOffset, duration, gainPeak, waveType = 'sine', endFreq = null) {
+            const now = ctx.currentTime + startOffset;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = waveType;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq && endFreq !== freq) {
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+            }
+
+            const vol = Math.max(0.001, gainPeak * Math.max(0.05, Math.min(1, soundCfg.volume)));
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(vol, now + Math.min(0.015, duration * 0.2));
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.03);
+        }
+
+        // 3. 内置新中式 / 极简现代「消息提示音」合成器
+        function playSynthMessageTone(toneKey) {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+
+            if (toneKey === 'bamboo') {
+                // 竹磬：温润木石轻叩
+                playToneNote(ctx, 587.33, 0.00, 0.16, 0.24, 'triangle', 554.37);
+                playToneNote(ctx, 880.00, 0.08, 0.22, 0.18, 'sine');
+            } else if (toneKey === 'porcelain') {
+                // 素瓷：极简现代上升双音
+                playToneNote(ctx, 659.25, 0.00, 0.14, 0.20, 'sine');
+                playToneNote(ctx, 987.77, 0.09, 0.26, 0.22, 'sine');
+            } else if (toneKey === 'breeze') {
+                // 微风：三连轻泛音
+                playToneNote(ctx, 783.99, 0.00, 0.20, 0.15, 'sine');
+                playToneNote(ctx, 1046.5, 0.07, 0.24, 0.16, 'sine');
+                playToneNote(ctx, 1318.5, 0.14, 0.32, 0.12, 'sine');
+            } else {
+                // 清露（默认）：澄澈水滴泛音
+                playToneNote(ctx, 740.00, 0.00, 0.13, 0.22, 'sine', 1108.73);
+                playToneNote(ctx, 1108.73, 0.06, 0.22, 0.14, 'sine');
+            }
+        }
+
+        function playSendClickTone() {
+            if (!soundCfg.msgEnabled || !soundCfg.sendClickEnabled) return;
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            playToneNote(ctx, 520, 0, 0.055, 0.08, 'sine', 640);
+        }
+
+        function playMessageNotificationSound(forcePreview = false) {
+            if (!forcePreview) {
+                if (!soundCfg.msgEnabled) return;
+                // 通话中自动静默消息提示音，避免打断对方语音
+                if ((typeof voiceCallState !== 'undefined' && voiceCallState.active) ||
+                    (typeof videoCallState !== 'undefined' && videoCallState.active)) {
+                    return;
+                }
+                const now = Date.now();
+                if (now - lastMsgSoundPlayTs < 240) return;
+                lastMsgSoundPlayTs = now;
+            }
+
+            if (soundCfg.msgTone === 'custom' && customMsgDataUrl) {
+                try {
+                    const a = new Audio(customMsgDataUrl);
+                    a.volume = Math.max(0.05, Math.min(1, soundCfg.volume));
+                    a.play().catch(() => playSynthMessageTone('dew'));
+                    return;
+                } catch (e) {}
+            }
+            playSynthMessageTone(soundCfg.msgTone || 'dew');
+        }
+
+        // 4. 内置手机来电铃声 & 去电等待回铃音合成器
+        function playOneRingtonePhrase(toneKey) {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+
+            if (toneKey === 'jade_harp') {
+                // 玉泉：东方五声宫商角徵羽清雅琶音 (C5-D5-E5-G5-A5-C6)
+                const notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 783.99];
+                notes.forEach((f, i) => playToneNote(ctx, f, i * 0.17, 0.42, 0.22, 'sine'));
+            } else if (toneKey === 'dusk_chord') {
+                // 暮钟：低饱和浅夜双和弦
+                [392.00, 493.88, 587.33].forEach(f => playToneNote(ctx, f, 0.00, 0.85, 0.13, 'sine'));
+                [440.00, 523.25, 659.25].forEach(f => playToneNote(ctx, f, 0.92, 0.95, 0.14, 'sine'));
+            } else if (toneKey === 'classic') {
+                // 轻振：经典现代手机双段振铃
+                const bursts = [0.00, 0.08, 0.16, 0.24, 0.56, 0.64, 0.72, 0.80];
+                bursts.forEach(t => {
+                    playToneNote(ctx, 880, t, 0.065, 0.16, 'triangle');
+                    playToneNote(ctx, 1174.66, t, 0.065, 0.14, 'sine');
+                });
+            } else {
+                // 素铃（默认）：现代 ins 极简清脆铃音
+                const seq = [
+                    [659.25, 0.00, 0.26],
+                    [880.00, 0.18, 0.26],
+                    [987.77, 0.36, 0.34],
+                    [659.25, 0.78, 0.26],
+                    [880.00, 0.96, 0.38]
+                ];
+                seq.forEach(([f, st, dur]) => playToneNote(ctx, f, st, dur, 0.22, 'sine'));
+            }
+        }
+
+        function playOneOutgoingRingback() {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            // 温和双频手机回铃等待音（440Hz + 480Hz 低音量柔和正弦）
+            playToneNote(ctx, 440, 0.0, 0.95, 0.09, 'sine');
+            playToneNote(ctx, 480, 0.0, 0.95, 0.07, 'sine');
+        }
+
+        function stopActiveRingtone() {
+            if (ringLoopTimer) {
+                clearInterval(ringLoopTimer);
+                ringLoopTimer = null;
+            }
+            if (ringCustomAudioEl) {
+                try {
+                    ringCustomAudioEl.pause();
+                    ringCustomAudioEl.currentTime = 0;
+                } catch (e) {}
+                ringCustomAudioEl = null;
+            }
+            activeRingMode = null;
+            updateRingtoneTestBtnUI();
+        }
+
+        function startRingtoneLoop(mode) {
+            if (mode === 'incoming' && !soundCfg.ringEnabled) return;
+            if (mode === 'outgoing' && (!soundCfg.ringEnabled || !soundCfg.outgoingRingEnabled)) return;
+            if (activeRingMode === mode) return;
+
+            stopActiveRingtone();
+            activeRingMode = mode;
+            updateRingtoneTestBtnUI();
+
+            if (mode === 'outgoing') {
+                playOneOutgoingRingback();
+                ringLoopTimer = setInterval(() => {
+                    if (activeRingMode !== 'outgoing') return stopActiveRingtone();
+                    playOneOutgoingRingback();
+                }, 2600);
+                return;
+            }
+
+            // 来电铃声 / 试听铃声
+            if (soundCfg.ringTone === 'custom' && customRingDataUrl) {
+                try {
+                    const audio = new Audio(customRingDataUrl);
+                    audio.loop = true;
+                    audio.volume = Math.max(0.05, Math.min(1, soundCfg.volume));
+                    ringCustomAudioEl = audio;
+                    audio.play().catch(() => {
+                        ringCustomAudioEl = null;
+                        playOneRingtonePhrase('su_bell');
+                        ringLoopTimer = setInterval(() => playOneRingtonePhrase('su_bell'), 2600);
+                    });
+                    return;
+                } catch (e) {}
+            }
+
+            const chosen = soundCfg.ringTone || 'su_bell';
+            playOneRingtonePhrase(chosen);
+            ringLoopTimer = setInterval(() => {
+                if (activeRingMode !== mode) return stopActiveRingtone();
+                playOneRingtonePhrase(chosen);
+            }, 2600);
+        }
+
+        // 5. 「见素 → 声韵」界面交互与同步
+        function updateRingtoneTestBtnUI() {
+            const btn = document.getElementById('sound-ring-test-btn');
+            if (!btn) return;
+            btn.innerText = activeRingMode === 'preview' ? '■ 停止试听铃声' : '♪ 试听来电铃声';
+        }
+
+        window.syncSoundSettingsUI = function() {
+            const pct = Math.round(Math.max(0.05, Math.min(1, soundCfg.volume)) * 100);
+            const volSlider = document.getElementById('sound-master-vol-slider');
+            const volVal = document.getElementById('sound-master-vol-val');
+            if (volSlider) volSlider.value = pct;
+            if (volVal) volVal.innerText = `${pct}%`;
+
+            // 消息开关与提示
+            const msgSw = document.getElementById('sound-msg-switch');
+            const msgTip = document.getElementById('sound-msg-tip');
+            const msgBody = document.getElementById('sound-msg-body');
+            if (msgSw) msgSw.classList.toggle('active', Boolean(soundCfg.msgEnabled));
+            if (msgTip) {
+                msgTip.innerText = soundCfg.msgEnabled
+                    ? '已开启 · 单聊、群聊与弹条来信时轻声提醒'
+                    : '已静默 · 收到新消息时不播放提示音';
+            }
+            if (msgBody) msgBody.style.display = soundCfg.msgEnabled ? 'flex' : 'none';
+
+            // 发信轻音开关
+            const clickSw = document.getElementById('sound-send-click-switch');
+            const clickTip = document.getElementById('sound-send-click-tip');
+            if (clickSw) clickSw.classList.toggle('active', Boolean(soundCfg.sendClickEnabled));
+            if (clickTip) {
+                clickTip.innerText = soundCfg.sendClickEnabled
+                    ? '已开启 · 发送文字消息时伴随极轻微触感音'
+                    : '已关闭 · 仅对方来信时发声';
+            }
+
+            // 来电铃声开关与提示
+            const ringSw = document.getElementById('sound-ring-switch');
+            const ringTip = document.getElementById('sound-ring-tip');
+            const ringBody = document.getElementById('sound-ring-body');
+            if (ringSw) ringSw.classList.toggle('active', Boolean(soundCfg.ringEnabled));
+            if (ringTip) {
+                ringTip.innerText = soundCfg.ringEnabled
+                    ? '已开启 · 语音与视频来电响铃，接通或挂断自动止音'
+                    : '已静音 · 语音与视频通话全程无铃声';
+            }
+            if (ringBody) ringBody.style.display = soundCfg.ringEnabled ? 'flex' : 'none';
+
+            // 去电回铃开关
+            const outSw = document.getElementById('sound-out-ring-switch');
+            const outTip = document.getElementById('sound-out-ring-tip');
+            if (outSw) outSw.classList.toggle('active', Boolean(soundCfg.outgoingRingEnabled));
+            if (outTip) {
+                outTip.innerText = soundCfg.outgoingRingEnabled
+                    ? '已开启 · 主动拨打语音/视频等待接听时播放温和等待音'
+                    : '已关闭 · 仅来电时响起手机铃声';
+            }
+
+            // 预设卡片高亮
+            document.querySelectorAll('#sound-msg-preset-grid .sound-preset-card').forEach(card => {
+                card.classList.toggle('active', card.getAttribute('data-msg-tone') === soundCfg.msgTone);
+            });
+            document.querySelectorAll('#sound-ring-preset-grid .sound-preset-card').forEach(card => {
+                card.classList.toggle('active', card.getAttribute('data-ring-tone') === soundCfg.ringTone);
+            });
+
+            // 自定义音频展示条
+            const msgCustomLbl = document.getElementById('sound-msg-custom-name');
+            const msgClearBtn = document.getElementById('sound-msg-clear-btn');
+            if (msgCustomLbl) {
+                msgCustomLbl.innerText = customMsgDataUrl
+                    ? `自定义提示音：${soundCfg.msgCustomName || '已载入本地音频'}${soundCfg.msgTone === 'custom' ? '（生效中）' : ''}`
+                    : '自定义提示音：未上传（可导入 MP3 / M4A / WAV）';
+            }
+            if (msgClearBtn) msgClearBtn.style.display = customMsgDataUrl ? 'inline-block' : 'none';
+
+            const ringCustomLbl = document.getElementById('sound-ring-custom-name');
+            const ringClearBtn = document.getElementById('sound-ring-clear-btn');
+            if (ringCustomLbl) {
+                ringCustomLbl.innerText = customRingDataUrl
+                    ? `自定义手机铃声：${soundCfg.ringCustomName || '已载入本地铃声'}${soundCfg.ringTone === 'custom' ? '（生效中）' : ''}`
+                    : '自定义手机铃声：未上传（可导入本地铃声）';
+            }
+            if (ringClearBtn) ringClearBtn.style.display = customRingDataUrl ? 'inline-block' : 'none';
+
+            updateRingtoneTestBtnUI();
+        };
+
+        window.onSoundVolumeChange = function(val) {
+            soundCfg.volume = Math.max(0.05, Math.min(1, (parseFloat(val) || 75) / 100));
+            const badge = document.getElementById('sound-master-vol-val');
+            if (badge) badge.innerText = `${Math.round(soundCfg.volume * 100)}%`;
+            if (ringCustomAudioEl) ringCustomAudioEl.volume = soundCfg.volume;
+            saveSoundConfig();
+        };
+
+        window.toggleSoundSettingSwitch = function(key) {
+            soundCfg[key] = !soundCfg[key];
+            if (key === 'ringEnabled' && !soundCfg.ringEnabled) {
+                stopActiveRingtone();
+            }
+            saveSoundConfig();
+            syncSoundSettingsUI();
+        };
+
+        window.selectMsgTonePreset = function(toneKey) {
+            soundCfg.msgTone = toneKey;
+            saveSoundConfig();
+            syncSoundSettingsUI();
+            playMessageNotificationSound(true);
+        };
+
+        window.selectRingtonePreset = function(toneKey) {
+            soundCfg.ringTone = toneKey;
+            saveSoundConfig();
+            syncSoundSettingsUI();
+            if (activeRingMode === 'preview') {
+                stopActiveRingtone();
+            }
+            playOneRingtonePhrase(toneKey);
+        };
+
+        window.previewCurrentMsgSound = function() {
+            playMessageNotificationSound(true);
+        };
+
+        window.togglePreviewRingtone = function() {
+            if (activeRingMode === 'preview') {
+                stopActiveRingtone();
+            } else {
+                startRingtoneLoop('preview');
+            }
+        };
+
+        window.stopSoundRingtonePreview = function() {
+            if (activeRingMode === 'preview') stopActiveRingtone();
+        };
+
+        window.handleCustomSoundUpload = function(e, kind) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            if (file.size > 12 * 1024 * 1024 && !confirm('该音频文件超过 12MB，存入本地库可能稍慢，是否继续？')) {
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = async function(evt) {
+                const dataUrl = evt.target.result;
+                if (kind === 'msg') {
+                    customMsgDataUrl = dataUrl;
+                    soundCfg.msgTone = 'custom';
+                    soundCfg.msgCustomName = file.name;
+                    await DossierDB.save(CUSTOM_MSG_DB_KEY, dataUrl);
+                    await saveSoundConfig();
+                    syncSoundSettingsUI();
+                    playMessageNotificationSound(true);
+                } else {
+                    customRingDataUrl = dataUrl;
+                    soundCfg.ringTone = 'custom';
+                    soundCfg.ringCustomName = file.name;
+                    await DossierDB.save(CUSTOM_RING_DB_KEY, dataUrl);
+                    await saveSoundConfig();
+                    syncSoundSettingsUI();
+                    stopActiveRingtone();
+                    startRingtoneLoop('preview');
+                }
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.clearCustomSound = async function(kind) {
+            if (kind === 'msg') {
+                customMsgDataUrl = null;
+                soundCfg.msgCustomName = '';
+                if (soundCfg.msgTone === 'custom') soundCfg.msgTone = 'dew';
+                await DossierDB.delete(CUSTOM_MSG_DB_KEY);
+            } else {
+                stopActiveRingtone();
+                customRingDataUrl = null;
+                soundCfg.ringCustomName = '';
+                if (soundCfg.ringTone === 'custom') soundCfg.ringTone = 'su_bell';
+                await DossierDB.delete(CUSTOM_RING_DB_KEY);
+            }
+            await saveSoundConfig();
+            syncSoundSettingsUI();
+        };
+
+        // 6. 无侵入自动挂载到「见素」、消息流（单聊/群聊/弹条）与「语音/视频通话」
+        function tryNotifyFreshMessage(msg) {
+            if (!msg || !msg.id || msg.role !== 'target' || msg.type === 'typing' || msg.type === 'system') return;
+            if (playedMsgSoundIds.has(msg.id)) return;
+            const ts = typeof getMessageTimestamp === 'function' ? getMessageTimestamp(msg) : (msg.timestamp || null);
+            // 仅对刚刚抵达的新消息响铃（4 秒内），翻看历史或打开旧房间绝不误响
+            if (!ts || Math.abs(Date.now() - ts) > 4500) {
+                playedMsgSoundIds.add(msg.id);
+                return;
+            }
+            playedMsgSoundIds.add(msg.id);
+            playMessageNotificationSound(false);
+        }
+
+        // 6-1. 见素打开与关闭联动
+        if (typeof openAestheticsSubpage === 'function' && !openAestheticsSubpage.__withSound) {
+            const _prevOpenAes = openAestheticsSubpage;
+            openAestheticsSubpage = function(...args) {
+                const res = _prevOpenAes.apply(this, args);
+                syncSoundSettingsUI();
+                return res;
+            };
+            openAestheticsSubpage.__withSound = true;
+        }
+        if (typeof closeAestheticsSubpage === 'function' && !closeAestheticsSubpage.__withSound) {
+            const _prevCloseAes = closeAestheticsSubpage;
+            closeAestheticsSubpage = function(...args) {
+                stopSoundRingtonePreview();
+                return _prevCloseAes.apply(this, args);
+            };
+            closeAestheticsSubpage.__withSound = true;
+        }
+
+        // 6-2. 单聊收信 / 全域弹条 / 群聊收信 / 发信轻音联动
+        if (typeof renderChatStream === 'function' && !renderChatStream.__withSound) {
+            const _prevRenderChat = renderChatStream;
+            renderChatStream = function(...args) {
+                const res = _prevRenderChat.apply(this, args);
+                if (currentChatCharId && Array.isArray(chatHistories[currentChatCharId])) {
+                    const list = chatHistories[currentChatCharId];
+                    for (let i = list.length - 1; i >= Math.max(0, list.length - 3); i--) {
+                        if (list[i] && list[i].type !== 'typing') {
+                            tryNotifyFreshMessage(list[i]);
+                            break;
+                        }
+                    }
+                }
+                return res;
+            };
+            renderChatStream.__withSound = true;
+        }
+
+        if (typeof showGlobalMessageToast === 'function' && !showGlobalMessageToast.__withSound) {
+            const _prevToast = showGlobalMessageToast;
+            showGlobalMessageToast = function(charId, msgObj, isBlockedMsg = false) {
+                if (msgObj && msgObj.id && !playedMsgSoundIds.has(msgObj.id)) {
+                    playedMsgSoundIds.add(msgObj.id);
+                    playMessageNotificationSound(false);
+                }
+                return _prevToast.call(this, charId, msgObj, isBlockedMsg);
+            };
+            showGlobalMessageToast.__withSound = true;
+        }
+
+        if (typeof window.renderGroupStream === 'function' && !window.renderGroupStream.__withSound) {
+            const _prevRenderGrp = window.renderGroupStream;
+            window.renderGroupStream = function(...args) {
+                const res = _prevRenderGrp.apply(this, args);
+                const gMsgs = window.__DossierGroupBridge?.getCurrentGroupMessages?.() || [];
+                if (gMsgs.length > 0) {
+                    tryNotifyFreshMessage(gMsgs[gMsgs.length - 1]);
+                }
+                return res;
+            };
+            window.renderGroupStream.__withSound = true;
+        }
+
+        if (typeof sendChatMessage === 'function' && !sendChatMessage.__withSound) {
+            const _prevSend = sendChatMessage;
+            sendChatMessage = function(...args) {
+                const beforeLen = (currentChatCharId && chatHistories[currentChatCharId]) ? chatHistories[currentChatCharId].length : 0;
+                const res = _prevSend.apply(this, args);
+                const afterLen = (currentChatCharId && chatHistories[currentChatCharId]) ? chatHistories[currentChatCharId].length : 0;
+                if (afterLen > beforeLen) playSendClickTone();
+                return res;
+            };
+            sendChatMessage.__withSound = true;
+        }
+
+        if (typeof window.sendGroupTextMessage === 'function' && !window.sendGroupTextMessage.__withSound) {
+            const _prevGrpSend = window.sendGroupTextMessage;
+            window.sendGroupTextMessage = function(...args) {
+                const beforeLen = (window.__DossierGroupBridge?.getCurrentGroupMessages?.() || []).length;
+                const res = _prevGrpSend.apply(this, args);
+                const afterLen = (window.__DossierGroupBridge?.getCurrentGroupMessages?.() || []).length;
+                if (afterLen > beforeLen) playSendClickTone();
+                return res;
+            };
+            window.sendGroupTextMessage.__withSound = true;
+        }
+
+        // 6-3. 语音通话 & 视频通话铃声精准启停
+        function syncCallRingtoneByState() {
+            const isVoiceRinging = typeof voiceCallState !== 'undefined' && voiceCallState.active && voiceCallState.phase === 'ringing';
+            const isVideoRinging = typeof videoCallState !== 'undefined' && videoCallState.active && videoCallState.phase === 'ringing';
+
+            if (isVoiceRinging) {
+                startRingtoneLoop(voiceCallState.direction === 'incoming' ? 'incoming' : 'outgoing');
+            } else if (isVideoRinging) {
+                startRingtoneLoop(videoCallState.direction === 'incoming' ? 'incoming' : 'outgoing');
+            } else if (activeRingMode === 'incoming' || activeRingMode === 'outgoing') {
+                stopActiveRingtone();
+            }
+        }
+
+        if (typeof renderVoiceCallView === 'function' && !renderVoiceCallView.__withSound) {
+            const _prevRenderVC = renderVoiceCallView;
+            renderVoiceCallView = function(...args) {
+                const res = _prevRenderVC.apply(this, args);
+                syncCallRingtoneByState();
+                return res;
+            };
+            renderVoiceCallView.__withSound = true;
+        }
+        if (typeof resetVoiceCallResources === 'function' && !resetVoiceCallResources.__withSound) {
+            const _prevResetVC = resetVoiceCallResources;
+            resetVoiceCallResources = function(...args) {
+                stopActiveRingtone();
+                return _prevResetVC.apply(this, args);
+            };
+            resetVoiceCallResources.__withSound = true;
+        }
+
+        if (typeof renderVideoCallView === 'function' && !renderVideoCallView.__withSound) {
+            const _prevRenderVDC = renderVideoCallView;
+            renderVideoCallView = function(...args) {
+                const res = _prevRenderVDC.apply(this, args);
+                syncCallRingtoneByState();
+                return res;
+            };
+            renderVideoCallView.__withSound = true;
+        }
+        if (typeof resetVideoCallResources === 'function' && !resetVideoCallResources.__withSound) {
+            const _prevResetVDC = resetVideoCallResources;
+            resetVideoCallResources = function(...args) {
+                stopActiveRingtone();
+                return _prevResetVDC.apply(this, args);
+            };
+            resetVideoCallResources.__withSound = true;
+        }
+
+        loadSoundConfigSync();
+        hydrateSoundAssets();
     })();
     </script>
 </body>
