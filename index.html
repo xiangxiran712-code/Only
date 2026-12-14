@@ -32609,8 +32609,8 @@ ${blockedNote}
             if (multiColon) {
                 const candidate = multiColon[1].trim();
                 const rest = multiColon[2].trim();
-                // 避免误伤单独的协议标签（含群主管理指令）
-                if (!/^[\[【]\s*(?:VOICE|语音|STICKER|表情包?|REDPACKET|红包|LOCATION|定位|QUOTE|引用|CALL|电话|VIDEO|视频|DM|私聊|MUTE|禁言|UNMUTE|解禁|解除禁言|KICK|踢群|踢出|移出群聊)$/i.test(candidate)) {
+                // 避免误伤单独的协议标签（含群主管理指令与拆红包指令）
+                if (!/^[\[【]\s*(?:VOICE|语音|STICKER|表情包?|REDPACKET|红包|GRAB_RP|抢红包|领红包|拆红包|LOCATION|定位|QUOTE|引用|CALL|电话|VIDEO|视频|DM|私聊|MUTE|禁言|UNMUTE|解禁|解除禁言|KICK|踢群|踢出|移出群聊)$/i.test(candidate)) {
                     const matchedId = resolveGroupSpeakerId(candidate, eligibleIds);
                     return { speakerId: matchedId, content: rest, matched: true };
                 }
@@ -32851,50 +32851,76 @@ ${blockedNote}
             if (!groupHistories[targetGid]) groupHistories[targetGid] = [];
             const validHistory = groupHistories[targetGid].filter(m => m && m.type !== 'typing');
 
-            // 若近期存在尚未领完的拼手气红包，按剩余份数随机让未禁言成员开抢
-            const recentOpenRp = [...validHistory].reverse().slice(0, 6).find(m =>
-                m.type === 'redpacket' && Array.isArray(m.remainingShares) && m.remainingShares.length > 0
-            );
+            const activePersona = getEffectivePersonaForChar(null);
+            const selfName = activePersona ? activePersona.name : '我';
+            const ownerName = grp.ownerId === 'self' ? selfName : getCharDisplayName(grp.ownerId);
+
+            // 先确定本轮候选发言人，确保抢到红包的成员与发言成员自然对齐
+            const speakerMode = grp.speakerMode === 'random' ? 'random' : 'ai';
+            const activeCandidateIds = speakerMode === 'random'
+                ? pickRandomMembersForGroup(grp, eligibleIds, validHistory, minS, maxS)
+                : eligibleIds;
+
+            // 扩大扫描至整个群聊上下文窗口（至少 25 条），兼容往期回合与群员发出的未领完红包
+            const rpScanWindow = Math.max(25, parseInt(grp.contextCount) || 25);
+            const recentOpenRps = [...validHistory]
+                .reverse()
+                .slice(0, rpScanWindow)
+                .filter(m => m.type === 'redpacket' && Array.isArray(m.remainingShares) && m.remainingShares.length > 0)
+                .slice(0, 3);
+
             const rpGrabEvents = [];
-            if (recentOpenRp) {
-                const grabPool = [...eligibleIds];
+            const rpRemainingNotes = [];
+
+            recentOpenRps.forEach(rp => {
+                // 优先从本轮候选成员中随机开抢，并自动排除发红包本人
+                const basePool = (speakerMode === 'random' ? activeCandidateIds : eligibleIds)
+                    .filter(cid => cid !== rp.senderId && !(rp.claims || []).some(c => c.claimerId === cid));
+                const grabPool = [...basePool];
                 for (let i = grabPool.length - 1; i > 0; i--) {
                     const j = Math.floor(Math.random() * (i + 1));
                     [grabPool[i], grabPool[j]] = [grabPool[j], grabPool[i]];
                 }
-                const grabLimit = Math.min(recentOpenRp.remainingShares.length, maxS);
-                for (let k = 0; k < grabPool.length && rpGrabEvents.length < grabLimit; k++) {
+
+                const senderTxt = rp.role === 'self'
+                    ? (rp.senderName || selfName)
+                    : (rp.senderName || getCharDisplayName(rp.senderId));
+
+                const grabLimit = Math.min(rp.remainingShares.length, maxS);
+                let grabbedOnThisRp = 0;
+
+                for (let k = 0; k < grabPool.length && grabbedOnThisRp < grabLimit; k++) {
                     const cid = grabPool[k];
-                    const rec = claimOneRedPacketShare(recentOpenRp, cid, getCharDisplayName(cid));
+                    const rec = claimOneRedPacketShare(rp, cid, getCharDisplayName(cid));
                     if (rec) {
-                        const senderTxt = recentOpenRp.role === 'self'
-                            ? (recentOpenRp.senderName || '我')
-                            : getCharDisplayName(recentOpenRp.senderId);
+                        grabbedOnThisRp++;
                         groupHistories[targetGid].push({
-                            id: 'gsys_rp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                            id: 'gsys_rp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                             role: 'system',
                             type: 'system',
                             text: `${rec.claimerName} 领了「${senderTxt}」的红包，手气获得 ¥${rec.amount.toFixed(2)}`,
                             timestamp: Date.now()
                         });
-                        rpGrabEvents.push(`${rec.claimerName} 刚刚抢到了 ¥${rec.amount.toFixed(2)}`);
+                        rpGrabEvents.push(`${rec.claimerName} 刚刚抢到了「${senderTxt}」的红包 ¥${rec.amount.toFixed(2)}`);
                     }
                 }
-                if (rpGrabEvents.length > 0) {
-                    saveGroupsToStorage();
-                    if (currentGroupId === targetGid) renderGroupStream();
+
+                if (grabbedOnThisRp > 0) {
+                    if (rp.remainingShares.length === 0) {
+                        rpRemainingNotes.push(`「${senderTxt}」的红包已被全部领完`);
+                    } else {
+                        rpRemainingNotes.push(`「${senderTxt}」的红包还剩 ${rp.remainingShares.length} 份`);
+                    }
+                    if (currentViewingRpMsgId === rp.id && document.getElementById('grp-redpacket-detail-modal')?.classList.contains('active')) {
+                        renderRedPacketDetailModal(rp);
+                    }
                 }
+            });
+
+            if (rpGrabEvents.length > 0) {
+                saveGroupsToStorage();
+                if (currentGroupId === targetGid) renderGroupStream();
             }
-
-            const activePersona = getEffectivePersonaForChar(null);
-            const selfName = activePersona ? activePersona.name : '我';
-            const ownerName = grp.ownerId === 'self' ? selfName : getCharDisplayName(grp.ownerId);
-
-            // 按当前群设置决定挑人方式：'ai' 自主挑人 | 'random' 随机挑选
-            const speakerMode = grp.speakerMode === 'random' ? 'random' : 'ai';
-            const activeCandidateIds = speakerMode === 'random'
-                ? pickRandomMembersForGroup(grp, eligibleIds, validHistory, minS, maxS)
-                : eligibleIds;
 
             window.__inGroupAiRequest = true;
             let allCandidateProfiles = '';
@@ -33009,7 +33035,7 @@ ${blockedNote}
                 : '';
 
             const rpContextTip = rpGrabEvents.length > 0
-                ? `\n【刚刚发生的抢红包结果（请对应角色在发言中自然提及）】：\n- ${rpGrabEvents.join('\n- ')}${recentOpenRp.remainingShares.length === 0 ? '\n- 该红包已被全部领完。' : `\n- 红包还剩 ${recentOpenRp.remainingShares.length} 份。`}`
+                ? `\n【刚刚发生的真实抢红包结果（请严格以以下结果为准，未列出的成员切勿谎称自己抢到了）】：\n- ${rpGrabEvents.join('\n- ')}${rpRemainingNotes.length > 0 ? '\n- ' + rpRemainingNotes.join('；') : ''}`
                 : '';
 
             const candidateHeader = speakerMode === 'random'
@@ -33044,7 +33070,9 @@ ${speakerCountRule}
    ${eligibleIds[1] ? getCharDisplayName(eligibleIds[1]) + ':::我刚点开就晚了一步。' : ''}
 3. 角色名必须严格使用上面给出的准确称谓；禁止输出任何旁白解释、序号或系统前缀。
 ${voiceRuleLine}${stickerRuleLine}
-5. 【拼手气红包】：角色可偶尔在群里发拼手气红包，格式：角色称谓:::[REDPACKET:总金额|份数|留言]
+5. 【拼手气红包与真实拆包】：
+   - 发红包：角色称谓:::[REDPACKET:总金额|份数|留言]
+   - 拆红包：若群里（含本轮刚发出的）有未领完的红包，其他成员想领时请在发言里加上 [GRAB_RP]（如 角色称谓:::[GRAB_RP]谢谢老板！），系统会自动真实扣份入账；未实际领到者严禁凭空编造领了多少钱。
 6. 【定位共享】：角色可主动共享所在位置，格式：角色称谓:::[LOCATION:地点名称|距离或说明]
 7. 【引用回复】：若想精准针对群里某条发言回复，可在正文开头加引用标签：角色称谓:::[QUOTE:那条发言的原文]你的回复内容
 8. 【主动来电】：仅当某位成员单聊允许主动来电、且当下非常想单独听主人声音或见面时，可单独发一行发起语音或视频来电（每轮最多一人触发，勿滥用）：
@@ -33176,7 +33204,7 @@ ${voiceRuleLine}${stickerRuleLine}
                     ? normalizeLooseReplyTags(meta.text)
                     : String(meta.text || '');
                 preNormalized = preNormalized.replace(
-                    /[`*]{1,2}\s*([\[【]\s*(?:MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊)\s*[:：][\s\S]*?[\]】])\s*[`*]{1,2}/gi,
+                    /[`*]{1,2}\s*([\[【]\s*(?:MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊|GRAB_RP|抢红包|领红包|拆红包)(?:\s*[:：][\s\S]*?)?\s*[\]】])\s*[`*]{1,2}/gi,
                     '$1'
                 );
 
@@ -33216,7 +33244,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 let pendingIncomingCall = null; // 每轮最多触发一次群内主动来电
                 const spokenSpeakerSet = new Set();
                 let lastSpeakerId = eligibleIds[0];
-                const grpTagSplitter = /([\[【]\s*(?:QUOTE|引用了?|DM|私聊|VIDEO|视频|CALL|电话|VOICE|语音|STICKER|表情包|表情|LOCATION|定位|REDPACKET|红包|MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊)\s*[:：][\s\S]*?[\]】])/gi;
+                const grpTagSplitter = /([\[【]\s*(?:GRAB_RP|抢红包|领红包|拆红包)(?:\s*[:：][\s\S]*?)?\s*[\]】]|[\[【]\s*(?:QUOTE|引用了?|DM|私聊|VIDEO|视频|CALL|电话|VOICE|语音|STICKER|表情包|表情|LOCATION|定位|REDPACKET|红包|MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊)\s*[:：][\s\S]*?[\]】])/gi;
 
                 rawChunks.forEach(rawChunk => {
                     const extracted = extractGroupSpeakerPrefix(rawChunk, eligibleIds);
@@ -33242,6 +33270,12 @@ ${voiceRuleLine}${stickerRuleLine}
                             .replace(/^(?:[\[【]20\d{2}年\d{1,2}月\d{1,2}日[^\]】]*[\]】]\s*)+/g, '')
                             .trim();
                         if (!seg) return;
+
+                        // 0-a. 实时拆红包指令（兼容 [GRAB_RP] / [抢红包] / [领红包] / [拆红包]）
+                        if (/^[\[【]\s*(?:GRAB_RP|抢红包|领红包|拆红包)(?:\s*[:：][\s\S]*?)?\s*[\]】]$/i.test(seg)) {
+                            parsedEvents.push({ senderId: speakerId, type: 'grab_rp' });
+                            return;
+                        }
 
                         // 0. 群主治理实权：禁言 / 解禁 / 踢群（仅现任群主有效，普通成员静默滤除绝不露标签）
                         const muteM = seg.match(/^[\[【]\s*(?:MUTE|禁言)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
@@ -33374,6 +33408,44 @@ ${voiceRuleLine}${stickerRuleLine}
                 });
 
                 const runtimeBlockedSpeakers = new Set();
+                const CLAIM_POS_RE = /(?:抢到了?|领到了?|拆到了?|领了个|抢了个|手气最佳|谢谢.{0,6}红包|多谢.{0,6}红包|收下.{0,4}红包|拆开.{0,4}红包)/;
+                const CLAIM_NEG_RE = /(?:没抢到|没领到|没拆到|来晚了|错过了|领完了|抢完了|手慢了|不抢|不领|没赶上|抢不到)/;
+
+                function tryLiveGrabOpenRedPacket(claimerId, seqIdx) {
+                    const liveList = groupHistories[targetGid] || [];
+                    const openRp = [...liveList]
+                        .reverse()
+                        .slice(0, rpScanWindow)
+                        .find(m =>
+                            m &&
+                            m.type === 'redpacket' &&
+                            Array.isArray(m.remainingShares) &&
+                            m.remainingShares.length > 0 &&
+                            m.senderId !== claimerId &&
+                            !(m.claims || []).some(c => c.claimerId === claimerId)
+                        );
+                    if (!openRp) return false;
+                    const rec = claimOneRedPacketShare(openRp, claimerId, getCharDisplayName(claimerId));
+                    if (!rec) return false;
+                    const senderTxt = openRp.role === 'self'
+                        ? (openRp.senderName || selfName)
+                        : (openRp.senderName || getCharDisplayName(openRp.senderId));
+                    liveList.push({
+                        id: 'gsys_rp_live_' + Date.now() + '_' + seqIdx,
+                        role: 'system',
+                        type: 'system',
+                        text: `${rec.claimerName} 领了「${senderTxt}」的红包，手气获得 ¥${rec.amount.toFixed(2)}`,
+                        timestamp: Date.now()
+                    });
+                    saveGroupsToStorage();
+                    if (currentViewingRpMsgId === openRp.id && document.getElementById('grp-redpacket-detail-modal')?.classList.contains('active')) {
+                        renderRedPacketDetailModal(openRp);
+                    }
+                    if (currentGroupId === targetGid && document.getElementById('view-group-chamber')?.classList.contains('active')) {
+                        renderGroupStream();
+                    }
+                    return true;
+                }
 
                 for (let i = 0; i < parsedEvents.length; i++) {
                     await new Promise(r => setTimeout(r, i === 0 ? 280 : 620));
@@ -33413,6 +33485,17 @@ ${voiceRuleLine}${stickerRuleLine}
 
                     // 若某成员在本轮前半段刚被群主禁言或踢群，后续排队的发言立即作废
                     if (runtimeBlockedSpeakers.has(ev.senderId)) continue;
+
+                    // 显式拆红包指令
+                    if (ev.type === 'grab_rp') {
+                        tryLiveGrabOpenRedPacket(ev.senderId, i);
+                        continue;
+                    }
+
+                    // 口语兜底：若该成员在本轮或往期未领完红包下口头表示自己抢到了，立即帮他真实拆包入账
+                    if (ev.type === 'text' && ev.text && CLAIM_POS_RE.test(ev.text) && !CLAIM_NEG_RE.test(ev.text)) {
+                        tryLiveGrabOpenRedPacket(ev.senderId, i);
+                    }
 
                     const msgObj = {
                         ...ev,
