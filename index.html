@@ -16208,16 +16208,169 @@
             };
         }
 
-        // 灵活匹配表情包（同时兼容 ID、带前缀 ID:xxx、带含义括号、或直接填表情含义）
+        // 灵活匹配表情包（兼容 ID、含义、去符号模糊匹配）
         function resolveStickerFromTag(rawTagValue) {
             let key = String(rawTagValue || '').trim();
-            key = key.replace(/^ID[:：=]\s*/i, '').replace(/[\(（]含义[:：].*?[\)）]$/g, '').trim();
+            key = key
+                .replace(/^['"“”‘’`]+|['"“”‘’`]+$/g, '')
+                .replace(/^(?:ID|含义|表情)[:：=\s]*/i, '')
+                .replace(/[\(（](?:含义[:：]?)?.*?[\)）]$/g, '')
+                .trim();
             if (!key || !Array.isArray(globalStickers) || globalStickers.length === 0) return null;
 
-            return globalStickers.find(s => s.id === key)
+            const exact = globalStickers.find(s => s.id === key)
                 || globalStickers.find(s => s.desc && s.desc.trim() === key)
-                || globalStickers.find(s => s.desc && (s.desc.includes(key) || key.includes(s.desc)))
-                || null;
+                || globalStickers.find(s => s.desc && (s.desc.includes(key) || key.includes(s.desc)));
+            if (exact) return exact;
+
+            // 容错字面重叠匹配（如模型写了“超开心”，库里有“开心”）
+            const cleanKey = key.replace(/[\s，。！？、,.!?]/g, '');
+            if (cleanKey.length >= 2) {
+                let best = null;
+                let bestScore = 0;
+                globalStickers.forEach(s => {
+                    const d = String(s.desc || '').replace(/[\s，。！？、,.!?]/g, '');
+                    if (!d) return;
+                    let hit = 0;
+                    for (const ch of cleanKey) {
+                        if (d.includes(ch)) hit++;
+                    }
+                    if (hit >= 1 && hit > bestScore) {
+                        bestScore = hit;
+                        best = s;
+                    }
+                });
+                if (best) return best;
+            }
+            return null;
+        }
+
+        // 预处理模型可能模仿历史记录写出的非标准格式（如 [发送了语音] "..."、[引用了: "..."]）
+        function normalizeLooseReplyTags(rawText) {
+            let text = String(rawText || '');
+            text = text
+                // 还原模型模仿历史写出的系统格式
+                .replace(/[\[【]\s*发送了语音\s*[\]】]\s*["“]?([^"”\n|]+)["”]?/g, '[VOICE:$1]')
+                .replace(/[\[【]\s*发送了表情包\s*[\]】]\s*(?:含义[:：]?)?\s*([^\n|]+)/g, '[STICKER:$1]')
+                .replace(/[\[【]\s*发起了转账\s*[\]】]\s*金额[:：]?\s*([^，,\n|]+)(?:[，,\s]*备注[:：]?\s*([^\n|]+))?/g, (_, a, n) => `[TRANSFER:${(a || '').trim()}|${(n || '转账').trim()}]`)
+                .replace(/[\[【]\s*共享了位置\s*[\]】]\s*地点[:：]?\s*([^，,\n|]+)(?:[，,\s]*距离[:：]?\s*([^\n|]+))?/g, (_, l, d) => `[LOCATION:${(l || '').trim()}|${(d || '附近').trim()}]`)
+                .replace(/[\[【]\s*引用了?\s*[:：]\s*["“]?([\s\S]*?)["”]?\s*[\]】]/g, '[QUOTE:$1]')
+                // 剥离模型随手加在标签外层的反引号或星号，如 `[STICKER:xxx]`、**[VOICE:xxx]**
+                .replace(/[`*]{1,2}\s*([\[【]\s*(?:VOICE|语音|TRANSFER|转账|LOCATION|定位|STICKER|表情包|表情|CALL|电话|VIDEO|视频|QUOTE|引用|REDPACKET|红包|DM|私聊)\s*[:：][\s\S]*?[\]】])\s*[`*]{1,2}/gi, '$1');
+            return text;
+        }
+
+        // 单聊与主动寻访通用强容错解析器
+        function parseSingleChatBursts(rawReply, options = {}) {
+            const allowVoice = options.allowVoice !== false;
+            const allowSticker = options.allowSticker !== false;
+            const allowCall = Boolean(options.allowCall);
+
+            const normalized = normalizeLooseReplyTags(rawReply);
+            let rawBursts = normalized.split(/\s*\|\|\|\s*/).map(s => s.trim()).filter(Boolean);
+            if (rawBursts.length === 1 && rawBursts[0].includes('\n\n')) {
+                rawBursts = rawBursts[0].split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
+            }
+
+            const parsedBursts = [];
+            const tagSplitter = /([\[【]\s*(?:QUOTE|引用了?|VOICE|语音|TRANSFER|转账|LOCATION|定位|STICKER|表情包|表情|CALL|电话|VIDEO|视频)\s*[:：][\s\S]*?[\]】])/gi;
+            let pendingQuote = null;
+            let incomingCallGreeting = null;
+            let incomingCallKind = 'voice';
+
+            rawBursts.forEach(segment => {
+                const pieces = segment.split(tagSplitter).map(s => s.trim()).filter(Boolean);
+                pieces.forEach(piece => {
+                    let cleanPiece = piece
+                        .replace(/^(?:[\[【](?:(?:你在)?被拉黑期间[^\]】]*|20\d{2}年\d{1,2}月\d{1,2}日[^\]】]*)[\]】]\s*)+/g, '')
+                        .trim();
+                    if (!cleanPiece) return;
+
+                    // 1. 引用（全半角、大小写、中文别名）
+                    const quoteMatch = cleanPiece.match(/^[\[【]\s*(?:QUOTE|引用了?)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                    if (quoteMatch) {
+                        const qTxt = quoteMatch[1].replace(/^["“‘']+|["”’']+$/g, '').trim();
+                        if (qTxt) pendingQuote = qTxt;
+                        return;
+                    }
+
+                    // 2. 主动视频 / 语音来电
+                    const videoMatch = cleanPiece.match(/^[\[【]\s*(?:VIDEO|视频)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                    if (videoMatch) {
+                        if (allowCall) {
+                            incomingCallKind = 'video';
+                            incomingCallGreeting = videoMatch[1].trim();
+                        }
+                        return;
+                    }
+                    const callMatch = cleanPiece.match(/^[\[【]\s*(?:CALL|电话)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                    if (callMatch) {
+                        if (allowCall) {
+                            incomingCallKind = 'voice';
+                            incomingCallGreeting = callMatch[1].trim();
+                        }
+                        return;
+                    }
+
+                    // 3. 语音消息（若关闭了语音开关，自动降级为干净纯文本，绝不露标签）
+                    const voiceMatch = cleanPiece.match(/^[\[【]\s*(?:VOICE|语音)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                    if (voiceMatch) {
+                        const vText = voiceMatch[1].replace(/^["“]+|["”]+$/g, '').trim();
+                        if (!vText) return;
+                        if (allowVoice) {
+                            parsedBursts.push({ type: 'voice', text: vText });
+                        } else {
+                            const obj = { type: 'text', text: vText };
+                            if (pendingQuote) { obj.quote = pendingQuote; pendingQuote = null; }
+                            parsedBursts.push(obj);
+                        }
+                        return;
+                    }
+
+                    // 4. 转账（容错漏写竖线与备注）
+                    const transferMatch = cleanPiece.match(/^[\[【]\s*(?:TRANSFER|转账)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                    if (transferMatch) {
+                        const parts = transferMatch[1].split(/[|｜,，]/).map(s => s.trim()).filter(Boolean);
+                        const amt = (parts[0] || '').replace(/^金额[:：]?\s*/, '').trim();
+                        const note = (parts.slice(1).join(' ') || '').replace(/^备注[:：]?\s*/, '').trim() || '转账';
+                        if (amt) parsedBursts.push({ type: 'transfer', amount: amt, note });
+                        return;
+                    }
+
+                    // 5. 定位（容错漏写竖线与距离）
+                    const locationMatch = cleanPiece.match(/^[\[【]\s*(?:LOCATION|定位)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                    if (locationMatch) {
+                        const parts = locationMatch[1].split(/[|｜,，]/).map(s => s.trim()).filter(Boolean);
+                        const locName = (parts[0] || '').replace(/^地点[:：]?\s*/, '').trim();
+                        const dist = (parts.slice(1).join(' ') || '').replace(/^距离[:：]?\s*/, '').trim() || '附近';
+                        if (locName) parsedBursts.push({ type: 'location', locationName: locName, distance: dist });
+                        return;
+                    }
+
+                    // 6. 表情包（未匹配到时静默滤除，绝不把 [STICKER:...] 漏进气泡）
+                    const stickerMatch = cleanPiece.match(/^[\[【]\s*(?:STICKER|表情包|表情)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                    if (stickerMatch) {
+                        if (!allowSticker) return;
+                        const stkObj = resolveStickerFromTag(stickerMatch[1]);
+                        if (stkObj) {
+                            parsedBursts.push({ type: 'sticker', stickerId: stkObj.id, desc: stkObj.desc, url: stkObj.url });
+                        }
+                        return;
+                    }
+
+                    // 7. 普通文字气泡（兜底清理可能残余的空标签）
+                    const finalTxt = cleanPiece.replace(/[\[【]\s*(?:QUOTE|VOICE|TRANSFER|LOCATION|STICKER|CALL|VIDEO)\s*[:：]?\s*[\]】]/gi, '').trim();
+                    if (!finalTxt) return;
+                    const burstObj = { type: 'text', text: finalTxt };
+                    if (pendingQuote) {
+                        burstObj.quote = pendingQuote;
+                        pendingQuote = null;
+                    }
+                    parsedBursts.push(burstObj);
+                });
+            });
+
+            return { parsedBursts, incomingCallGreeting, incomingCallKind };
         }
 
         // 大模型 API 流转（锁定 targetCharId，支持退出界面与切换角色后后台安全加载不串台）
@@ -16463,73 +16616,10 @@ ${stickerGuidance}
                 }
 
                 const rawReply = meta.text;
-
-                let rawBursts = rawReply.split('|||').map(s => s.trim()).filter(Boolean);
-                if (rawBursts.length === 1 && rawBursts[0].includes('\n\n')) {
-                    rawBursts = rawBursts[0].split('\n\n').map(s => s.trim()).filter(Boolean);
-                }
-
-                const parsedBursts = [];
-                const tagSplitter = /(\[(?:VOICE|TRANSFER|LOCATION|STICKER|CALL|VIDEO)[:：].*?\])/gs;
-                let pendingQuote = null;
-                let incomingCallGreeting = null;
-                let incomingCallKind = 'voice';
-
-                rawBursts.forEach(segment => {
-                    const pieces = segment.split(tagSplitter).map(s => s.trim()).filter(Boolean);
-                    pieces.forEach(piece => {
-                        // 兜底清洗：彻底剥离模型可能误仿的拉黑/时间系统前缀
-                        let cleanPiece = piece.replace(/^(?:\[(?:你在)?被拉黑期间[^\]]*\]|\[20\d{2}年\d{1,2}月\d{1,2}日[^\]]*\])\s*/g, '').trim();
-                        if (!cleanPiece) return;
-                        const quoteMatch = cleanPiece.match(/^\[QUOTE[:：]([\s\S]*?)\]\s*([\s\S]*)$/);
-                        if (quoteMatch) {
-                            quoteMatch[2] = quoteMatch[2].replace(/^(?:\[(?:你在)?被拉黑期间[^\]]*\]|\[20\d{2}年\d{1,2}月\d{1,2}日[^\]]*\])\s*/g, '').trim();
-                        }
-                        if (quoteMatch) {
-                            pendingQuote = quoteMatch[1].trim() || null;
-                            cleanPiece = quoteMatch[2].trim();
-                            if (!cleanPiece) return;
-                        }
-
-                        const videoMatch = cleanPiece.match(/^\[VIDEO[:：](.*?)\]$/s);
-                        if (videoMatch && allowProactiveCall) {
-                            incomingCallKind = 'video';
-                            incomingCallGreeting = videoMatch[1].trim();
-                            return;
-                        }
-
-                        const callMatch = cleanPiece.match(/^\[CALL[:：](.*?)\]$/s);
-                        if (callMatch && allowProactiveCall) {
-                            incomingCallKind = 'voice';
-                            incomingCallGreeting = callMatch[1].trim();
-                            return;
-                        }
-
-                        const voiceMatch = cleanPiece.match(/^\[VOICE[:：](.*?)\]$/s);
-                        if (voiceMatch) { parsedBursts.push({ type: 'voice', text: voiceMatch[1].trim() }); return; }
-
-                        const transferMatch = cleanPiece.match(/^\[TRANSFER[:：](.*?)[|｜](.*?)\]$/s);
-                        if (transferMatch) { parsedBursts.push({ type: 'transfer', amount: transferMatch[1].trim(), note: transferMatch[2].trim() }); return; }
-
-                        const locationMatch = cleanPiece.match(/^\[LOCATION[:：](.*?)[|｜](.*?)\]$/s);
-                        if (locationMatch) { parsedBursts.push({ type: 'location', locationName: locationMatch[1].trim(), distance: locationMatch[2].trim() }); return; }
-
-                        const stickerMatch = cleanPiece.match(/^\[STICKER[:：]\s*(.*?)\s*\]$/is);
-                        if (stickerMatch) {
-                            const stkObj = resolveStickerFromTag(stickerMatch[1]);
-                            if (stkObj) {
-                                parsedBursts.push({ type: 'sticker', stickerId: stkObj.id, desc: stkObj.desc, url: stkObj.url });
-                                return;
-                            }
-                        }
-
-                        const burstObj = { type: 'text', text: cleanPiece };
-                        if (pendingQuote) {
-                            burstObj.quote = pendingQuote;
-                            pendingQuote = null;
-                        }
-                        parsedBursts.push(burstObj);
-                    });
+                const { parsedBursts, incomingCallGreeting, incomingCallKind } = parseSingleChatBursts(rawReply, {
+                    allowVoice: Boolean(cfg.voiceEnabled),
+                    allowSticker: cfg.stickerFreq !== 'none',
+                    allowCall: allowProactiveCall
                 });
 
                 if (parsedBursts.length > 0) {
@@ -24758,39 +24848,11 @@ ${blockedNote}
                     return;
                 }
 
-                // 同步完整解析文字、语音、表情包、转账与定位
-                let rawBursts = cleaned.split('|||').map(s => s.trim()).filter(Boolean);
-                if (rawBursts.length === 1 && rawBursts[0].includes('\n\n')) {
-                    rawBursts = rawBursts[0].split('\n\n').map(s => s.trim()).filter(Boolean);
-                }
-                const parsedBursts = [];
-                const tagSplitter = /(\[(?:VOICE|TRANSFER|LOCATION|STICKER)[:：].*?\])/gs;
-
-                rawBursts.forEach(seg => {
-                    const pieces = seg.split(tagSplitter).map(s => s.trim()).filter(Boolean);
-                    pieces.forEach(rawPiece => {
-                        const piece = rawPiece.replace(/^(?:\[(?:你在)?被拉黑期间[^\]]*\]|\[20\d{2}年\d{1,2}月\d{1,2}日[^\]]*\])\s*/g, '').trim();
-                        if (!piece) return;
-                        const vm = piece.match(/^\[VOICE[:：](.*?)\]$/s);
-                        if (vm) { parsedBursts.push({ type: 'voice', text: vm[1].trim() }); return; }
-
-                        const tm = piece.match(/^\[TRANSFER[:：](.*?)[|｜](.*?)\]$/s);
-                        if (tm) { parsedBursts.push({ type: 'transfer', amount: tm[1].trim(), note: tm[2].trim() }); return; }
-
-                        const lm = piece.match(/^\[LOCATION[:：](.*?)[|｜](.*?)\]$/s);
-                        if (lm) { parsedBursts.push({ type: 'location', locationName: lm[1].trim(), distance: lm[2].trim() }); return; }
-
-                        const sm = piece.match(/^\[STICKER[:：]\s*(.*?)\s*\]$/is);
-                        if (sm) {
-                            const stkObj = resolveStickerFromTag(sm[1]);
-                            if (stkObj) {
-                                parsedBursts.push({ type: 'sticker', stickerId: stkObj.id, desc: stkObj.desc, url: stkObj.url });
-                                return;
-                            }
-                        }
-
-                        parsedBursts.push({ type: 'text', text: piece });
-                    });
+                // 复用强容错解析器解析文字、语音、表情包、转账与定位
+                const { parsedBursts } = parseSingleChatBursts(cleaned, {
+                    allowVoice: Boolean(cfg.voiceEnabled),
+                    allowSticker: cfg.stickerFreq !== 'none',
+                    allowCall: false
                 });
 
                 if (parsedBursts.length > 0) {
@@ -30158,8 +30220,11 @@ ${blockedNote}
         }
 
         function resolveGroupSpeakerId(rawName, speakerIds) {
-            const clean = String(rawName || '').trim().replace(/^[@#【\[]+|[\]】]+$/g, '');
-            if (!clean) return speakerIds[0] || null;
+            const clean = String(rawName || '')
+                .replace(/[\(（]\s*群主\s*[\)）]/g, '')
+                .replace(/^[\s\-*•>0-9.、@#【\[《「"'“‘`~]+|[\s\]】》」"'”’`*~:：]+$/g, '')
+                .trim();
+            if (!clean) return null;
             for (const cid of speakerIds) {
                 const ch = characterList.find(c => c.id === cid);
                 const alias = ch?.chatConfig?.alias?.trim() || '';
@@ -30170,6 +30235,78 @@ ${blockedNote}
                 if (shortName && (clean.includes(shortName) || shortName.includes(clean))) return cid;
             }
             return null;
+        }
+
+        // 群聊专用消息规范化：连续群发言严格用换行拼接（绝不再用 ||| 粘成一行误导模型）
+        function normalizeGroupMessagesForLlm(rawMessages) {
+            const out = [];
+            for (let idx = 0; idx < (rawMessages || []).length; idx++) {
+                const m = rawMessages[idx];
+                if (!m || !m.role) continue;
+                const isArr = Array.isArray(m.content);
+                if (!isArr && !String(m.content || '').trim()) continue;
+
+                let role = m.role;
+                let val = isArr ? m.content : String(m.content).trim();
+                if (idx > 0 && role === 'system') {
+                    role = 'user';
+                    if (typeof val === 'string') val = `[法则补充]\n${val}`;
+                }
+
+                const last = out[out.length - 1];
+                if (last && last.role === role && role !== 'system') {
+                    if (typeof last.content === 'string' && typeof val === 'string') {
+                        last.content += '\n' + val;
+                    } else if (typeof last.content === 'string' && Array.isArray(val)) {
+                        const cloned = val.map(p => ({ ...p }));
+                        const txtPart = cloned.find(p => p.type === 'text');
+                        if (txtPart) txtPart.text = `${last.content}\n${txtPart.text || ''}`;
+                        else cloned.unshift({ type: 'text', text: last.content });
+                        out[out.length - 1] = { role, content: cloned };
+                    } else if (Array.isArray(last.content) && typeof val === 'string') {
+                        const txtPart = last.content.find(p => p.type === 'text');
+                        if (txtPart) txtPart.text = `${txtPart.text || ''}\n${val}`;
+                        else last.content.push({ type: 'text', text: val });
+                    } else {
+                        out.push({ role, content: val });
+                    }
+                } else {
+                    out.push({ role, content: val });
+                }
+            }
+            if (!out.some(m => m.role !== 'system') || out[out.length - 1].role === 'assistant') {
+                out.push({ role: 'user', content: '[群聊继续，请按「角色称谓:::消息内容」每人每行自然发言。]' });
+            }
+            return out;
+        }
+
+        // 强容错提取群发言人前缀（兼容 :: / ::: / :::: / ：： / 单冒号 / 加粗 / 编号 / 括号）
+        function extractGroupSpeakerPrefix(rawSeg, eligibleIds) {
+            const s = String(rawSeg || '').trim();
+            if (!s) return { speakerId: null, content: '', matched: false };
+
+            // 1. 两个及以上任意中英文冒号（如 角色名::、角色名:::、**角色名**：：）
+            const multiColon = s.match(/^[\s\-*•>0-9.、]*[*_`~]*([\[【\(（@]?[^:：\n]{1,28}[\]】\)）]?)[*_`~]*\s*[:：]{2,}\s*([\s\S]*)$/);
+            if (multiColon) {
+                const candidate = multiColon[1].trim();
+                const rest = multiColon[2].trim();
+                // 避免误伤单独的协议标签（如 [VOICE::xxx]）
+                if (!/^[\[【]\s*(?:VOICE|语音|STICKER|表情包?|REDPACKET|红包|LOCATION|定位|QUOTE|引用|CALL|电话|VIDEO|视频|DM|私聊)$/i.test(candidate)) {
+                    const matchedId = resolveGroupSpeakerId(candidate, eligibleIds);
+                    return { speakerId: matchedId, content: rest, matched: true };
+                }
+            }
+
+            // 2. 单个冒号（仅当前缀确实命中本群真实成员名，且不以标签括号开头时才生效）
+            const singleColon = s.match(/^[\s\-*•>0-9.、]*[*_`~]*([^\[\]【】:：\n]{1,20})[*_`~]*\s*[:：]\s*([\s\S]+)$/);
+            if (singleColon) {
+                const matchedId = resolveGroupSpeakerId(singleColon[1], eligibleIds);
+                if (matchedId) {
+                    return { speakerId: matchedId, content: singleColon[2].trim(), matched: true };
+                }
+            }
+
+            return { speakerId: null, content: s, matched: false };
         }
 
         function isGroupCharVoiceAllowed(charId) {
@@ -30491,7 +30628,7 @@ ${voiceRuleLine}${stickerRuleLine}
             if (currentGroupId === targetGid) renderGroupStream();
 
             try {
-                const safeMessages = normalizeChatMessagesForLlm(messagesPayload);
+                const safeMessages = normalizeGroupMessagesForLlm(messagesPayload);
                 const lowerModel = chosenModel.toLowerCase();
                 const isClaude = lowerModel.includes('claude');
                 const isGemini = lowerModel.includes('gemini');
@@ -30542,36 +30679,54 @@ ${voiceRuleLine}${stickerRuleLine}
                 groupHistories[targetGid] = (groupHistories[targetGid] || []).filter(m => m.id !== typingId);
                 if (!meta.text) throw new Error('模型未返回群聊正文');
 
-                const lines = meta.text.split(/\n+/).map(s => s.trim()).filter(Boolean);
+                // 1. 预处理模型非标准标签，并将同行粘连的多位成员（如 "甲::你好 乙::来了"）自动拆行
+                let preNormalized = typeof normalizeLooseReplyTags === 'function'
+                    ? normalizeLooseReplyTags(meta.text)
+                    : String(meta.text || '');
+
+                const knownNames = [];
+                eligibleIds.forEach(cid => {
+                    const ch = characterList.find(c => c.id === cid);
+                    if (!ch) return;
+                    const alias = ch.chatConfig?.alias?.trim();
+                    const full = ch.name?.trim();
+                    const shortN = (full || '').split('//')[0].trim();
+                    [alias, full, shortN].forEach(n => {
+                        if (n && n.length >= 1) knownNames.push(n);
+                    });
+                });
+                const uniqueEscNames = Array.from(new Set(knownNames))
+                    .sort((a, b) => b.length - a.length)
+                    .map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+                if (uniqueEscNames.length > 0) {
+                    const inlineSpeakerRe = new RegExp(
+                        `([^\\n])\\s+([\\[【*_` + '`' + `@]?(?:${uniqueEscNames.join('|')})[\\]】*_` + '`' + `]?\\s*[:：]{2,})`,
+                        'g'
+                    );
+                    preNormalized = preNormalized.replace(inlineSpeakerRe, '$1\n$2');
+                }
+
+                // 2. 同时按换行与 ||| 拆段，让每一段都能独立识别发言人切换
+                const rawChunks = [];
+                preNormalized.split(/\n+/).forEach(line => {
+                    line.split(/\s*\|\|\|\s*/).forEach(part => {
+                        const t = part.trim();
+                        if (t) rawChunks.push(t);
+                    });
+                });
+
                 const parsedEvents = [];
                 const dmEvents = [];
                 let pendingIncomingCall = null; // 每轮最多触发一次群内主动来电
                 const spokenSpeakerSet = new Set();
                 let lastSpeakerId = eligibleIds[0];
+                const grpTagSplitter = /([\[【]\s*(?:QUOTE|引用了?|DM|私聊|VIDEO|视频|CALL|电话|VOICE|语音|STICKER|表情包|表情|LOCATION|定位|REDPACKET|红包)\s*[:：][\s\S]*?[\]】])/gi;
 
-                lines.forEach(rawLine => {
-                    let speakerId = null;
-                    let contentStr = '';
+                rawChunks.forEach(rawChunk => {
+                    const extracted = extractGroupSpeakerPrefix(rawChunk, eligibleIds);
+                    const speakerId = extracted.speakerId || lastSpeakerId;
+                    const contentStr = extracted.content.trim();
 
-                    const sepMatch = rawLine.match(/^(.+?)\s*(?::::|：：：)\s*([\s\S]+)$/);
-                    if (sepMatch) {
-                        speakerId = resolveGroupSpeakerId(sepMatch[1], eligibleIds);
-                        contentStr = sepMatch[2].trim();
-                    } else {
-                        const colonMatch = rawLine.match(/^([^:：]{1,18})[:：]\s*([\s\S]+)$/);
-                        if (colonMatch) {
-                            const maybeId = resolveGroupSpeakerId(colonMatch[1], eligibleIds);
-                            if (maybeId) {
-                                speakerId = maybeId;
-                                contentStr = colonMatch[2].trim();
-                            }
-                        }
-                    }
-
-                    if (!speakerId) {
-                        speakerId = lastSpeakerId;
-                        contentStr = rawLine;
-                    }
                     if (!contentStr || mutedSet.has(speakerId)) return;
 
                     // 严格卡死发言人数上限 maxS，超出范围的额外角色直接过滤
@@ -30583,37 +30738,39 @@ ${voiceRuleLine}${stickerRuleLine}
 
                     const speakerChar = characterList.find(c => c.id === speakerId);
                     const speakerAllowsCall = speakerChar?.chatConfig?.allowProactiveCall !== false;
+                    let pendingSegQuote = null;
 
-                    const segs = contentStr.split('|||').map(x => x.trim()).filter(Boolean);
-                    segs.forEach(rawSeg => {
-                        let seg = rawSeg.replace(/^(?:\[20\d{2}年\d{1,2}月\d{1,2}日[^\]]*\])\s*/g, '').trim();
+                    const pieces = contentStr.split(grpTagSplitter).map(x => x.trim()).filter(Boolean);
+                    pieces.forEach(rawPiece => {
+                        let seg = rawPiece
+                            .replace(/^(?:[\[【]20\d{2}年\d{1,2}月\d{1,2}日[^\]】]*[\]】]\s*)+/g, '')
+                            .trim();
                         if (!seg) return;
 
-                        // 1. 引用前缀解析：[QUOTE:原句]回复正文
-                        let segQuote = null;
-                        const quoteM = seg.match(/^\[QUOTE[:：]([\s\S]*?)\]\s*([\s\S]*)$/i);
+                        // 1. 引用标签
+                        const quoteM = seg.match(/^[\[【]\s*(?:QUOTE|引用了?)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (quoteM) {
-                            segQuote = quoteM[1].trim() || null;
-                            seg = quoteM[2].trim();
-                            if (!seg) return;
-                        }
-
-                        // 2. 群转私聊：[DM:...]
-                        const dmM = seg.match(/^\[DM[:：]([\s\S]*?)\]$/i);
-                        if (dmM && dmM[1].trim()) {
-                            dmEvents.push({ charId: speakerId, text: dmM[1].trim() });
+                            const qTxt = quoteM[1].replace(/^["“‘']+|["”’']+$/g, '').trim();
+                            if (qTxt) pendingSegQuote = qTxt;
                             return;
                         }
 
-                        // 3. 主动视频 / 语音来电：[VIDEO:...] / [CALL:...]
-                        const videoM = seg.match(/^\[VIDEO[:：]([\s\S]*?)\]$/i);
+                        // 2. 群转私聊
+                        const dmM = seg.match(/^[\[【]\s*(?:DM|私聊)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                        if (dmM) {
+                            if (dmM[1].trim()) dmEvents.push({ charId: speakerId, text: dmM[1].trim() });
+                            return;
+                        }
+
+                        // 3. 主动视频 / 语音来电
+                        const videoM = seg.match(/^[\[【]\s*(?:VIDEO|视频)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (videoM) {
                             if (speakerAllowsCall && !pendingIncomingCall) {
                                 pendingIncomingCall = { charId: speakerId, kind: 'video', greeting: videoM[1].trim() };
                             }
                             return;
                         }
-                        const callM = seg.match(/^\[CALL[:：]([\s\S]*?)\]$/i);
+                        const callM = seg.match(/^[\[【]\s*(?:CALL|电话)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (callM) {
                             if (speakerAllowsCall && !pendingIncomingCall) {
                                 pendingIncomingCall = { charId: speakerId, kind: 'voice', greeting: callM[1].trim() };
@@ -30621,51 +30778,54 @@ ${voiceRuleLine}${stickerRuleLine}
                             return;
                         }
 
-                        // 4. 语音条：[VOICE:...]
-                        const voiceM = seg.match(/^\[VOICE[:：](.*?)\]$/s);
+                        // 4. 语音条（未开启语音权限时自动降级为干净文字）
+                        const voiceM = seg.match(/^[\[【]\s*(?:VOICE|语音)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (voiceM) {
-                            const spokenText = voiceM[1].trim();
+                            const spokenText = voiceM[1].replace(/^["“]+|["”]+$/g, '').trim();
                             if (spokenText) {
+                                const canVoice = isGroupCharVoiceAllowed(speakerId);
                                 parsedEvents.push({
                                     senderId: speakerId,
-                                    type: isGroupCharVoiceAllowed(speakerId) ? 'voice' : 'text',
+                                    type: canVoice ? 'voice' : 'text',
                                     text: spokenText,
-                                    quote: isGroupCharVoiceAllowed(speakerId) ? null : segQuote
+                                    quote: canVoice ? null : pendingSegQuote
                                 });
+                                if (!canVoice) pendingSegQuote = null;
                             }
                             return;
                         }
 
-                        // 5. 表情包：[STICKER:...]
-                        const stkM = seg.match(/^\[STICKER[:：]\s*(.*?)\s*\]$/is);
+                        // 5. 表情包（未命中库时静默丢弃，绝不吐原标签）
+                        const stkM = seg.match(/^[\[【]\s*(?:STICKER|表情包|表情)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (stkM) {
                             if (!isGroupCharStickerAllowed(speakerId)) return;
                             const stk = typeof resolveStickerFromTag === 'function' ? resolveStickerFromTag(stkM[1]) : null;
                             if (stk) {
                                 parsedEvents.push({ senderId: speakerId, type: 'sticker', stickerId: stk.id, desc: stk.desc, url: stk.url });
-                                return;
                             }
-                        }
-
-                        // 6. 定位共享：[LOCATION:地点|距离]
-                        const locM = seg.match(/^\[LOCATION[:：](.*?)[|｜](.*?)\]$/s);
-                        if (locM) {
-                            parsedEvents.push({
-                                senderId: speakerId,
-                                type: 'location',
-                                locationName: locM[1].trim(),
-                                distance: locM[2].trim() || '群内坐标'
-                            });
                             return;
                         }
 
-                        // 7. 拼手气红包：[REDPACKET:总金额|份数|留言]
-                        const rpM = seg.match(/^\[REDPACKET[:：](.*?)[|｜](.*?)[|｜](.*?)\]$/s);
+                        // 6. 定位共享（容错漏写竖线）
+                        const locM = seg.match(/^[\[【]\s*(?:LOCATION|定位)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                        if (locM) {
+                            const parts = locM[1].split(/[|｜,，]/).map(s => s.trim()).filter(Boolean);
+                            const locName = (parts[0] || '').replace(/^地点[:：]?\s*/, '').trim();
+                            const dist = (parts.slice(1).join(' ') || '').replace(/^距离[:：]?\s*/, '').trim() || '群内坐标';
+                            if (locName) {
+                                parsedEvents.push({ senderId: speakerId, type: 'location', locationName: locName, distance: dist });
+                            }
+                            return;
+                        }
+
+                        // 7. 拼手气红包（容错漏写留言或带“元/份”）
+                        const rpM = seg.match(/^[\[【]\s*(?:REDPACKET|红包)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (rpM) {
-                            const amt = parseFloat(rpM[1]);
-                            const cnt = parseInt(rpM[2], 10);
-                            const note = rpM[3].trim() || '岁时清欢';
-                            if (Number.isFinite(amt) && amt > 0 && Number.isInteger(cnt) && cnt >= 1) {
+                            const parts = rpM[1].split(/[|｜,，]/).map(s => s.trim()).filter(Boolean);
+                            const amt = parseFloat((parts[0] || '').replace(/[^\d.]/g, ''));
+                            const cnt = parseInt((parts[1] || '1').replace(/[^\d]/g, ''), 10) || 1;
+                            const note = (parts.slice(2).join(' ') || '').trim() || '岁时清欢';
+                            if (Number.isFinite(amt) && amt > 0 && cnt >= 1) {
                                 try {
                                     const shares = splitRedPacketRandomShares(amt, cnt);
                                     parsedEvents.push({
@@ -30677,14 +30837,19 @@ ${voiceRuleLine}${stickerRuleLine}
                                         remainingShares: shares,
                                         claims: []
                                     });
-                                    return;
                                 } catch (e) {}
                             }
+                            return;
                         }
 
-                        // 8. 普通文字气泡（含引用）
-                        const textEv = { senderId: speakerId, type: 'text', text: seg };
-                        if (segQuote) textEv.quote = segQuote;
+                        // 8. 普通文字气泡（兜底剥离空壳标签）
+                        const cleanText = seg.replace(/[\[【]\s*(?:QUOTE|DM|VIDEO|CALL|VOICE|STICKER|LOCATION|REDPACKET)\s*[:：]?\s*[\]】]/gi, '').trim();
+                        if (!cleanText) return;
+                        const textEv = { senderId: speakerId, type: 'text', text: cleanText };
+                        if (pendingSegQuote) {
+                            textEv.quote = pendingSegQuote;
+                            pendingSegQuote = null;
+                        }
                         parsedEvents.push(textEv);
                     });
                 });
