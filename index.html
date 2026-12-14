@@ -33078,7 +33078,9 @@ ${voiceRuleLine}${stickerRuleLine}
 8. 【主动来电】：仅当某位成员单聊允许主动来电、且当下非常想单独听主人声音或见面时，可单独发一行发起语音或视频来电（每轮最多一人触发，勿滥用）：
    - 语音来电：角色称谓:::[CALL:简短来电开场白]
    - 视频来电：角色称谓:::[VIDEO:简短来电开场白]
-9. 【群转私聊能力】：若某位角色有不方便当众说的悄悄话，想偷偷跑到单聊窗口私聊主人，可额外输出一行：角色称谓:::[DM:你想私下对主人说的话]（仅在确有私下想说的话时自然触发）。${ownerAuthorityBlock}
+9. 【群转私聊与私下转账能力】：
+   - 私信悄悄话：若角色有不方便当众说的话，可额外输出一行：角色称谓:::[DM:你想私下对主人说的话]
+   - 私下转账给主人：若角色决定私下给主人转钱，务必附带真实转账指令：角色称谓:::[DM_TRANSFER:金额|备注]（例如：角色称谓:::[DM_TRANSFER:5200|私下给你的零花钱]），系统会直接把真实转账卡送入你们的单聊窗口并提醒主人；切勿只口头说“私下转你了”却不带指令。${ownerAuthorityBlock}
 `.trim();
 
             const ctxLimit = Math.max(5, parseInt(grp.contextCount) || 25);
@@ -33204,7 +33206,7 @@ ${voiceRuleLine}${stickerRuleLine}
                     ? normalizeLooseReplyTags(meta.text)
                     : String(meta.text || '');
                 preNormalized = preNormalized.replace(
-                    /[`*]{1,2}\s*([\[【]\s*(?:MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊|GRAB_RP|抢红包|领红包|拆红包)(?:\s*[:：][\s\S]*?)?\s*[\]】])\s*[`*]{1,2}/gi,
+                    /[`*]{1,2}\s*([\[【]\s*(?:MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊|GRAB_RP|抢红包|领红包|拆红包|DM_TRANSFER|私聊转账|私下转账|TRANSFER|转账)(?:\s*[:：][\s\S]*?)?\s*[\]】])\s*[`*]{1,2}/gi,
                     '$1'
                 );
 
@@ -33244,7 +33246,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 let pendingIncomingCall = null; // 每轮最多触发一次群内主动来电
                 const spokenSpeakerSet = new Set();
                 let lastSpeakerId = eligibleIds[0];
-                const grpTagSplitter = /([\[【]\s*(?:GRAB_RP|抢红包|领红包|拆红包)(?:\s*[:：][\s\S]*?)?\s*[\]】]|[\[【]\s*(?:QUOTE|引用了?|DM|私聊|VIDEO|视频|CALL|电话|VOICE|语音|STICKER|表情包|表情|LOCATION|定位|REDPACKET|红包|MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊)\s*[:：][\s\S]*?[\]】])/gi;
+                const grpTagSplitter = /([\[【]\s*(?:GRAB_RP|抢红包|领红包|拆红包)(?:\s*[:：][\s\S]*?)?\s*[\]】]|[\[【]\s*(?:DM|私聊)\s*[:：]\s*(?:[^\[\]【】]|[\[【][^\[\]【】]*[\]】])*?[\]】]|[\[【]\s*(?:QUOTE|引用了?|DM_TRANSFER|私聊转账|私下转账|TRANSFER|转账|VIDEO|视频|CALL|电话|VOICE|语音|STICKER|表情包|表情|LOCATION|定位|REDPACKET|红包|MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊)\s*[:：][\s\S]*?[\]】])/gi;
 
                 rawChunks.forEach(rawChunk => {
                     const extracted = extractGroupSpeakerPrefix(rawChunk, eligibleIds);
@@ -33308,10 +33310,22 @@ ${voiceRuleLine}${stickerRuleLine}
                             return;
                         }
 
-                        // 2. 群转私聊
+                        // 2-a. 群转私聊专属转账（同时兼容 [DM_TRANSFER:...] / [私聊转账:...] / 裸 [TRANSFER:...]）
+                        const dmTransferM = seg.match(/^[\[【]\s*(?:DM_TRANSFER|私聊转账|私下转账|TRANSFER|转账)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
+                        if (dmTransferM) {
+                            const parts = dmTransferM[1].split(/[|｜,，]/).map(s => s.trim()).filter(Boolean);
+                            const amt = (parts[0] || '').replace(/^金额[:：]?\s*/, '').trim();
+                            const note = (parts.slice(1).join(' ') || '').replace(/^备注[:：]?\s*/, '').trim() || '私下转账';
+                            if (amt) {
+                                dmEvents.push({ charId: speakerId, type: 'transfer', amount: amt, note });
+                            }
+                            return;
+                        }
+
+                        // 2. 群转私聊（支持文本及内部嵌套的转账/语音/表情标签）
                         const dmM = seg.match(/^[\[【]\s*(?:DM|私聊)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                         if (dmM) {
-                            if (dmM[1].trim()) dmEvents.push({ charId: speakerId, text: dmM[1].trim() });
+                            if (dmM[1].trim()) dmEvents.push({ charId: speakerId, type: 'raw', text: dmM[1].trim() });
                             return;
                         }
 
@@ -33516,24 +33530,47 @@ ${voiceRuleLine}${stickerRuleLine}
                     }
                 }
 
-                // 若有角色在群聊中途跑去单聊私信主人，落盘至其单聊记录并弹出顶部消息弹条
+                // 若有角色在群聊中途跑去单聊私信或私下转账给主人，完整解析并落盘至其单聊记录
                 for (let j = 0; j < dmEvents.length; j++) {
                     const dm = dmEvents[j];
+                    if (!dm || !dm.charId) continue;
                     if (!chatHistories[dm.charId]) chatHistories[dm.charId] = [];
                     const blockedMark = typeof isCharBlocked === 'function' ? isCharBlocked(dm.charId) : false;
-                    const dmMsg = {
-                        id: 'm_dm_' + Date.now() + '_' + j,
-                        role: 'target',
-                        type: 'text',
-                        text: dm.text,
-                        blockedMark,
-                        timestamp: Date.now()
-                    };
-                    chatHistories[dm.charId].push(dmMsg);
-                    if (typeof markCharInteraction === 'function') markCharInteraction(dm.charId);
-                    saveChatToStorage();
-                    if (typeof showGlobalMessageToast === 'function') {
-                        showGlobalMessageToast(dm.charId, dmMsg, blockedMark);
+
+                    let dmBursts = [];
+                    if (dm.type === 'transfer') {
+                        dmBursts = [{ type: 'transfer', amount: dm.amount, note: dm.note || '私下转账' }];
+                    } else if (typeof parseSingleChatBursts === 'function') {
+                        const res = parseSingleChatBursts(dm.text || '', {
+                            allowVoice: isGroupCharVoiceAllowed(dm.charId),
+                            allowSticker: isGroupCharStickerAllowed(dm.charId),
+                            allowCall: false
+                        });
+                        dmBursts = res.parsedBursts || [];
+                    } else if (dm.text) {
+                        dmBursts = [{ type: 'text', text: dm.text }];
+                    }
+
+                    for (let bIdx = 0; bIdx < dmBursts.length; bIdx++) {
+                        const b = dmBursts[bIdx];
+                        const dmMsg = {
+                            ...b,
+                            id: 'm_dm_' + Date.now() + '_' + j + '_' + bIdx,
+                            role: 'target',
+                            type: b.type || 'text',
+                            blockedMark,
+                            duration: b.type === 'voice'
+                                ? Math.max(1, Math.min(12, Math.round((b.text || '').length / 3)))
+                                : 0,
+                            showAsr: false,
+                            timestamp: Date.now()
+                        };
+                        chatHistories[dm.charId].push(dmMsg);
+                        if (typeof markCharInteraction === 'function') markCharInteraction(dm.charId);
+                        saveChatToStorage();
+                        if (typeof showGlobalMessageToast === 'function') {
+                            showGlobalMessageToast(dm.charId, dmMsg, blockedMark);
+                        }
                     }
                 }
 
