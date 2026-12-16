@@ -3991,7 +3991,10 @@
         }
         .vc-sub-line.self .vc-sub-text {
             text-align: right;
-            color: #4a4741;
+            color: var(--ink);
+        }
+        #call-transcript-modal .vc-sub-text {
+            text-shadow: none;
         }
 
         .vc-turn-bar {
@@ -11727,8 +11730,10 @@
         #view-voice-call .vc-turn-bar,
         #view-voice-call .vc-ctrl-label,
         #view-voice-call .vc-sub-speaker { color: var(--tech-ink-muted) !important; }
-        #view-voice-call .vc-sub-text { color: var(--tech-ink) !important; text-shadow: none !important; }
-        html[data-ui-theme="night"] #view-voice-call .vc-sub-line.self .vc-sub-text { color: #b8c0cc !important; }
+        #view-voice-call .vc-sub-text,
+        #call-transcript-modal .vc-sub-text { color: var(--tech-ink) !important; text-shadow: none !important; }
+        html[data-ui-theme="night"] #view-voice-call .vc-sub-line.self .vc-sub-text,
+        html[data-ui-theme="night"] #call-transcript-modal .vc-sub-line.self .vc-sub-text { color: var(--tech-ink) !important; }
         #view-voice-call .vc-keyboard-input {
             background: var(--tech-wall-surface-strong) !important;
             border: 1px solid var(--tech-line-strong) !important;
@@ -12119,6 +12124,64 @@
             background: var(--tech-accent-bg) !important;
             border: 1px solid var(--tech-accent-bg) !important;
             color: var(--tech-accent-fg) !important;
+        }
+        /* ================= 尺素 · 暗夜选角色胶囊清晰度修复 ================= */
+        html[data-ui-theme="night"] #view-subpage-transcripts .memory-char-axis {
+            border-bottom-color: var(--tech-line-soft) !important;
+        }
+        html[data-ui-theme="night"] #view-subpage-transcripts .memory-char-chip {
+            background: rgba(255, 255, 255, 0.08) !important;
+            border-color: rgba(255, 255, 255, 0.22) !important;
+            opacity: 0.82 !important;
+        }
+        html[data-ui-theme="night"] #view-subpage-transcripts .memory-char-chip span {
+            color: var(--tech-ink) !important;
+        }
+        html[data-ui-theme="night"] #view-subpage-transcripts .memory-char-chip .chip-no-avatar {
+            background: rgba(255, 255, 255, 0.14) !important;
+            border-color: rgba(255, 255, 255, 0.28) !important;
+        }
+        html[data-ui-theme="night"] #view-subpage-transcripts .memory-char-chip.active {
+            background: var(--tech-accent-bg) !important;
+            border-color: var(--tech-accent-bg) !important;
+            opacity: 1 !important;
+        }
+        html[data-ui-theme="night"] #view-subpage-transcripts .memory-char-chip.active span {
+            color: var(--tech-accent-fg) !important;
+        }
+        html[data-ui-theme="night"] #view-subpage-transcripts .memory-char-chip.active .chip-no-avatar {
+            background: rgba(11, 13, 16, 0.12) !important;
+            border-color: rgba(11, 13, 16, 0.25) !important;
+        }
+        html[data-ui-theme="night"] #view-subpage-transcripts .memory-char-chip.active .chip-no-avatar svg {
+            stroke: var(--tech-accent-fg) !important;
+        }
+
+        /* ================= 会话长按置顶 · 极简线条状态 ================= */
+        .roster-item-card,
+        .conclave-card,
+        .qt-dm-row {
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        .session-pin-badge {
+            display: inline-flex;
+            align-items: center;
+            font-family: var(--font-sans);
+            font-size: 6.5px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            padding: 0.5px 5px;
+            border-radius: 6px;
+            border: 0.8px solid currentColor;
+            color: var(--ink);
+            opacity: 0.72;
+            flex-shrink: 0;
+            line-height: 1.4;
+        }
+        html[data-ui-theme="night"] .qt-dm-row .session-pin-badge {
+            color: var(--tech-ink) !important;
         }
     </style>
 </head>
@@ -46232,6 +46295,245 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 syncDefaultWallAdaptiveIfNeeded(readSavedUiTheme());
             }
         })();
+    })();
+    </script>
+    <!-- ================= 会话长按置顶引擎（单聊名录 / 群聊 / 清谈私信） ================= -->
+    <script>
+    (function installSessionLongPressPinEngine() {
+        const PIN_KEYS = {
+            single: 'dossier_pinned_single_chats',
+            group: 'dossier_pinned_group_chats',
+            qtdm: 'dossier_pinned_qt_dms'
+        };
+
+        let suppressClickUntil = 0;
+        let isEnhancingQtDm = false;
+
+        function readPinnedIds(kind) {
+            try {
+                const raw = localStorage.getItem(PIN_KEYS[kind]);
+                const arr = raw ? JSON.parse(raw) : [];
+                return Array.isArray(arr) ? arr : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function savePinnedIds(kind, list) {
+            const clean = Array.from(new Set(list.filter(Boolean)));
+            try { localStorage.setItem(PIN_KEYS[kind], JSON.stringify(clean)); } catch (e) {}
+            if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                DossierDB.save(PIN_KEYS[kind], clean);
+            }
+            return clean;
+        }
+
+        function togglePinnedSession(kind, id) {
+            if (!id) return false;
+            const list = readPinnedIds(kind);
+            const idx = list.indexOf(id);
+            let nowPinned = false;
+            if (idx > -1) {
+                list.splice(idx, 1);
+                nowPinned = false;
+            } else {
+                list.unshift(id);
+                nowPinned = true;
+            }
+            savePinnedIds(kind, list);
+            if (navigator.vibrate) {
+                try { navigator.vibrate(14); } catch (e) {}
+            }
+            return nowPinned;
+        }
+
+        function bindLongPressPin(el, onTrigger) {
+            if (!el || el.__pinBound) return;
+            el.__pinBound = true;
+
+            let timer = null;
+            let sx = 0, sy = 0;
+
+            const clear = () => {
+                if (timer) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+            };
+
+            el.addEventListener('contextmenu', (e) => e.preventDefault());
+
+            el.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0 && e.pointerType === 'mouse') return;
+                if (e.target && e.target.closest('button')) return;
+                sx = e.clientX;
+                sy = e.clientY;
+                clear();
+                timer = setTimeout(() => {
+                    timer = null;
+                    suppressClickUntil = Date.now() + 520;
+                    onTrigger();
+                }, 430);
+            });
+
+            el.addEventListener('pointermove', (e) => {
+                if (!timer) return;
+                if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clear();
+            });
+
+            el.addEventListener('pointerup', clear);
+            el.addEventListener('pointercancel', clear);
+            el.addEventListener('pointerleave', clear);
+
+            el.addEventListener('click', (e) => {
+                if (Date.now() < suppressClickUntil) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    e.stopPropagation();
+                }
+            }, true);
+        }
+
+        function applyPinVisual(el, badgeHost, isPinned) {
+            el.classList.toggle('is-pinned-session', isPinned);
+            el.querySelectorAll('.session-pin-badge').forEach(b => b.remove());
+            if (isPinned && badgeHost) {
+                const badge = document.createElement('span');
+                badge.className = 'session-pin-badge';
+                badge.textContent = '置顶';
+                badgeHost.appendChild(badge);
+            }
+        }
+
+        function sortPairsByPinned(pairs, pinnedIds) {
+            const rank = new Map();
+            pinnedIds.forEach((id, i) => rank.set(id, i));
+            return pairs.sort((a, b) => {
+                const ra = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
+                const rb = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
+                if (ra !== rb) return ra - rb;
+                return a.origIdx - b.origIdx;
+            });
+        }
+
+        // 1. 单聊素笺名录置顶
+        function enhanceSingleSessionList() {
+            const host = document.getElementById('operatives-list-view');
+            if (!host || !Array.isArray(characterList) || characterList.length === 0) return;
+            const cards = Array.from(host.querySelectorAll(':scope > .roster-item-card'));
+            if (cards.length !== characterList.length) return;
+
+            const pinned = readPinnedIds('single');
+            const pairs = cards.map((el, idx) => ({ el, id: characterList[idx].id, origIdx: idx }));
+            sortPairsByPinned(pairs, pinned);
+
+            pairs.forEach(({ el, id }) => {
+                const isPinned = pinned.includes(id);
+                applyPinVisual(el, el.querySelector('.roster-name-wrap'), isPinned);
+                bindLongPressPin(el, () => {
+                    togglePinnedSession('single', id);
+                    if (typeof renderRosterListView === 'function') renderRosterListView();
+                });
+                host.appendChild(el);
+            });
+        }
+
+        if (typeof renderRosterListView === 'function' && !renderRosterListView.__withSessionPin) {
+            const _prevRoster = renderRosterListView;
+            renderRosterListView = function(...args) {
+                const res = _prevRoster.apply(this, args);
+                enhanceSingleSessionList();
+                return res;
+            };
+            renderRosterListView.__withSessionPin = true;
+        }
+
+        // 2. 群聊（聚落会商）置顶
+        function enhanceGroupSessionList() {
+            const host = document.getElementById('conclave-list-host');
+            const allGroups = window.__DossierGroupBridge?.getAllGroups?.() || [];
+            if (!host || allGroups.length === 0) return;
+            const cards = Array.from(host.querySelectorAll(':scope > .conclave-card'));
+            if (cards.length !== allGroups.length) return;
+
+            const pinned = readPinnedIds('group');
+            const pairs = cards.map((el, idx) => ({ el, id: allGroups[idx].id, origIdx: idx }));
+            sortPairsByPinned(pairs, pinned);
+
+            pairs.forEach(({ el, id }) => {
+                const isPinned = pinned.includes(id);
+                const topRow = el.querySelector('.conclave-card-top');
+                el.classList.toggle('is-pinned-session', isPinned);
+                el.querySelectorAll('.session-pin-badge').forEach(b => b.remove());
+                if (isPinned && topRow) {
+                    const badge = document.createElement('span');
+                    badge.className = 'session-pin-badge';
+                    badge.textContent = '置顶';
+                    const countTag = topRow.querySelector('.conclave-count-tag');
+                    if (countTag) topRow.insertBefore(badge, countTag);
+                    else topRow.appendChild(badge);
+                }
+                bindLongPressPin(el, () => {
+                    togglePinnedSession('group', id);
+                    if (typeof window.renderGroupConclavesList === 'function') window.renderGroupConclavesList();
+                });
+                host.appendChild(el);
+            });
+        }
+
+        if (typeof window.renderGroupConclavesList === 'function' && !window.renderGroupConclavesList.__withSessionPin) {
+            const _prevGroupList = window.renderGroupConclavesList;
+            window.renderGroupConclavesList = function(...args) {
+                const res = _prevGroupList.apply(this, args);
+                enhanceGroupSessionList();
+                return res;
+            };
+            window.renderGroupConclavesList.__withSessionPin = true;
+        }
+
+        // 3. 清谈私信列表置顶
+        function enhanceQtDmList() {
+            if (isEnhancingQtDm) return;
+            const host = document.getElementById('qt-dm-list-host');
+            if (!host) return;
+            const rows = Array.from(host.querySelectorAll(':scope > .qt-dm-row'));
+            if (rows.length === 0) return;
+
+            const pinned = readPinnedIds('qtdm');
+            const pairs = rows.map((el, idx) => {
+                const delBtn = el.querySelector('button[onclick*="deleteQingtanDmThread"]');
+                const m = delBtn ? String(delBtn.getAttribute('onclick') || '').match(/deleteQingtanDmThread\('([^']+)'/) : null;
+                return { el, id: m ? m[1] : `row_${idx}`, origIdx: idx };
+            });
+
+            isEnhancingQtDm = true;
+            try {
+                sortPairsByPinned(pairs, pinned);
+                pairs.forEach(({ el, id }) => {
+                    const isPinned = pinned.includes(id);
+                    const nameBox = el.querySelector('.qt-dm-top > div:first-child');
+                    applyPinVisual(el, nameBox, isPinned);
+                    bindLongPressPin(el, () => {
+                        togglePinnedSession('qtdm', id);
+                        enhanceQtDmList();
+                    });
+                    host.appendChild(el);
+                });
+            } finally {
+                isEnhancingQtDm = false;
+            }
+        }
+
+        const qtDmHost = document.getElementById('qt-dm-list-host');
+        if (qtDmHost) {
+            const dmObs = new MutationObserver(() => enhanceQtDmList());
+            dmObs.observe(qtDmHost, { childList: true });
+        }
+
+        // 初始化对齐一次当前已渲染的列表
+        enhanceSingleSessionList();
+        enhanceGroupSessionList();
+        enhanceQtDmList();
     })();
     </script>
 </body>
