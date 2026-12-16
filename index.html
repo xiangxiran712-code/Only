@@ -14794,6 +14794,7 @@
             <div class="subpage-masthead" style="flex-shrink:0;">
                 <button type="button" class="subpage-back-btn" onclick="closeTranscriptReader()">← 尺素目录</button>
                 <div style="display:flex; gap:6px; align-items:center;">
+                    <button type="button" class="btn-sub-action" onclick="openCurrentReadingTranscriptRestore()">复原</button>
                     <button type="button" class="btn-sub-action" onclick="renameCurrentReadingTranscript()">改题</button>
                     <button type="button" class="btn-sub-action" onclick="exportCurrentReadingTranscriptTxt()">导出手札</button>
                 </div>
@@ -14843,6 +14844,35 @@
             <div style="display:flex; gap:8px; margin-top:4px;">
                 <button type="button" class="glass-btn" onclick="closeTranscriptSaveModal()">取消</button>
                 <button type="button" class="primary-glass-btn" style="flex:1;" id="btn-confirm-tr-save" onclick="confirmSaveTranscriptArchive()">确认封存入尺素</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 复原尺素：完整覆盖确认浮窗 ================= -->
+    <div class="memory-modal-overlay" id="transcript-restore-modal" style="z-index:1260;" onclick="if(event.target === this) closeTranscriptRestoreModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">复原尺素 // RESTORE ARCHIVE</span>
+                <button type="button" class="memory-modal-close" onclick="closeTranscriptRestoreModal()">✕</button>
+            </div>
+
+            <div style="font-family:var(--font-typewriter); font-size:8px; line-height:1.65; color:var(--ink-muted);" id="tr-restore-info">--</div>
+
+            <div class="editor-field" id="tr-restore-target-wrap" style="display:none;">
+                <label class="editor-label">RESTORE TARGET / 复原至目标频道</label>
+                <div class="memory-mode-segment">
+                    <button type="button" class="memory-mode-btn active" id="tr-target-single" onclick="setTranscriptRestoreTarget('single')">线上单聊</button>
+                    <button type="button" class="memory-mode-btn" id="tr-target-story" onclick="setTranscriptRestoreTarget('story')">临境线下剧情</button>
+                </div>
+            </div>
+
+            <div style="font-family:var(--font-typewriter); font-size:7.5px; line-height:1.55; color:var(--ink-muted);">
+                确认后将以完整覆盖方式把目标对话室恢复为此份尺素存档，尺素存档本身仍会完好保留。
+            </div>
+
+            <div style="display:flex; gap:8px; margin-top:4px;">
+                <button type="button" class="glass-btn" onclick="closeTranscriptRestoreModal()">取消</button>
+                <button type="button" class="primary-glass-btn" style="flex:1;" id="btn-confirm-tr-restore" onclick="confirmRestoreTranscriptArchive()">确认覆盖复原</button>
             </div>
         </div>
     </div>
@@ -32794,6 +32824,12 @@ ${blockedNote}
                     }
                 }
 
+                if (copy.type === 'forum_post' && copy.postSnapshot && copy.postSnapshot.image && copy.postSnapshot.image.startsWith('[DB_REF]:')) {
+                    const refKey = copy.postSnapshot.image.replace('[DB_REF]:', '');
+                    const restoredImg = await DossierDB.get(refKey);
+                    if (restoredImg) copy.postSnapshot.image = restoredImg;
+                }
+
                 if (copy.audioBlobUrl && typeof copy.audioBlobUrl === 'string' && copy.audioBlobUrl.startsWith('blob:')) {
                     copy.audioBlobUrl = null;
                 }
@@ -32924,10 +32960,12 @@ ${blockedNote}
                     ? buildMsgPlainPreview(lastMeaningful)
                     : (firstMeaningful ? buildMsgPlainPreview(firstMeaningful) : '（空白对谈）');
 
+                const isStoryMode = window.__DossierSummaryMode === 'story';
                 const metaRecord = {
                     id: archiveId,
                     charId: archiveKeyId,
                     isGroup: isGroupMode,
+                    isStory: isStoryMode,
                     groupId: isGroupMode ? grpInfo.id : null,
                     charNameSnapshot: subjectName,
                     selfNameSnapshot: selfName,
@@ -32943,6 +32981,7 @@ ${blockedNote}
                     id: archiveId,
                     charId: archiveKeyId,
                     isGroup: isGroupMode,
+                    isStory: isStoryMode,
                     groupId: isGroupMode ? grpInfo.id : null,
                     charNameSnapshot: subjectName,
                     selfNameSnapshot: selfName,
@@ -33101,6 +33140,7 @@ ${blockedNote}
                     <div class="transcript-card-footer">
                         <span class="transcript-meta-range">第 ${item.rangeStart || 1}~${item.rangeEnd || item.messageCount || 0} 条 · 共 ${item.messageCount || 0} 句</span>
                         <div class="transcript-card-btns" onclick="event.stopPropagation()">
+                            <button type="button" class="transcript-mini-act" onclick="openTranscriptRestoreModal('${escTrHtml(item.id)}')">[ 复原 ]</button>
                             <button type="button" class="transcript-mini-act" onclick="renameTranscriptArchive('${escTrHtml(item.id)}')">[ 改题 ]</button>
                             <button type="button" class="transcript-mini-act danger" onclick="deleteTranscriptArchive('${escTrHtml(item.id)}')">[ 销毁 ]</button>
                         </div>
@@ -33356,6 +33396,202 @@ ${blockedNote}
             setTimeout(() => URL.revokeObjectURL(url), 4000);
         };
 
+        // ================= 4. 尺素复原：完整覆盖恢复至单聊 / 群聊 / 临境线下剧情 =================
+        let pendingRestoreArchiveId = null;
+        let pendingRestoreTarget = 'single'; // 'single' | 'story' | 'group'
+
+        function refreshTranscriptRestoreModalUI() {
+            const meta = transcriptIndexList.find(a => a.id === pendingRestoreArchiveId);
+            if (!meta) return;
+
+            const isGroup = Boolean(meta.isGroup || String(meta.charId || '').startsWith('group_'));
+            const targetWrap = document.getElementById('tr-restore-target-wrap');
+            if (targetWrap) targetWrap.style.display = isGroup ? 'none' : 'flex';
+
+            document.getElementById('tr-target-single')?.classList.toggle('active', pendingRestoreTarget === 'single');
+            document.getElementById('tr-target-story')?.classList.toggle('active', pendingRestoreTarget === 'story');
+
+            let targetLabel = '';
+            let currentCount = 0;
+            if (isGroup) {
+                const gid = meta.groupId || String(meta.charId || '').replace(/^group_/, '');
+                const gName = window.__DossierGroupBridge?.getGroupNameById?.(gid);
+                const gMsgs = window.__DossierGroupBridge?.getGroupMessagesById?.(gid) || [];
+                targetLabel = gName ? `聚落群聊「${gName}」` : '原群聊（已解散，无法复原）';
+                currentCount = gMsgs.length;
+            } else {
+                const liveChar = (characterList || []).find(c => c.id === meta.charId);
+                const cName = liveChar ? (liveChar.chatConfig?.alias || liveChar.name) : null;
+                if (pendingRestoreTarget === 'story') {
+                    targetLabel = cName ? `「${cName}」的临境线下剧情` : '原角色（已销毁，无法复原）';
+                    currentCount = window.__DossierStoryBridge?.getStoryCount?.(meta.charId) || 0;
+                } else {
+                    targetLabel = cName ? `「${cName}」的线上单聊` : '原角色（已销毁，无法复原）';
+                    currentCount = ((chatHistories && chatHistories[meta.charId]) || []).filter(m => m && m.type !== 'typing').length;
+                }
+            }
+
+            const infoEl = document.getElementById('tr-restore-info');
+            if (infoEl) {
+                infoEl.innerText =
+                    `存档题名：${meta.title || '未命名尺素'}\n` +
+                    `存档条数：共 ${meta.messageCount || 0} 条记录\n` +
+                    `目标对话室：${targetLabel}（当前已有 ${currentCount} 条）`;
+            }
+        }
+
+        window.setTranscriptRestoreTarget = function(targetKind) {
+            pendingRestoreTarget = targetKind === 'story' ? 'story' : 'single';
+            refreshTranscriptRestoreModalUI();
+        };
+
+        window.openTranscriptRestoreModal = function(archiveId) {
+            const meta = transcriptIndexList.find(a => a.id === archiveId);
+            if (!meta) return;
+            pendingRestoreArchiveId = archiveId;
+
+            const isGroup = Boolean(meta.isGroup || String(meta.charId || '').startsWith('group_'));
+            if (isGroup) {
+                pendingRestoreTarget = 'group';
+            } else {
+                const looksLikeStory = Boolean(meta.isStory || /^临境\s*·/.test(meta.title || ''));
+                pendingRestoreTarget = looksLikeStory ? 'story' : 'single';
+            }
+
+            refreshTranscriptRestoreModalUI();
+            document.getElementById('transcript-restore-modal')?.classList.add('active');
+        };
+
+        window.openCurrentReadingTranscriptRestore = function() {
+            if (!currentReadingArchiveMeta) return;
+            openTranscriptRestoreModal(currentReadingArchiveMeta.id);
+        };
+
+        window.closeTranscriptRestoreModal = function() {
+            document.getElementById('transcript-restore-modal')?.classList.remove('active');
+            pendingRestoreArchiveId = null;
+        };
+
+        window.confirmRestoreTranscriptArchive = async function() {
+            const meta = transcriptIndexList.find(a => a.id === pendingRestoreArchiveId);
+            if (!meta) return;
+
+            const btn = document.getElementById('btn-confirm-tr-restore');
+            const oldTxt = btn ? btn.innerText : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '正在复原记录...';
+            }
+
+            try {
+                let body = await DossierDB.get(`transcript_body_${meta.id}`);
+                if (typeof body === 'string') {
+                    try { body = JSON.parse(body); } catch (e) {}
+                }
+                if (!body || !Array.isArray(body.messages) || body.messages.length === 0) {
+                    throw new Error('未能读取到该份尺素的正文记录。');
+                }
+
+                const restoredClone = JSON.parse(JSON.stringify(body.messages))
+                    .filter(m => m && m.type !== 'typing' && m.type !== 'streaming');
+
+                if (restoredClone.length === 0) {
+                    throw new Error('该份尺素中暂无可复原的有效消息。');
+                }
+
+                // 1. 完整覆盖复原至群聊
+                if (pendingRestoreTarget === 'group') {
+                    const gid = meta.groupId || String(meta.charId || '').replace(/^group_/, '');
+                    const grpInfo = window.__DossierGroupBridge?.getGroupInfoById?.(gid);
+                    if (!grpInfo) {
+                        throw new Error('原群聊已被解散，无法直接复原至该群室。');
+                    }
+                    if (!confirm(`确认用此份尺素（${restoredClone.length} 条）完整覆盖群聊「${grpInfo.name}」的当前记录？`)) {
+                        return;
+                    }
+                    const res = await window.__DossierGroupBridge.restoreGroupMessages(gid, restoredClone);
+                    if (!res || !res.ok) throw new Error('群聊记录写入受阻。');
+
+                    closeTranscriptRestoreModal();
+                    if (confirm(`已将群聊「${grpInfo.name}」完整复原为 ${res.totalCount} 条记录。\n是否立即前往该群聊查看？`)) {
+                        closeTranscriptReader();
+                        closeTranscriptsSubpage();
+                        openGroupChamber(gid);
+                    }
+                    return;
+                }
+
+                // 校验目标角色是否仍在名册中
+                const charId = meta.charId;
+                const liveChar = (characterList || []).find(c => c.id === charId);
+                if (!liveChar) {
+                    throw new Error('该角色档案已不存在，无法复原至对应对话室。');
+                }
+                const charName = liveChar.chatConfig?.alias || liveChar.name;
+
+                // 2. 完整覆盖复原至临境线下剧情
+                if (pendingRestoreTarget === 'story') {
+                    if (!window.__DossierStoryBridge?.restoreStoryMessages) {
+                        throw new Error('临境剧情桥接模块未就绪。');
+                    }
+                    if (!confirm(`确认用此份尺素（${restoredClone.length} 楼）完整覆盖「${charName}」的当前线下剧情？`)) {
+                        return;
+                    }
+                    const res = await window.__DossierStoryBridge.restoreStoryMessages(charId, restoredClone);
+                    if (!res || !res.ok) throw new Error('线下剧情写入受阻。');
+
+                    closeTranscriptRestoreModal();
+                    if (confirm(`已将「${charName}」的临境线下剧情完整复原为 ${res.totalCount} 楼。\n是否立即前往临境查看？`)) {
+                        closeTranscriptReader();
+                        closeTranscriptsSubpage();
+                        openChatChamber(charId);
+                        if (typeof openOfflineStoryChamber === 'function') {
+                            openOfflineStoryChamber();
+                        }
+                    }
+                    return;
+                }
+
+                // 3. 完整覆盖复原至线上单聊
+                if (typeof isChatHistoriesHydrated !== 'undefined' && !isChatHistoriesHydrated && typeof hydrateChatHistoriesFromStorage === 'function') {
+                    await hydrateChatHistoriesFromStorage();
+                }
+                if (!confirm(`确认用此份尺素（${restoredClone.length} 条）完整覆盖「${charName}」的当前聊天记录？`)) {
+                    return;
+                }
+
+                if (typeof stopCurrentVoicePlay === 'function') stopCurrentVoicePlay();
+                chatHistories[charId] = restoredClone;
+                if (currentChatCharId === charId) {
+                    chatVisibleCount = CHAT_PAGE_SIZE;
+                    if (typeof clearCurrentQuote === 'function') clearCurrentQuote();
+                    if (typeof exitBatchSelectMode === 'function') exitBatchSelectMode();
+                }
+                await saveChatToStorage();
+
+                if (currentChatCharId === charId && document.getElementById('view-chat-chamber')?.classList.contains('active')) {
+                    renderChatStream();
+                }
+                if (typeof renderActiveCharacterCard === 'function') {
+                    renderActiveCharacterCard();
+                }
+
+                closeTranscriptRestoreModal();
+                if (confirm(`已将「${charName}」的聊天记录完整复原为 ${restoredClone.length} 条。\n是否立即前往单聊查看？`)) {
+                    closeTranscriptReader();
+                    closeTranscriptsSubpage();
+                    openChatChamber(charId);
+                }
+            } catch (err) {
+                alert(`复原受阻：${err.message}`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = oldTxt || '确认覆盖复原';
+                }
+            }
+        };
+
         // 点击全域顶部消息弹条跳转聊天室时，自动收起尺素页与阅读器
         if (typeof openChatFromToast === 'function' && !openChatFromToast.__withTranscriptsClose) {
             const _prevOpenFromToast = openChatFromToast;
@@ -33363,6 +33599,7 @@ ${blockedNote}
                 document.getElementById('view-subpage-transcripts')?.classList.remove('active');
                 document.getElementById('view-subpage-transcript-reader')?.classList.remove('active');
                 document.getElementById('transcript-save-modal')?.classList.remove('active');
+                document.getElementById('transcript-restore-modal')?.classList.remove('active');
                 return _prevOpenFromToast.apply(this, args);
             };
             openChatFromToast.__withTranscriptsClose = true;
@@ -36666,6 +36903,25 @@ ${voiceRuleLine}${stickerRuleLine}
                 }
                 renderGroupConclavesList();
                 return true;
+            },
+            async restoreGroupMessages(gid, messages) {
+                if (!gid || !Array.isArray(messages)) return { ok: false, totalCount: 0 };
+                if (!isGroupsHydrated) await hydrateGroupsFromStorage();
+                const grp = groupList.find(g => g.id === gid);
+                if (!grp) return { ok: false, totalCount: 0 };
+
+                groupHistories[gid] = messages.filter(m => m && m.type !== 'typing');
+                if (currentGroupId === gid) {
+                    groupVisibleCount = GRP_PAGE_SIZE;
+                    clearGroupQuote();
+                    exitGroupBatchMode();
+                }
+                await saveGroupsToStorage();
+                if (currentGroupId === gid && document.getElementById('view-group-chamber')?.classList.contains('active')) {
+                    renderGroupStream();
+                }
+                renderGroupConclavesList();
+                return { ok: true, totalCount: groupHistories[gid].length };
             },
             async removeCharacterFromAllGroups(charId) {
                 if (!charId) return;
@@ -41212,6 +41468,36 @@ ${lengthRule}
             if (visChanged) await saveStoryVisuals();
         };
 
+        window.__DossierStoryBridge = {
+            getStoryCount(charId) {
+                if (!charId || !storyState.histories[charId]) return 0;
+                return storyState.histories[charId].filter(m => m && m.type !== 'typing' && m.type !== 'streaming').length;
+            },
+            async restoreStoryMessages(charId, messages) {
+                if (!charId || !Array.isArray(messages)) return { ok: false, totalCount: 0 };
+                if (!storyState.hydrated) await hydrateStoryData();
+
+                storyState.histories[charId] = messages
+                    .filter(m => m && m.type !== 'typing' && m.type !== 'streaming')
+                    .map((m, idx) => ({
+                        id: m.id || `st_res_${Date.now()}_${idx}`,
+                        role: m.role === 'self' ? 'self' : 'target',
+                        type: 'text',
+                        text: m.text || '',
+                        timestamp: Number(m.timestamp) || (typeof getMessageTimestamp === 'function' ? (getMessageTimestamp(m) || Date.now()) : Date.now())
+                    }))
+                    .filter(m => m.text.trim());
+
+                if (storyState.activeCharId === charId) {
+                    storyState.visibleCount = STORY_PAGE_SIZE;
+                }
+                await saveStoryHistories();
+                if (storyState.activeCharId === charId && document.getElementById('view-story-chamber')?.classList.contains('active')) {
+                    renderStoryStream();
+                }
+                return { ok: true, totalCount: storyState.histories[charId].length };
+            }
+        };
 
         window.clearCurrentCharStoryHistory = async function() {
             const cid = storyState.activeCharId;
