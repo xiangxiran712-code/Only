@@ -25128,18 +25128,28 @@ ${modeRules}
             try {
                 const cfg = target.chatConfig || {};
                 const chosenModel = (cfg.model && cfg.model.trim()) ? cfg.model.trim() : (appApiConfig.llm.model || 'gpt-4o');
-                const activePersona = getEffectivePersonaForChar(target.id);
+                const originGid = window.__DossierGroupBridge?.getActiveCallGroupId?.();
+                const activePersona = getEffectivePersonaForChar(originGid ? null : target.id);
                 const isTimeAware = Boolean(cfg.timeAwareness);
-                const recentMsgs = (chatHistories[target.id] || [])
-                    .filter(m => m.type !== 'typing')
-                    .slice(-8)
-                    .map(m => {
-                        const selfLabel = activePersona?.name || '用户';
-                        const charLabel = cfg.alias || target.name;
-                        if (m.type === 'call') return formatCallRecordForContext(m, selfLabel, charLabel);
-                        return `${m.role === 'self' ? selfLabel : charLabel}：${m.text || '[非文本消息]'}`;
-                    })
-                    .join('\n');
+                const selfLabel = activePersona?.name || '用户';
+                const charLabel = cfg.alias || target.name;
+                const recentMsgs = originGid
+                    ? (window.__DossierGroupBridge.getGroupMessagesById(originGid) || [])
+                        .slice(-8)
+                        .map(m => {
+                            if (m.type === 'system') return `[群动态] ${m.text || ''}`;
+                            const who = m.role === 'self' ? selfLabel : (m.senderName || charLabel);
+                            return `${who}：${m.text || '[非文本消息]'}`;
+                        })
+                        .join('\n')
+                    : (chatHistories[target.id] || [])
+                        .filter(m => m.type !== 'typing')
+                        .slice(-8)
+                        .map(m => {
+                            if (m.type === 'call') return formatCallRecordForContext(m, selfLabel, charLabel);
+                            return `${m.role === 'self' ? selfLabel : charLabel}：${m.text || '[非文本消息]'}`;
+                        })
+                        .join('\n');
 
                 const decidePrompt = `
 [你正在扮演角色: ${target.name}]
@@ -26165,18 +26175,28 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
             try {
                 const cfg = target.chatConfig || {};
                 const chosenModel = (cfg.model && cfg.model.trim()) ? cfg.model.trim() : (appApiConfig.llm.model || 'gpt-4o');
-                const activePersona = getEffectivePersonaForChar(target.id);
+                const originGid = window.__DossierGroupBridge?.getActiveCallGroupId?.();
+                const activePersona = getEffectivePersonaForChar(originGid ? null : target.id);
                 const isTimeAware = Boolean(cfg.timeAwareness);
-                const recentMsgs = (chatHistories[target.id] || [])
-                    .filter(m => m.type !== 'typing')
-                    .slice(-8)
-                    .map(m => {
-                        const selfLabel = activePersona?.name || '用户';
-                        const charLabel = cfg.alias || target.name;
-                        if (m.type === 'call') return formatCallRecordForContext(m, selfLabel, charLabel);
-                        return `${m.role === 'self' ? selfLabel : charLabel}：${m.text || '[非文本消息]'}`;
-                    })
-                    .join('\n');
+                const selfLabel = activePersona?.name || '用户';
+                const charLabel = cfg.alias || target.name;
+                const recentMsgs = originGid
+                    ? (window.__DossierGroupBridge.getGroupMessagesById(originGid) || [])
+                        .slice(-8)
+                        .map(m => {
+                            if (m.type === 'system') return `[群动态] ${m.text || ''}`;
+                            const who = m.role === 'self' ? selfLabel : (m.senderName || charLabel);
+                            return `${who}：${m.text || '[非文本消息]'}`;
+                        })
+                        .join('\n')
+                    : (chatHistories[target.id] || [])
+                        .filter(m => m.type !== 'typing')
+                        .slice(-8)
+                        .map(m => {
+                            if (m.type === 'call') return formatCallRecordForContext(m, selfLabel, charLabel);
+                            return `${m.role === 'self' ? selfLabel : charLabel}：${m.text || '[非文本消息]'}`;
+                        })
+                        .join('\n');
 
                 const decidePrompt = `
 [你正在扮演角色: ${target.name}]
@@ -31421,6 +31441,9 @@ ${blockedNote}
             }
             if (typeof window.__QingtanCleanupChar === 'function') {
                 await window.__QingtanCleanupChar(id);
+            }
+            if (typeof window.__StoryCleanupChar === 'function') {
+                await window.__StoryCleanupChar(id);
             }
 
             // 同步清理记忆库、专属气泡、面具/世界书绑定与置顶记录，杜绝僵尸数据
@@ -40173,6 +40196,27 @@ ${lengthRule}
 
             closeStorySettingsSubpage();
         };
+        window.__StoryCleanupChar = async function(charId) {
+            if (!charId) return;
+            if (!storyState.hydrated) await hydrateStoryData();
+            let histChanged = false;
+            let visChanged = false;
+            if (storyState.histories[charId]) {
+                delete storyState.histories[charId];
+                histChanged = true;
+            }
+            if (storyState.visuals[charId]) {
+                delete storyState.visuals[charId];
+                visChanged = true;
+            }
+            if (storyState.activeCharId === charId) {
+                closeOfflineStoryChamber();
+            }
+            await DossierDB.delete(`story_bg_${charId}`);
+            if (histChanged) await saveStoryHistories();
+            if (visChanged) await saveStoryVisuals();
+        };
+
 
         window.clearCurrentCharStoryHistory = async function() {
             const cid = storyState.activeCharId;
@@ -41589,7 +41633,23 @@ ${lengthRule}
         function bringViewToFront(id) {
             const el = document.getElementById(id);
             if (!el) return;
-            qt.topZ = Math.min(1360, qt.topZ + 2);
+            if (qt.topZ >= 1340) {
+                const subIds = [
+                    'qt-topic-view', 'qt-following-view', 'qt-user-profile-view',
+                    'qt-post-detail-view', 'qt-dm-room-view', 'qt-settings-view'
+                ];
+                const activeEls = subIds
+                    .map(sid => document.getElementById(sid))
+                    .filter(node => node && node.classList.contains('active') && node !== el)
+                    .sort((a, b) => (parseInt(a.style.zIndex, 10) || 1060) - (parseInt(b.style.zIndex, 10) || 1060));
+                let baseZ = 1068;
+                activeEls.forEach(node => {
+                    baseZ += 2;
+                    node.style.zIndex = String(baseZ);
+                });
+                qt.topZ = baseZ;
+            }
+            qt.topZ += 2;
             el.style.zIndex = String(qt.topZ);
             el.classList.add('active');
         }
@@ -42126,6 +42186,7 @@ ${lengthRule}
             qt.activeDmActionMsgId = null;
             qt.activeTopicObj = null;
             qt.replyTarget = null;
+            qt.topZ = 1068;
             document.getElementById('view-forum')?.classList.remove('active');
             const dock = document.querySelector('.bottom-line-dock');
             if (dock) dock.style.display = 'flex';
