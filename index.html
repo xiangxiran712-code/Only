@@ -11179,6 +11179,31 @@
         #view-chat-chamber.is-dark-mid .chat-bubble-row.is-forum-share .chat-bubble-time-stamp.pos-inside {
             color: rgba(243, 241, 236, 0.72);
         }
+        /* 帖子分享至群聊：与单聊一致的去外框极简悬浮卡片 */
+        #view-group-chamber .chat-bubble-row.is-forum-share {
+            align-items: flex-start;
+        }
+        #view-group-chamber .chat-bubble-row.is-forum-share .chat-bubble-body {
+            background: transparent !important;
+            border: none !important;
+            padding: 0 !important;
+            border-radius: 0 !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            box-shadow: none !important;
+            max-width: 100%;
+            line-height: 1.4;
+        }
+        #view-group-chamber .chat-bubble-row.is-forum-share .msg-text-payload {
+            white-space: normal !important;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 5px;
+        }
+        #view-group-chamber .chat-bubble-row.target.is-forum-share .msg-text-payload {
+            align-items: flex-start;
+        }
     </style>
 </head>
 <body>
@@ -15205,6 +15230,17 @@
                             推荐与热搜默认以普通网友为主；即便触发，每批至多现身 1 条角色帖（设为 0% 则广场与热搜全为网友）。
                         </span>
                     </div>
+
+                    <div class="editor-field" style="margin-top:6px; padding-top:8px; border-top:0.8px dashed rgba(24,24,24,0.08);">
+                        <div class="api-range-row">
+                            <label class="editor-label">CHAR COMMENT / 路人帖评论区偶遇角色概率</label>
+                            <span class="api-val-badge" id="qt-val-char-cmt-chance">20%</span>
+                        </div>
+                        <input type="range" class="api-slider" id="qt-cfg-char-comment-chance" min="0" max="60" step="5" value="20" oninput="updateQingtanCharCommentChanceLabel(this.value)">
+                        <span style="font-family:var(--font-typewriter); font-size:7px; color:#8c8880; line-height:1.45;">
+                            仅作用于陌生路人帖（触发时至多 1 位角色偶遇留言）；您与角色的帖子不受此限，按真实性格自然评论。
+                        </span>
+                    </div>
                 </div>
 
                 <!-- 3. 帖子、评论与热搜生成数量规制（自由填写最少 ~ 最多，不设上限） -->
@@ -15374,11 +15410,11 @@
             <button type="button" class="glass-btn" onclick="closeQingtanNewDmPicker()">关闭</button>
         </div>
     </div>
-    <!-- ================= 清谈浮窗：分享帖子至角色单聊 ================= -->
+    <!-- ================= 清谈浮窗：分享帖子至单聊或群聊 ================= -->
     <div class="memory-modal-overlay" id="qt-share-modal" style="z-index:1420;" onclick="if(event.target===this) closeQingtanShareModal()">
         <div class="memory-modal-sheet">
             <div class="memory-modal-head">
-                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">分享至单聊 // SHARE TO CHAT</span>
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">分享帖文 // SHARE POST</span>
                 <button type="button" class="memory-modal-close" onclick="closeQingtanShareModal()">✕</button>
             </div>
             <div id="qt-share-preview-box" style="padding:8px 10px; border-radius:8px; background:#faf9f6; border:0.8px solid rgba(24,24,24,0.08); font-family:var(--font-typewriter); font-size:8px; color:#5c5954; line-height:1.5;"></div>
@@ -15386,9 +15422,18 @@
                 <label class="editor-label">NOTE / 附带一句话（选填）</label>
                 <input type="text" class="editor-input" id="qt-share-note-input" placeholder="例如：你看这篇帖子和下面评论区...">
             </div>
-            <div class="editor-field">
-                <label class="editor-label">SELECT CHARACTER / 选择要分享的角色（直达单聊窗口）</label>
-                <div class="grp-member-list" id="qt-share-char-list" style="max-height:230px; overflow-y:auto;"></div>
+            <!-- 单聊 / 群聊 途径切换 -->
+            <div class="memory-mode-segment">
+                <button type="button" class="memory-mode-btn active" id="qt-share-tab-single" onclick="switchQingtanShareTab('single')">私语单聊</button>
+                <button type="button" class="memory-mode-btn" id="qt-share-tab-group" onclick="switchQingtanShareTab('group')">聚落群聊</button>
+            </div>
+            <div class="editor-field" id="qt-share-single-wrap">
+                <label class="editor-label">SELECT CHARACTER / 选择要分享的角色（直达单聊）</label>
+                <div class="grp-member-list" id="qt-share-char-list" style="max-height:220px; overflow-y:auto;"></div>
+            </div>
+            <div class="editor-field" id="qt-share-group-wrap" style="display:none;">
+                <label class="editor-label">SELECT CONCLAVE / 选择要分享的群聊（直达群室）</label>
+                <div class="grp-member-list" id="qt-share-group-list" style="max-height:220px; overflow-y:auto;"></div>
             </div>
             <button type="button" class="glass-btn" onclick="closeQingtanShareModal()">取消</button>
         </div>
@@ -15432,8 +15477,11 @@
             storeName: 'visual_assets',
             instance: null,
 
+            _initPromise: null,
             async init() {
-                return new Promise((resolve) => {
+                if (this.instance) return true;
+                if (this._initPromise) return this._initPromise;
+                this._initPromise = new Promise((resolve) => {
                     const req = indexedDB.open(this.dbName, 1);
                     req.onupgradeneeded = (e) => {
                         const db = e.target.result;
@@ -15445,8 +15493,12 @@
                         this.instance = e.target.result;
                         resolve(true);
                     };
-                    req.onerror = () => resolve(false);
+                    req.onerror = () => {
+                        this._initPromise = null;
+                        resolve(false);
+                    };
                 });
+                return this._initPromise;
             },
 
             async save(key, dataUrl) {
@@ -17111,17 +17163,18 @@
                     pillsHtml = `<span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);">[ 虚席以待 · 暂无收录特工 ]</span>`;
                 } else {
                     pillsHtml = members.map(m => `
-                        <div class="sector-member-pill" onclick="jumpToOperative('${m.id}')" style="cursor:pointer;" title="在卡片中审视">
+                        <div class="sector-member-pill" onclick="jumpToOperative('${escapeWbHtml(m.id)}')" style="cursor:pointer;" title="在卡片中审视">
                             ${m.avatar ? `<img src="${m.avatar}">` : `<div class="pill-no-avatar" style="background:#ddd;"></div>`}
-                            <span>${m.name}</span>
+                            <span>${escapeWbHtml(m.name)}</span>
                         </div>
                     `).join('');
                 }
 
+                const encodedSector = encodeURIComponent(sectorName);
                 card.innerHTML = `
                     <div class="sector-card-top">
-                        <div class="sector-name-badge">${sectorName} <span style="font-family:var(--font-typewriter); font-size:8px; opacity:0.6;">(${members.length})</span></div>
-                        <button class="sector-del-btn" onclick="deleteSector('${sectorName}')">[ 解散分组 ]</button>
+                        <div class="sector-name-badge">${escapeWbHtml(sectorName)} <span style="font-family:var(--font-typewriter); font-size:8px; opacity:0.6;">(${members.length})</span></div>
+                        <button class="sector-del-btn" onclick="deleteSector(decodeURIComponent('${encodedSector}'))">[ 解散分组 ]</button>
                     </div>
                     <div class="sector-members-tray">
                         ${pillsHtml}
@@ -17206,6 +17259,7 @@
                 else if (last.type === 'transfer') latestPreview = `[润资 ${last.amount || ''}]`;
                 else if (last.type === 'location') latestPreview = `[寻踪 ${last.locationName || ''}]`;
                 else if (last.type === 'call') latestPreview = `[${last.summaryLabel || '通话记录'}]`;
+                else if (last.type === 'forum_post') latestPreview = `[清谈分享] ${last.postSnapshot?.title || (last.postSnapshot?.content || '').slice(0, 18) || '帖文'}`;
                 else latestPreview = last.text || '';
 
                 const ts = typeof getMessageTimestamp === 'function' ? getMessageTimestamp(last) : (last.timestamp || null);
@@ -18076,6 +18130,7 @@
                 else if (msg.type === 'location') snippet = `[定位: ${msg.locationName || ''}]`;
                 else if (msg.type === 'call') snippet = `[${msg.summaryLabel || '通话记录'}]`;
                 else if (msg.type === 'voice') snippet = `[语音] ${msg.text || ''}`;
+                else if (msg.type === 'forum_post') snippet = `[清谈分享] ${msg.postSnapshot?.title || (msg.postSnapshot?.content || '').slice(0, 24) || '帖文'}`;
 
                 currentQuoteSnippet = snippet;
                 const quoteBar = document.getElementById('chat-quote-bar');
@@ -18168,6 +18223,7 @@
                 if (!m || !m.id) continue;
                 if (m.type === 'image') await DossierDB.delete(`chat_img_${m.id}`);
                 if (m.type === 'sticker' && !m.stickerId) await DossierDB.delete(`chat_stk_${m.id}`);
+                if (m.type === 'forum_post') await DossierDB.delete(`fshare_img_${m.id}`);
                 if (m.type === 'voice') {
                     if (m.audioDbKey) await DossierDB.delete(m.audioDbKey);
                     await DossierDB.delete(`chat_audio_${m.id}`);
@@ -19809,7 +19865,8 @@ ${stickerGuidance}
             }
 
             try {
-                const endpoint = url.replace(/\/+$/, '') + '/models';
+                const cleanUrl = url.replace(/\/+$/, '').replace(/\/chat\/completions$/i, '').replace(/\/models$/i, '');
+                const endpoint = cleanUrl + '/models';
                 alert('正在从端点探测试取模型列表...');
                 const resp = await fetch(endpoint, {
                     headers: key ? { 'Authorization': `Bearer ${key}` } : {}
@@ -20213,16 +20270,16 @@ ${stickerGuidance}
                         </div>
                         <div class="persona-brief-box">
                             <div class="persona-brief-name">
-                                <span>${p.name}</span>
+                                <span>${escapeWbHtml(p.name)}</span>
                                 ${statusBadge}
                             </div>
-                            <div class="persona-brief-desc">${p.desc || '// 无附加人设指令 //'}</div>
+                            <div class="persona-brief-desc">${escapeWbHtml(p.desc || '// 无附加人设指令 //')}</div>
                         </div>
                     </div>
                     <div class="persona-card-footer">
-                        <span>ID // ${p.id.toUpperCase()}</span>
+                        <span>ID // ${escapeWbHtml(String(p.id || '').toUpperCase())}</span>
                         <div class="persona-btns-wrap">
-                            <button class="btn-sub-action" onclick="openPersonaEditorForEdit('${p.id}')">EDIT / 调整</button>
+                            <button class="btn-sub-action" onclick="openPersonaEditorForEdit('${escapeWbHtml(p.id)}')">EDIT / 调整</button>
                         </div>
                     </div>
                 `;
@@ -23742,7 +23799,14 @@ ${stickerGuidance}
             function animateLoop() {
                 requestAnimationFrame(animateLoop);
                 const featureView = document.getElementById('view-features');
-                if (!featureView || !featureView.classList.contains('active')) return;
+                if (!featureView || !featureView.classList.contains('active') || document.hidden) return;
+                // 若上方已打开全屏子空间（阅微/清谈/清响/单聊/群聊/线下剧情/通话），立即休眠 3D 渲染防发烫
+                const overlayIds = [
+                    'view-reading', 'yw-reader-view', 'view-forum', 'view-acoustics',
+                    'view-chat-chamber', 'view-group-chamber', 'view-story-chamber',
+                    'view-voice-call', 'view-video-call'
+                ];
+                if (overlayIds.some(id => document.getElementById(id)?.classList.contains('active'))) return;
 
                 const elapsed = clock3D.getElapsedTime();
 
@@ -24314,7 +24378,11 @@ ${stickerGuidance}
         }
 
         function syncFormToAppApiConfig() {
-            appApiConfig.llm.baseUrl = document.getElementById('cfg-llm-url').value.trim();
+            const rawBaseUrl = document.getElementById('cfg-llm-url').value.trim();
+            appApiConfig.llm.baseUrl = rawBaseUrl
+                .replace(/\/+$/, '')
+                .replace(/\/chat\/completions$/i, '')
+                .replace(/\/models$/i, '');
             appApiConfig.llm.apiKey = document.getElementById('cfg-llm-key').value.trim();
             appApiConfig.llm.model = document.getElementById('cfg-llm-model').value.trim();
             appApiConfig.llm.temperature = parseFloat(document.getElementById('cfg-temp').value);
@@ -24370,7 +24438,8 @@ ${stickerGuidance}
             }
 
             try {
-                const endpoint = url.replace(/\/+$/, '') + '/models';
+                const cleanUrl = url.replace(/\/+$/, '').replace(/\/chat\/completions$/i, '').replace(/\/models$/i, '');
+                const endpoint = cleanUrl + '/models';
                 alert(`正在向端点发出探测探针:\n${endpoint}\n请稍候...`);
 
                 const resp = await fetch(endpoint, {
@@ -28651,6 +28720,7 @@ ${fullLyricDigest}
             if (msg.type === 'transfer') return `[润资转账] ${msg.amount || ''}`;
             if (msg.type === 'location') return `[共享定位] ${msg.locationName || ''}`;
             if (msg.type === 'call') return `[${msg.summaryLabel || '通话提醒'}]`;
+            if (msg.type === 'forum_post') return `[清谈分享] ${msg.postSnapshot?.title || (msg.postSnapshot?.content || '').slice(0, 18) || '帖文'}`;
             return msg.text || '发来一条新消息';
         }
 
@@ -28700,6 +28770,11 @@ ${fullLyricDigest}
             const cid = toastCurrentCharId;
             dismissGlobalMessageToast();
             if (!cid) return;
+            if ((typeof voiceCallState !== 'undefined' && voiceCallState.active) ||
+                (typeof videoCallState !== 'undefined' && videoCallState.active)) {
+                alert('当前正在通话中，请先结束通话再前往单聊查看消息。');
+                return;
+            }
 
             // 自动收起可能覆盖在顶层的二级页，平滑进入该角色聊天室
             [
@@ -29832,6 +29907,13 @@ ${blockedNote}
                                 copy.url = `[DB_REF]:${dbKey}`;
                             }
                         }
+                        if (copy.type === 'forum_post' && copy.postSnapshot && copy.postSnapshot.image && copy.postSnapshot.image.startsWith('data:image')) {
+                            const dbKey = `fshare_img_${copy.id}`;
+                            if (persistedAssetCache.get(dbKey) !== copy.postSnapshot.image) {
+                                assetTasks.push(saveAssetIfChanged(dbKey, copy.postSnapshot.image));
+                            }
+                            copy.postSnapshot = { ...copy.postSnapshot, image: `[DB_REF]:${dbKey}` };
+                        }
                         return copy;
                     });
                 });
@@ -29924,6 +30006,17 @@ ${blockedNote}
                                 persistedAssetCache.set(dbKey, restoredStk);
                             }
                         } else if (msg.url && msg.url.startsWith('data:image')) {
+                            needsMigrationSave = true;
+                        }
+                    } else if (msg.type === 'forum_post' && msg.postSnapshot && msg.postSnapshot.image) {
+                        if (msg.postSnapshot.image.startsWith('[DB_REF]:')) {
+                            const dbKey = msg.postSnapshot.image.replace('[DB_REF]:', '');
+                            const restoredImg = await DossierDB.get(dbKey);
+                            if (restoredImg) {
+                                msg.postSnapshot.image = restoredImg;
+                                persistedAssetCache.set(dbKey, restoredImg);
+                            }
+                        } else if (msg.postSnapshot.image.startsWith('data:image')) {
                             needsMigrationSave = true;
                         }
                     }
@@ -30313,21 +30406,27 @@ ${blockedNote}
             if (!isApiConfigHydrated) await hydrateApiConfigFromStorage();
             return _origMigrate();
         };
-        // 兜底防弱网分包：若补丁晚于主初始化加载，自动补齐水合锁，避免保存被误锁
+        // 无论初始化快慢，强制在数据库就绪后确保三项核心水合锁 100% 解除，彻底杜绝保存静默失效
+        let lateHydrationRunning = false;
         const syncLateHydration = async () => {
-            if (!isCharactersHydrated) await hydrateCharactersFromStorage();
-            if (!isPersonasHydrated) await hydratePersonasFromStorage();
-            if (!isStickersHydrated) await hydrateStickersFromStorage();
+            if (lateHydrationRunning) return;
+            lateHydrationRunning = true;
+            try {
+                await DossierDB.init();
+                if (!isCharactersHydrated) await hydrateCharactersFromStorage();
+                if (!isPersonasHydrated) await hydratePersonasFromStorage();
+                if (!isStickersHydrated) await hydrateStickersFromStorage();
+            } finally {
+                lateHydrationRunning = false;
+            }
         };
-        if (isChatHistoriesHydrated || isMemoryVaultHydrated || DossierDB.instance) {
-            syncLateHydration();
-        } else {
+        DossierDB.init().then(() => {
             setTimeout(() => {
-                if (isChatHistoriesHydrated && (!isCharactersHydrated || !isPersonasHydrated || !isStickersHydrated)) {
+                if (!isCharactersHydrated || !isPersonasHydrated || !isStickersHydrated) {
                     syncLateHydration();
                 }
-            }, 800);
-        }
+            }, 300);
+        });
         // ================= 作用域隔离锁 & 移除高危清除卡片 =================
         function isOwnDossierLsKey(k) {
             return typeof k === 'string' && (k.startsWith('dossier_') || k === 'anniversary_origin');
@@ -30718,6 +30817,22 @@ ${blockedNote}
             // 5. 线下剧情专属视觉（保留当前角色已设，补入备份中其他角色）
             if (key === 'dossier_story_visuals' && typeof cur === 'object' && typeof inc === 'object') {
                 return { ...inc, ...cur };
+            }
+
+            // 5.5 清谈论坛全量深度合并（保留当前主页与设置，合并帖子、私信、关注、收藏、偏好标签与博主档案）
+            if (key === 'dossier_qingtan_forum' && typeof cur === 'object' && typeof inc === 'object') {
+                return {
+                    ...inc,
+                    ...cur,
+                    profile: cur.profile || inc.profile,
+                    settings: cur.settings || inc.settings,
+                    authorProfiles: { ...(inc.authorProfiles || {}), ...(cur.authorProfiles || {}) },
+                    favTags: Array.from(new Set([...(cur.favTags || []), ...(inc.favTags || [])])),
+                    followedAuthorIds: Array.from(new Set([...(cur.followedAuthorIds || []), ...(inc.followedAuthorIds || [])])),
+                    bookmarkedPostIds: Array.from(new Set([...(cur.bookmarkedPostIds || []), ...(inc.bookmarkedPostIds || [])])),
+                    posts: mergeArrayById(cur.posts, inc.posts),
+                    dms: mergeArrayById(cur.dms, inc.dms)
+                };
             }
 
             // 6. 其他键（壁纸、头像、语音、API配置等）：增量合并默认保留现有，不覆写用户当前设置
@@ -31222,6 +31337,7 @@ ${blockedNote}
                 if (!m || !m.id) return;
                 if (m.type === 'image') keys.add(`chat_img_${m.id}`);
                 if (m.type === 'sticker' && !m.stickerId) keys.add(`chat_stk_${m.id}`);
+                if (m.type === 'forum_post') keys.add(`fshare_img_${m.id}`);
                 if (m.type === 'voice') {
                     if (m.audioDbKey) keys.add(m.audioDbKey);
                     keys.add(`chat_audio_${m.id}`);
@@ -31300,6 +31416,12 @@ ${blockedNote}
             await DossierDB.delete(`char_chatbg_${id}`);
             await DossierDB.delete(`char_videomedia_${id}`);
             await DossierDB.delete(`story_bg_${id}`);
+            if (window.__DossierGroupBridge?.removeCharacterFromAllGroups) {
+                await window.__DossierGroupBridge.removeCharacterFromAllGroups(id);
+            }
+            if (typeof window.__QingtanCleanupChar === 'function') {
+                await window.__QingtanCleanupChar(id);
+            }
 
             // 同步清理记忆库、专属气泡、面具/世界书绑定与置顶记录，杜绝僵尸数据
             if (typeof memoryVault === 'object' && memoryVault[id]) {
@@ -31593,6 +31715,7 @@ ${blockedNote}
             if (msg.type === 'transfer') return `[润资 ${msg.amount || ''} · ${msg.note || '无笺言'}]`;
             if (msg.type === 'location') return `[寻踪 ${msg.locationName || ''} · ${msg.distance || '未知'}]`;
             if (msg.type === 'call') return `[${msg.summaryLabel || (msg.callKind === 'video' ? '视频通话' : '语音通话')}]`;
+            if (msg.type === 'forum_post') return `[清谈分享] ${msg.postSnapshot?.title || (msg.postSnapshot?.content || '').slice(0, 28) || '帖文'}`;
             return msg.text || '';
         }
 
@@ -32341,6 +32464,10 @@ ${blockedNote}
                                 if (restored) m.url = restored;
                             }
                         }
+                        if (m.type === 'forum_post' && m.postSnapshot && m.postSnapshot.image && m.postSnapshot.image.startsWith('[DB_REF]:')) {
+                            const restored = await DossierDB.get(m.postSnapshot.image.replace('[DB_REF]:', ''));
+                            if (restored) m.postSnapshot.image = restored;
+                        }
                     }
                 }
             } catch (e) {
@@ -32388,6 +32515,11 @@ ${blockedNote}
                                 copy.url = `[DB_REF]:${k}`;
                             }
                         }
+                        if (copy.type === 'forum_post' && copy.postSnapshot && copy.postSnapshot.image && copy.postSnapshot.image.startsWith('data:image')) {
+                            const k = `fshare_img_${copy.id}`;
+                            await DossierDB.save(k, copy.postSnapshot.image);
+                            copy.postSnapshot = { ...copy.postSnapshot, image: `[DB_REF]:${k}` };
+                        }
                         cleanHist[gid].push(copy);
                     }
                 }
@@ -32411,6 +32543,7 @@ ${blockedNote}
             if (last.type === 'voice') return `${who}：[语音] ${last.text || ''}`;
             if (last.type === 'location') return `${who}：[寻踪] ${last.locationName || ''}`;
             if (last.type === 'call') return `[${last.summaryLabel || '通话实录'}]`;
+            if (last.type === 'forum_post') return `${who}：[清谈分享] ${last.postSnapshot?.title || (last.postSnapshot?.content || '').slice(0, 18) || '帖文'}`;
             return `${who}：${last.text || ''}`;
         }
 
@@ -32962,6 +33095,7 @@ ${blockedNote}
                 else if (msg.type === 'location') snip = `[寻踪：${msg.locationName || ''}]`;
                 else if (msg.type === 'voice') snip = `[语音] ${msg.text || ''}`;
                 else if (msg.type === 'call') snip = `[${msg.summaryLabel || '通话实录'}]`;
+                else if (msg.type === 'forum_post') snip = `[清谈分享] ${msg.postSnapshot?.title || (msg.postSnapshot?.content || '').slice(0, 24) || '帖文'}`;
 
                 grpQuoteSnippet = `${who}：${snip}`;
                 document.getElementById('grp-quote-preview-text').innerText = grpQuoteSnippet;
@@ -33053,6 +33187,7 @@ ${blockedNote}
                 if (!m || !m.id) continue;
                 if (m.type === 'image') await DossierDB.delete(`grp_img_${m.id}`);
                 if (m.type === 'sticker' && !m.stickerId) await DossierDB.delete(`grp_stk_${m.id}`);
+                if (m.type === 'forum_post') await DossierDB.delete(`fshare_img_${m.id}`);
                 if (m.type === 'voice') {
                     if (m.audioDbKey) await DossierDB.delete(m.audioDbKey);
                     await DossierDB.delete(`grp_audio_${m.id}`);
@@ -34922,6 +35057,7 @@ ${voiceRuleLine}${stickerRuleLine}
             }
 
             activeGroupReplySet.add(targetGid);
+            window.__storyModeInternalReq = (window.__storyModeInternalReq || 0) + 1;
             const typingId = 'gtyping_' + Date.now();
             groupHistories[targetGid].push({
                 id: typingId,
@@ -35443,6 +35579,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 if (currentGroupId === targetGid) renderGroupStream();
                 alert(`群聊回话受阻：${err.message}`);
             } finally {
+                window.__storyModeInternalReq = Math.max(0, (window.__storyModeInternalReq || 1) - 1);
                 activeGroupReplySet.delete(targetGid);
             }
         };
@@ -35498,6 +35635,46 @@ ${voiceRuleLine}${stickerRuleLine}
                 grp.bridgeSingleEnabled = Boolean(enabled);
                 grp.bridgeSingleCount = Math.max(1, Math.min(100, parseInt(count) || 10));
                 grp.bridgeSingleCharIds = Array.isArray(charIds) ? [...charIds] : [];
+            },
+            appendMessageToGroup(gid, msgObj) {
+                if (!gid || !msgObj) return false;
+                const grp = groupList.find(g => g.id === gid);
+                if (!grp) return false;
+                if (!groupHistories[gid]) groupHistories[gid] = [];
+                groupHistories[gid].push(msgObj);
+                saveGroupsToStorage();
+                if (currentGroupId === gid && document.getElementById('view-group-chamber')?.classList.contains('active')) {
+                    renderGroupStream();
+                }
+                renderGroupConclavesList();
+                return true;
+            },
+            async removeCharacterFromAllGroups(charId) {
+                if (!charId) return;
+                let changed = false;
+                groupList.forEach(g => {
+                    if (Array.isArray(g.memberIds) && g.memberIds.includes(charId)) {
+                        g.memberIds = g.memberIds.filter(id => id !== charId);
+                        changed = true;
+                    }
+                    if (Array.isArray(g.mutedIds) && g.mutedIds.includes(charId)) {
+                        g.mutedIds = g.mutedIds.filter(id => id !== charId);
+                        changed = true;
+                    }
+                    if (Array.isArray(g.bridgeSingleCharIds) && g.bridgeSingleCharIds.includes(charId)) {
+                        g.bridgeSingleCharIds = g.bridgeSingleCharIds.filter(id => id !== charId);
+                        changed = true;
+                    }
+                    if (g.ownerId === charId) {
+                        g.ownerId = 'self';
+                        changed = true;
+                    }
+                });
+                if (changed) {
+                    await saveGroupsToStorage();
+                    renderGroupConclavesList();
+                    if (currentGroupId) refreshGroupHeaderBar();
+                }
             }
         };
 
@@ -37294,6 +37471,8 @@ ${prevTail ? `【上一章结尾衔接】：\n…${prevTail}` : ''}
                     contentHtml = `[寻踪 ${escYw(msg.locationName || '')}]`;
                 } else if (msg.type === 'call') {
                     contentHtml = `[${escYw(msg.summaryLabel || '通话记录')}]`;
+                } else if (msg.type === 'forum_post') {
+                    contentHtml = `[清谈分享] ${escYw(msg.postSnapshot?.title || (msg.postSnapshot?.content || '').slice(0, 24) || '帖文')}`;
                 } else {
                     const qHtml = msg.quote
                         ? `<div style="opacity:0.65; border-left:1.5px solid currentColor; padding-left:5px; margin-bottom:4px; font-size:9px;">${escYw(msg.quote)}</div>`
@@ -41382,6 +41561,7 @@ ${lengthRule}
                     joinedCharIds: [],
                     realNameVerified: false,
                     charPostChance: 20,
+                    charCommentChance: 20,
                     postsMin: 2,
                     postsMax: 5,
                     commentsMin: 3,
@@ -41531,12 +41711,16 @@ ${lengthRule}
                     const charChance = Number.isFinite(Number(rs.charPostChance))
                         ? Math.max(0, Math.min(60, parseInt(rs.charPostChance, 10)))
                         : 20;
+                    const charCmtChance = Number.isFinite(Number(rs.charCommentChance))
+                        ? Math.max(0, Math.min(60, parseInt(rs.charCommentChance, 10)))
+                        : 20;
 
                     qt.data.settings = {
                         worldbookIds: Array.isArray(rs.worldbookIds) ? rs.worldbookIds : [],
                         joinedCharIds: Array.isArray(rs.joinedCharIds) ? rs.joinedCharIds : [],
                         realNameVerified: Boolean(rs.realNameVerified),
                         charPostChance: charChance,
+                        charCommentChance: charCmtChance,
                         postsMin: pMin, postsMax: pMax,
                         commentsMin: cMin, commentsMax: cMax,
                         hotMin: hMin, hotMax: hMax,
@@ -41792,14 +41976,39 @@ ${lengthRule}
             return block;
         }
 
-        // 汇编对方自己的论坛主页公开信息（不包含对方历史发帖，避免上下文膨胀）
-        function buildPeerSelfProfileBlock(peerId, rec) {
-            const postCount = (qt.data.posts || []).filter(p => p.authorId === peerId).length;
+        // 汇编对方自己的论坛主页公开信息 + 自己最新发布的 1 条帖子与近期评论（NPC 与角色私信通用）
+        function buildPeerSelfProfileBlock(peerId, rec, includeLatestPost = true) {
+            const peerPosts = (qt.data.posts || [])
+                .filter(p => p.authorId === peerId)
+                .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+            let latestPostSection = '';
+            if (includeLatestPost) {
+                if (peerPosts.length > 0) {
+                    const lp = peerPosts[0];
+                    const pName = qt.data.profile.name || '用户';
+                    const tagStr = (lp.tags || []).length > 0 ? `｜话题：${lp.tags.map(t => '#' + t).join(' ')}` : '';
+                    const cmtLines = [];
+                    (lp.comments || []).slice(-8).forEach(c => {
+                        const cName = c.authorId === 'self' ? pName : getAuthorProfileRecord(c.authorId, { name: c.authorName, isChar: c.isChar }).name;
+                        cmtLines.push(`  - ${cName}：${c.text}`);
+                        (c.replies || []).slice(-4).forEach(r => {
+                            const rName = r.authorId === 'self' ? pName : getAuthorProfileRecord(r.authorId, { name: r.authorName, isChar: r.isChar }).name;
+                            const toPart = r.replyToName ? ` 回复 @${r.replyToName}` : '';
+                            cmtLines.push(`    ↳ ${rName}${toPart}：${r.text}`);
+                        });
+                    });
+                    latestPostSection = `\n- 你最新发布的 1 条帖子（如对方提及你发过的内容，请准确呼应）：\n  ${lp.title ? `《${lp.title}》` : ''}[${lp.category || '日常'}] ${lp.content}${tagStr}（赞 ${lp.likes || 0}）${cmtLines.length > 0 ? '\n  该帖近期评论：\n' + cmtLines.join('\n') : '\n  该帖评论：暂无'}`;
+                } else {
+                    latestPostSection = '\n- 你最新发布的帖子：暂无（你尚未在论坛发过帖子，请勿凭空编造自己发过帖）';
+                }
+            }
+
             return `【你自己在清谈论坛的主页资料】：
 - 你的论坛昵称：${rec.name}
 - 你的账号：${rec.handle}
 - 你的个人签名：${rec.bio || '无'}
-- 你的关注数：${rec.following}｜你的粉丝数：${rec.followers}｜你已发帖数：${postCount}`;
+- 你的关注数：${rec.following}｜你的粉丝数：${rec.followers}｜你已发帖数：${peerPosts.length}${latestPostSection}`;
         }
 
         async function callQingtanLlm(systemPrompt, userPrompt, minTok = 2048) {
@@ -42100,7 +42309,7 @@ ${lengthRule}
                 : '';
 
             const imgHtml = post.image && !post.image.startsWith('[DB_REF]:')
-                ? `<img src="${post.image}" loading="lazy" class="qt-post-img" onclick="event.stopPropagation(); if(window.openDossierImageLightboxByUrl) openDossierImageLightboxByUrl('${post.image}');">`
+                ? `<img src="${post.image}" loading="lazy" class="qt-post-img" onclick="openQingtanPostImageLightbox('${safeId}', event)">`
                 : '';
 
             const authorClickAttr = isSelf
@@ -42781,7 +42990,7 @@ ${focusPrompt}
 - 完整深度人设准则：
 ${ch.desc || '保持自然鲜明的人物性格与说话方式。'}`;
 
-            const peerProfileBlock = buildPeerSelfProfileBlock(charId, rec);
+            const peerProfileBlock = buildPeerSelfProfileBlock(charId, rec, false);
             const maskBondBlock = effMask
                 ? `\n【与你朝夕相处的对象（用户）真实面具设定】：\n- 称谓：${effMask.name}\n- 设定：${effMask.desc || '无额外设定'}`
                 : '';
@@ -43197,16 +43406,75 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
             if (btn) btn.innerText = '续评中...';
 
             const count = pickRangeCount(qt.data.settings.commentsMin, qt.data.settings.commentsMax);
-            const ctx = buildForumWorldAndCharsPrompt(true);
-            const joinedIds = qt.data.settings.joinedCharIds || [];
+            const joinedIds = (qt.data.settings.joinedCharIds || []).filter(cid => (characterList || []).some(c => c.id === cid));
+            const isAcquaintancePost = post.authorId === 'self' || Boolean(post.isChar) || (characterList || []).some(c => c.id === post.authorId);
+
+            // 识别已在这条楼中楼里参与互动的角色（让他们可以顺理成章继续回复）
+            const threadCharIds = new Set();
+            if (parent.isChar && (characterList || []).some(c => c.id === parent.authorId)) {
+                threadCharIds.add(parent.authorId);
+            }
+            (parent.replies || []).forEach(r => {
+                if (r.isChar && (characterList || []).some(c => c.id === r.authorId)) {
+                    threadCharIds.add(r.authorId);
+                }
+            });
+
+            let allowedCharIds = [];
+            let allowNewCharInThread = false;
+            let forbiddenNames = [];
+
+            if (isAcquaintancePost) {
+                // 我的帖子 & 角色的帖子：不受偶遇概率限制，帖子作者本人与已入驻角色皆可随性自然参与
+                const pool = new Set(joinedIds);
+                if (post.authorId !== 'self' && (characterList || []).some(c => c.id === post.authorId)) {
+                    pool.add(post.authorId);
+                }
+                threadCharIds.forEach(cid => pool.add(cid));
+                allowedCharIds = Array.from(pool);
+            } else {
+                // 陌生路人帖：无关新角色严格走评论区概率滑块，已在场角色可自然续聊
+                const charCmtChance = Number.isFinite(Number(qt.data.settings.charCommentChance))
+                    ? Math.max(0, Math.min(60, parseInt(qt.data.settings.charCommentChance, 10)))
+                    : 20;
+                const externalJoinedIds = joinedIds.filter(cid => !threadCharIds.has(cid));
+                allowNewCharInThread = externalJoinedIds.length > 0 && (Math.random() * 100 < charCmtChance);
+                allowedCharIds = allowNewCharInThread ? joinedIds : Array.from(threadCharIds);
+                forbiddenNames = joinedIds
+                    .filter(cid => !allowedCharIds.includes(cid))
+                    .map(cid => getAuthorProfileRecord(cid).name)
+                    .filter(Boolean);
+            }
+
+            const ctx = buildForumWorldAndCharsPrompt(false);
+            const allowedCharDesc = allowedCharIds.map(cid => {
+                const ch = (characterList || []).find(c => c.id === cid);
+                const r = getAuthorProfileRecord(cid);
+                return `- 角色ID: ${cid} | 称谓: ${r.name} | 设定: ${(ch?.desc || ch?.brief || '性格鲜明').slice(0, 160)}`;
+            }).join('\n');
+
             const parentName = parent.authorId === 'self' ? qt.data.profile.name : getAuthorProfileRecord(parent.authorId, { name: parent.authorName, isChar: parent.isChar }).name;
             const threadHistory = [
                 `[层主 ${parentName}]：${parent.text}`,
                 ...(parent.replies || []).map(r => `- ${r.authorId === 'self' ? qt.data.profile.name : r.authorName} 回复 @${r.replyToName || parentName}：${r.text}`)
             ].join('\n');
 
-            const sys = `你是「清谈」社交论坛的楼中楼评论互动生成器。严格只输出合法 JSON 数组。\n${ctx.worldBlock}\n${ctx.charsBlock}\n${ctx.userBlock}`;
-            const user = `下面是一篇帖子的某条评论及其楼中楼对话，请你接着往后自然续写 ${count} 条楼中楼回复（评论者、原帖作者、已入驻角色和围观网友可以互相回复、接梗、反驳或回应用户刚才说的话，像真实的评论区盖楼一样）。
+            let roleRule = '';
+            if (isAcquaintancePost) {
+                roleRule = allowedCharIds.length > 0
+                    ? `【回复人群说明】：这是熟人圈帖子，层主、原帖作者、普通网友与上述角色都可以按真实性格与语境自然接话或互动；不必强行让角色都出来说话，顺其自然即可（若角色发言请填其精确 charId 与 isChar: true）。`
+                    : `【回复人群说明】：由层主、原帖作者与普通网友自然盖楼互动。`;
+            } else if (allowedCharIds.length === 0) {
+                roleRule = `【回复人群禁令】：这是陌生路人帖，本批楼中楼回复【必须 100% 由层主与形形色色的普通网友完成】，严禁任何已入驻角色插话（isChar 一律为 false，charId 一律留空${forbiddenNames.length > 0 ? `，严禁使用 ${forbiddenNames.join('、')}` : ''}）。`;
+            } else if (!allowNewCharInThread) {
+                roleRule = `【回复人群规制】：本楼中已在场的角色可自然接着回复（填其精确 charId 与 isChar: true），其余回复必须是普通网友；严禁其他未在场的已入驻角色突然插话${forbiddenNames.length > 0 ? `（严禁出现 ${forbiddenNames.join('、')}）` : ''}。`;
+            } else {
+                roleRule = `【回复人群规制】：以层主与普通网友互动为主，除已在场角色外，本批【最多只允许 1 位】新的已入驻角色偶尔插话（填其精确 charId 与 isChar: true）。`;
+            }
+
+            const sys = `你是「清谈」社交论坛的楼中楼评论互动生成器。严格只输出合法 JSON 数组。\n${ctx.worldBlock}\n${allowedCharDesc ? `【可参与互动的熟识角色】：\n${allowedCharDesc}\n` : ''}${ctx.userBlock}`;
+            const user = `下面是一篇帖子的某条评论及其楼中楼对话，请你接着往后自然续写 ${count} 条楼中楼回复（像真实的评论区盖楼一样接梗、讨论或回应用户刚才说的话）。
+${roleRule}
 【原帖作者】：${post.authorId === 'self' ? qt.data.profile.name : post.authorName}
 【原帖正文】：${post.title ? post.title + ' - ' : ''}${post.content}
 【当前楼中楼记录】：
@@ -43222,24 +43490,41 @@ ${threadHistory}
 
                 if (!Array.isArray(parent.replies)) parent.replies = [];
                 const now = Date.now();
+                let newExternalCharIdUsed = null;
+
                 arr.forEach((item, idx) => {
                     if (!item || !item.text) return;
                     let matchedChar = null;
                     if (item.isChar || item.charId) {
-                        matchedChar = (characterList || []).find(c =>
-                            joinedIds.includes(c.id) && (c.id === item.charId || getCharNameById(c.id) === item.authorName)
+                        const cand = (characterList || []).find(c =>
+                            allowedCharIds.includes(c.id) &&
+                            (c.id === item.charId || getCharNameById(c.id) === item.authorName || getAuthorProfileRecord(c.id).name === item.authorName)
                         );
+                        if (cand) {
+                            if (isAcquaintancePost || threadCharIds.has(cand.id)) {
+                                matchedChar = cand;
+                            } else if (allowNewCharInThread && (!newExternalCharIdUsed || newExternalCharIdUsed === cand.id)) {
+                                matchedChar = cand;
+                                newExternalCharIdUsed = cand.id;
+                            }
+                        }
                     }
+
+                    let finalName = matchedChar ? getAuthorProfileRecord(matchedChar.id).name : String(item.authorName || '围观网友').trim();
+                    if (!matchedChar && forbiddenNames.includes(finalName)) {
+                        finalName = `围观坛友${String(idx + 1).padStart(2, '0')}`;
+                    }
+
                     let authorId = matchedChar ? matchedChar.id : '';
                     if (!authorId) {
-                        if (item.authorName === parentName && parent.authorId !== 'self') authorId = parent.authorId;
-                        else if (item.authorName === post.authorName && post.authorId !== 'self') authorId = post.authorId;
+                        if (finalName === parentName && parent.authorId !== 'self') authorId = parent.authorId;
+                        else if (finalName === post.authorName && post.authorId !== 'self' && !post.isChar) authorId = post.authorId;
                         else authorId = `net_r_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
                     }
                     parent.replies.push({
                         id: `qr_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
                         authorId,
-                        authorName: matchedChar ? getCharNameById(matchedChar.id) : String(item.authorName || '围观网友').trim(),
+                        authorName: finalName,
                         isChar: Boolean(matchedChar),
                         replyToName: String(item.replyToName || parentName).replace(/^@/, '').trim(),
                         text: String(item.text).trim(),
@@ -43267,19 +43552,60 @@ ${threadHistory}
             if (btn) btn.innerText = '生成中...';
 
             const cmtCount = pickRangeCount(qt.data.settings.commentsMin, qt.data.settings.commentsMax);
-            const ctx = buildForumWorldAndCharsPrompt(true);
-            const joinedIds = qt.data.settings.joinedCharIds || [];
+            const joinedIds = (qt.data.settings.joinedCharIds || []).filter(cid => (characterList || []).some(c => c.id === cid));
+            const isAcquaintancePost = post.authorId === 'self' || Boolean(post.isChar) || (characterList || []).some(c => c.id === post.authorId);
+
+            let allowCharInBatch = false;
+            let allowedCharIds = [];
+            let forbiddenCharNames = [];
+
+            if (isAcquaintancePost) {
+                // 我的帖子 & 角色的帖子：不限角色现身，也不强求角色必须评论，顺其自然
+                const pool = new Set(joinedIds);
+                if (post.authorId !== 'self' && (characterList || []).some(c => c.id === post.authorId)) {
+                    pool.add(post.authorId);
+                }
+                allowedCharIds = Array.from(pool);
+                allowCharInBatch = allowedCharIds.length > 0;
+            } else {
+                // 陌生路人帖：按设置里的低概率偶遇至多 1 位角色
+                const charCmtChance = Number.isFinite(Number(qt.data.settings.charCommentChance))
+                    ? Math.max(0, Math.min(60, parseInt(qt.data.settings.charCommentChance, 10)))
+                    : 20;
+                allowCharInBatch = joinedIds.length > 0 && (Math.random() * 100 < charCmtChance);
+                allowedCharIds = allowCharInBatch ? joinedIds : [];
+                forbiddenCharNames = allowCharInBatch ? [] : joinedIds.map(cid => getAuthorProfileRecord(cid).name).filter(Boolean);
+            }
+
+            const ctx = buildForumWorldAndCharsPrompt(false);
+            const allowedCharDesc = allowedCharIds.map(cid => {
+                const ch = (characterList || []).find(c => c.id === cid);
+                const r = getAuthorProfileRecord(cid);
+                return `- 角色ID: ${cid} | 称谓: ${r.name} | 设定: ${(ch?.desc || ch?.brief || '性格鲜明').slice(0, 160)}`;
+            }).join('\n');
+
             const existingList = (post.comments || []).slice(-12);
             const existingDesc = existingList.map(c =>
                 `- [ID:${c.id}] ${c.authorId === 'self' ? qt.data.profile.name : c.authorName}：${c.text}`
             ).join('\n');
             const postAuthorLabel = post.authorId === 'self' ? `${qt.data.profile.name}（用户本人）` : post.authorName;
 
-            const sys = `你是「清谈」社交论坛的真实评论区生成器。严格只输出合法 JSON 数组。\n${ctx.worldBlock}\n${ctx.charsBlock}\n${ctx.userBlock}`;
+            let charRuleLine = '';
+            if (isAcquaintancePost) {
+                charRuleLine = allowCharInBatch
+                    ? `2. 【评论人群说明】：这是熟人圈发布的帖子，普通网友与上述熟识角色（及原帖作者回复评论）都可正常留言互动；无需刻意凑人数，按真实性格与话题相关度自然决定谁会来评论（若角色发言请填其精确 charId 与 isChar: true）。`
+                    : `2. 【评论人群说明】：由普通论坛网友自然留言互动。`;
+            } else if (allowCharInBatch) {
+                charRuleLine = `2. 【评论人群比例】：这是陌生路人帖，必须以普通论坛网友为主体！这 ${cmtCount} 条里【最多只允许 1 位】已入驻角色偶遇留言（填其精确 charId 与 isChar: true；若不合语境也可全部由网友评论），其余必须全部是不同网名的普通网友。`;
+            } else {
+                charRuleLine = `2. 【评论人群禁令】：这是陌生路人帖，本批全部 ${cmtCount} 条评论【必须 100% 由普通论坛网友发出】，严禁任何已入驻角色留言（isChar 一律为 false，charId 一律留空${forbiddenCharNames.length > 0 ? `，且评论人绝不可使用 ${forbiddenCharNames.join('、')}` : ''}）。`;
+            }
+
+            const sys = `你是「清谈」社交论坛的真实评论区生成器。严格只输出合法 JSON 数组。\n${ctx.worldBlock}\n${allowedCharDesc ? `【可参与互动的熟识角色】：\n${allowedCharDesc}\n` : ''}${ctx.userBlock}`;
             const user = `请为下面这篇帖子生成 ${cmtCount} 条真实生动、有活人感的评论。
 要求：
 1. 评论之间可以互相回复（如果某条是回复已有评论，填写其精确 parentCommentId 和 replyToName；也可以新开一层后直接用 replyToNewIndex 指向本数组中更早某条评论的下标 0,1... 实现楼中楼互评）。
-2. 若帖子适合已入驻角色互动，请自然安排 1~2 位已入驻角色留言或互评（填其精确 charId 与 isChar: true）。
+${charRuleLine}
 【帖子作者】：${postAuthorLabel}
 【标题】：${post.title || '无'}
 【正文】：${post.content}
@@ -43297,17 +43623,32 @@ ${existingDesc ? `【已有评论列表】：\n${existingDesc}` : ''}
                 if (!Array.isArray(post.comments)) post.comments = [];
                 const now = Date.now();
                 const batchCreatedTopRefs = [];
+                let charCommentCountInBatch = 0;
 
                 arr.forEach((item, idx) => {
                     if (!item || !item.text) { batchCreatedTopRefs.push(null); return; }
                     let matchedChar = null;
-                    if (item.isChar || item.charId) {
+                    const withinLimit = isAcquaintancePost || (allowCharInBatch && charCommentCountInBatch < 1);
+                    if (withinLimit && (item.isChar || item.charId)) {
                         matchedChar = (characterList || []).find(c =>
-                            joinedIds.includes(c.id) && (c.id === item.charId || getCharNameById(c.id) === item.authorName)
+                            allowedCharIds.includes(c.id) &&
+                            (c.id === item.charId || getCharNameById(c.id) === item.authorName || getAuthorProfileRecord(c.id).name === item.authorName)
                         );
                     }
-                    const authorId = matchedChar ? matchedChar.id : `net_c_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
-                    const authorName = matchedChar ? getCharNameById(matchedChar.id) : String(item.authorName || '路过网友').trim();
+
+                    let authorName = '';
+                    let authorId = '';
+                    if (matchedChar) {
+                        charCommentCountInBatch++;
+                        authorId = matchedChar.id;
+                        authorName = getAuthorProfileRecord(matchedChar.id).name;
+                    } else {
+                        authorId = `net_c_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
+                        authorName = String(item.authorName || '路过网友').trim();
+                        if (forbiddenCharNames.includes(authorName)) {
+                            authorName = `路过坛友${String(idx + 1).padStart(2, '0')}`;
+                        }
+                    }
 
                     let targetParent = null;
                     if (item.parentCommentId) {
@@ -43345,6 +43686,13 @@ ${existingDesc ? `【已有评论列表】：\n${existingDesc}` : ''}
                     }
                 });
 
+                // 生成评论时同步为帖子本体自然增长点赞数（参考本批评论量与粉丝基数）
+                const cmtLikeGain = Math.max(arr.length, Math.floor(arr.length * (1.8 + Math.random() * 2.4)));
+                const fanBonus = post.authorId === 'self'
+                    ? Math.floor(Math.min(120, (Number(qt.data.profile.followers) || 0) * (0.02 + Math.random() * 0.05)))
+                    : Math.floor(Math.random() * 12);
+                post.likes = (Number(post.likes) || 0) + cmtLikeGain + fanBonus;
+
                 await saveQingtanData();
                 renderQingtanPostDetail();
                 const sc = document.getElementById('qt-detail-scroll');
@@ -43354,6 +43702,14 @@ ${existingDesc ? `【已有评论列表】：\n${existingDesc}` : ''}
             } finally {
                 setQingtanLoading(false);
                 if (btn) btn.innerText = oldTxt || '✦ 生成评论';
+            }
+        };
+        window.openQingtanPostImageLightbox = function(postId, e) {
+            if (e) e.stopPropagation();
+            const post = (qt.data.posts || []).find(p => p.id === postId);
+            if (!post || !post.image || post.image.startsWith('[DB_REF]:')) return;
+            if (typeof window.openDossierImageLightboxByUrl === 'function') {
+                window.openDossierImageLightboxByUrl(post.image);
             }
         };
 
@@ -44111,6 +44467,12 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             if (badge) badge.innerText = pct === 0 ? '0% (纯网友)' : `${pct}%`;
         };
 
+        window.updateQingtanCharCommentChanceLabel = function(val) {
+            const pct = Math.max(0, Math.min(60, parseInt(val, 10) || 0));
+            const badge = document.getElementById('qt-val-char-cmt-chance');
+            if (badge) badge.innerText = pct === 0 ? '0% (纯网友)' : `${pct}%`;
+        };
+
         function syncQingtanRealNameSwitchUI(isOn) {
             const sw = document.getElementById('qt-cfg-realname-switch');
             const tip = document.getElementById('qt-cfg-realname-tip');
@@ -44139,6 +44501,11 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             const charChanceVal = Number.isFinite(Number(s.charPostChance)) ? s.charPostChance : 20;
             if (charChanceSlider) charChanceSlider.value = charChanceVal;
             updateQingtanCharChanceLabel(charChanceVal);
+
+            const charCmtSlider = document.getElementById('qt-cfg-char-comment-chance');
+            const charCmtVal = Number.isFinite(Number(s.charCommentChance)) ? s.charCommentChance : 20;
+            if (charCmtSlider) charCmtSlider.value = charCmtVal;
+            updateQingtanCharCommentChanceLabel(charCmtVal);
 
             document.getElementById('qt-cfg-posts-min').value = s.postsMin || 2;
             document.getElementById('qt-cfg-posts-max').value = s.postsMax || 5;
@@ -44263,11 +44630,13 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
 
             const realNameVerified = Boolean(document.getElementById('qt-cfg-realname-switch')?.classList.contains('active'));
             const charPostChance = Math.max(0, Math.min(60, parseInt(document.getElementById('qt-cfg-char-post-chance')?.value, 10) || 0));
+            const charCommentChance = Math.max(0, Math.min(60, parseInt(document.getElementById('qt-cfg-char-comment-chance')?.value, 10) || 0));
             qt.data.settings = {
                 worldbookIds: [...draftWbIds],
                 joinedCharIds: [...draftCharIds],
                 realNameVerified,
                 charPostChance,
+                charCommentChance,
                 postsMin: pMin, postsMax: pMax,
                 commentsMin: cMin, commentsMax: cMax,
                 hotMin: hMin, hotMax: hMax,
@@ -44293,8 +44662,9 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             closeQingtanSettingsView();
             refreshAllActiveQingtanViews();
         };
-        // ================= 13. 分享帖子至角色单聊（完整传递帖子与全部评论给单聊 AI） =================
+        // ================= 13. 分享帖子至单聊 / 群聊（完整传递帖文与全部评论给 AI） =================
         let pendingSharePostId = null;
+        let activeShareTab = 'single';
 
         function buildFullPostDigestText(snapshot, shareNote = '') {
             const cmtList = Array.isArray(snapshot.comments) ? snapshot.comments : [];
@@ -44323,6 +44693,78 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             return lines.join('\n');
         }
 
+        function buildSharedPostSnapshot(post) {
+            const isSelf = post.authorId === 'self';
+            const authorRec = !isSelf ? getAuthorProfileRecord(post.authorId, { name: post.authorName, handle: post.authorHandle, isChar: post.isChar }) : null;
+            const authorName = isSelf ? qt.data.profile.name : authorRec.name;
+            const authorHandle = isSelf ? qt.data.profile.handle : authorRec.handle;
+
+            const clonedComments = (post.comments || []).map(c => ({
+                id: c.id,
+                authorName: c.authorId === 'self' ? qt.data.profile.name : getAuthorProfileRecord(c.authorId, { name: c.authorName, isChar: c.isChar }).name,
+                isChar: Boolean(c.isChar),
+                text: c.text || '',
+                createdAt: c.createdAt,
+                replies: (c.replies || []).map(r => ({
+                    id: r.id,
+                    authorName: r.authorId === 'self' ? qt.data.profile.name : getAuthorProfileRecord(r.authorId, { name: r.authorName, isChar: r.isChar }).name,
+                    isChar: Boolean(r.isChar),
+                    replyToName: r.replyToName || '',
+                    text: r.text || '',
+                    createdAt: r.createdAt
+                }))
+            }));
+
+            return {
+                id: post.id,
+                authorId: post.authorId,
+                authorName,
+                authorHandle,
+                isChar: Boolean(post.isChar),
+                category: post.category || '清谈',
+                title: post.title || '',
+                content: post.content || '',
+                image: post.image && !post.image.startsWith('[DB_REF]:') ? post.image : '',
+                tags: Array.isArray(post.tags) ? [...post.tags] : [],
+                likes: post.likes || 0,
+                comments: clonedComments
+            };
+        }
+
+        function buildShareCardInnerHtml(msg, sourceType) {
+            const s = msg.postSnapshot;
+            const totalCmts = (s.comments || []).reduce((acc, c) => acc + 1 + (Array.isArray(c.replies) ? c.replies.length : 0), 0);
+            const safeMid = escQt(msg.id);
+            const thumbHtml = (s.image && !s.image.startsWith('[DB_REF]:')) ? `<img src="${s.image}" class="qt-chat-share-thumb" alt="">` : '';
+            const noteHtml = msg.shareNote ? `<div class="qt-chat-share-note">${escQt(msg.shareNote)}</div>` : '';
+            return `
+                <div class="qt-chat-share-card" onclick="openSharedForumPostViewer('${safeMid}', event, '${sourceType}')">
+                    <div class="qt-chat-share-top">
+                        <span>清谈分享 · ${escQt(s.category || '清谈')}</span>
+                        <span>@${escQt(s.authorName)}</span>
+                    </div>
+                    ${s.title ? `<div class="qt-chat-share-title">${escQt(s.title)}</div>` : ''}
+                    ${s.content ? `<div class="qt-chat-share-excerpt">${escQt(s.content)}</div>` : ''}
+                    ${thumbHtml}
+                    <div class="qt-chat-share-foot">
+                        <span>♥ ${s.likes || 0} · 评 ${totalCmts}</span>
+                        <span>展阅全帖 ↗</span>
+                    </div>
+                </div>
+                ${noteHtml}
+            `;
+        }
+
+        window.switchQingtanShareTab = function(tab) {
+            activeShareTab = tab === 'group' ? 'group' : 'single';
+            document.getElementById('qt-share-tab-single')?.classList.toggle('active', activeShareTab === 'single');
+            document.getElementById('qt-share-tab-group')?.classList.toggle('active', activeShareTab === 'group');
+            const singleWrap = document.getElementById('qt-share-single-wrap');
+            const groupWrap = document.getElementById('qt-share-group-wrap');
+            if (singleWrap) singleWrap.style.display = activeShareTab === 'single' ? 'flex' : 'none';
+            if (groupWrap) groupWrap.style.display = activeShareTab === 'group' ? 'flex' : 'none';
+        };
+
         window.openQingtanShareModal = function(postId, e) {
             if (e) e.stopPropagation();
             const post = qt.data.posts.find(p => p.id === postId);
@@ -44337,17 +44779,18 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
 
             const prevBox = document.getElementById('qt-share-preview-box');
             if (prevBox) {
-                prevBox.innerText = `${post.title ? `《${post.title}》\n` : ''}${authorName}：${(post.content || '').slice(0, 68)}${(post.content || '').length > 68 ? '…' : ''}\n（将连同全部 ${totalCmts} 条评论一并分享给对方）`;
+                prevBox.innerText = `${post.title ? `《${post.title}》\n` : ''}${authorName}：${(post.content || '').slice(0, 68)}${(post.content || '').length > 68 ? '…' : ''}\n（将连同全部 ${totalCmts} 条评论一并分享）`;
             }
             const noteInp = document.getElementById('qt-share-note-input');
             if (noteInp) noteInp.value = '';
 
-            const host = document.getElementById('qt-share-char-list');
-            if (host) {
-                host.innerHTML = '';
+            // 1. 渲染单聊角色列表
+            const charHost = document.getElementById('qt-share-char-list');
+            if (charHost) {
+                charHost.innerHTML = '';
                 const chars = Array.isArray(characterList) ? characterList : [];
                 if (chars.length === 0) {
-                    host.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">暂无可分享的角色档案</div>`;
+                    charHost.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">暂无可分享的角色档案</div>`;
                 } else {
                     chars.forEach(c => {
                         const cName = getCharNameById(c.id);
@@ -44362,11 +44805,41 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                             <button type="button" class="qt-text-btn primary">分享给 TA</button>
                         `;
                         row.onclick = () => confirmSharePostToChar(c.id);
-                        host.appendChild(row);
+                        charHost.appendChild(row);
                     });
                 }
             }
 
+            // 2. 渲染聚落群聊列表
+            const grpHost = document.getElementById('qt-share-group-list');
+            if (grpHost) {
+                grpHost.innerHTML = '';
+                const groups = window.__DossierGroupBridge?.getAllGroups?.() || [];
+                if (groups.length === 0) {
+                    grpHost.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">暂无聚落群聊，可先在讯息名册启立群聊</div>`;
+                } else {
+                    groups.forEach(g => {
+                        const memberCnt = (g.memberIds || []).length + 1;
+                        const row = document.createElement('div');
+                        row.className = 'grp-member-row';
+                        row.style.cursor = 'pointer';
+                        row.innerHTML = `
+                            <div class="grp-member-left">
+                                ${renderAvatarMarkup('', g.name || '群', 32)}
+                                <div class="grp-member-info">
+                                    <span style="font-family:var(--font-sans); font-size:10px; font-weight:700;">${escQt(g.name || '聚落会商')}</span>
+                                    <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);">共 ${memberCnt} 位成员</span>
+                                </div>
+                            </div>
+                            <button type="button" class="qt-text-btn primary">分享进群</button>
+                        `;
+                        row.onclick = () => confirmSharePostToGroup(g.id);
+                        grpHost.appendChild(row);
+                    });
+                }
+            }
+
+            switchQingtanShareTab('single');
             document.getElementById('qt-share-modal')?.classList.add('active');
         };
 
@@ -44384,45 +44857,10 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             const post = qt.data.posts.find(p => p.id === pendingSharePostId);
             if (!post) return;
 
-            const isSelf = post.authorId === 'self';
-            const authorRec = !isSelf ? getAuthorProfileRecord(post.authorId, { name: post.authorName, handle: post.authorHandle, isChar: post.isChar }) : null;
-            const authorName = isSelf ? qt.data.profile.name : authorRec.name;
-            const authorHandle = isSelf ? qt.data.profile.handle : authorRec.handle;
             const shareNote = (document.getElementById('qt-share-note-input')?.value || '').trim();
-
-            // 完整快照：保留帖子全部正文、配图及所有评论与楼中楼回复
-            const clonedComments = (post.comments || []).map(c => ({
-                id: c.id,
-                authorName: c.authorId === 'self' ? qt.data.profile.name : getAuthorProfileRecord(c.authorId, { name: c.authorName, isChar: c.isChar }).name,
-                isChar: Boolean(c.isChar),
-                text: c.text || '',
-                createdAt: c.createdAt,
-                replies: (c.replies || []).map(r => ({
-                    id: r.id,
-                    authorName: r.authorId === 'self' ? qt.data.profile.name : getAuthorProfileRecord(r.authorId, { name: r.authorName, isChar: r.isChar }).name,
-                    isChar: Boolean(r.isChar),
-                    replyToName: r.replyToName || '',
-                    text: r.text || '',
-                    createdAt: r.createdAt
-                }))
-            }));
-
-            const snapshot = {
-                id: post.id,
-                authorId: post.authorId,
-                authorName,
-                authorHandle,
-                isChar: Boolean(post.isChar),
-                category: post.category || '清谈',
-                title: post.title || '',
-                content: post.content || '',
-                image: post.image && !post.image.startsWith('[DB_REF]:') ? post.image : '',
-                tags: Array.isArray(post.tags) ? [...post.tags] : [],
-                likes: post.likes || 0,
-                comments: clonedComments
-            };
-
+            const snapshot = buildSharedPostSnapshot(post);
             const fullTextForLlm = buildFullPostDigestText(snapshot, shareNote);
+
             if (!chatHistories[charId]) chatHistories[charId] = [];
             chatHistories[charId].push({
                 id: 'fshare_' + Date.now(),
@@ -44446,12 +44884,65 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             }
         };
 
-        // 在单聊中轻触分享卡片，完整展阅帖文与全部评论
-        window.openSharedForumPostViewer = function(msgId, e) {
+        window.confirmSharePostToGroup = function(groupId) {
+            if (!groupId || !pendingSharePostId) return;
+            const grp = window.__DossierGroupBridge?.getGroupInfoById?.(groupId);
+            if (!grp) return;
+            if (grp.selfKicked) {
+                alert('您当前已被移出该群聊，重新入群后方可分享帖文。');
+                return;
+            }
+            if (Array.isArray(grp.mutedIds) && grp.mutedIds.includes('self')) {
+                alert('您当前在该群正处于禁言状态，暂不可分享帖文。');
+                return;
+            }
+
+            const post = qt.data.posts.find(p => p.id === pendingSharePostId);
+            if (!post) return;
+
+            const shareNote = (document.getElementById('qt-share-note-input')?.value || '').trim();
+            const snapshot = buildSharedPostSnapshot(post);
+            const fullTextForLlm = buildFullPostDigestText(snapshot, shareNote);
+            const activeP = typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(null) : null;
+
+            const ok = window.__DossierGroupBridge?.appendMessageToGroup?.(groupId, {
+                id: 'gfshare_' + Date.now(),
+                role: 'self',
+                senderId: 'self',
+                senderName: activeP ? activeP.name : '我',
+                type: 'forum_post',
+                text: fullTextForLlm,
+                shareNote,
+                postSnapshot: snapshot,
+                timestamp: Date.now()
+            });
+            if (!ok) return;
+
+            const gName = grp.name || '聚落会商';
+            closeQingtanShareModal();
+
+            if (confirm(`已将此帖（含全部评论）分享至群聊「${gName}」。\n是否立即前往群聊窗口？`)) {
+                closeQingtanForum();
+                openGroupChamber(groupId);
+            }
+        };
+
+        // 在单聊或群聊中轻触分享卡片，完整展阅帖文与全部评论
+        window.openSharedForumPostViewer = function(msgId, e, sourceType = 'single') {
             if (e) e.stopPropagation();
-            if (typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode) return;
-            if (!currentChatCharId) return;
-            const msg = (chatHistories[currentChatCharId] || []).find(m => m.id === msgId);
+            if (sourceType === 'group') {
+                if (document.getElementById('view-group-chamber')?.classList.contains('batch-mode')) return;
+            } else {
+                if (typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode) return;
+            }
+
+            let msg = null;
+            if (sourceType === 'group') {
+                const gList = window.__DossierGroupBridge?.getCurrentGroupMessages?.() || [];
+                msg = gList.find(m => m.id === msgId);
+            } else if (currentChatCharId) {
+                msg = (chatHistories[currentChatCharId] || []).find(m => m.id === msgId);
+            }
             if (!msg || !msg.postSnapshot) return;
 
             const s = msg.postSnapshot;
@@ -44486,7 +44977,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                     </div>
                     ${s.title ? `<div class="qt-post-title">${escQt(s.title)}</div>` : ''}
                     <div class="qt-post-body">${escQt(s.content || '')}</div>
-                    ${s.image ? `<img src="${s.image}" class="qt-post-img">` : ''}
+                    ${(s.image && !s.image.startsWith('[DB_REF]:')) ? `<img src="${s.image}" class="qt-post-img">` : ''}
                     ${(s.tags || []).length > 0 ? `<div class="qt-tag-row">${s.tags.map(t => `<span class="qt-topic-tag">#${escQt(t)}</span>`).join('')}</div>` : ''}
                 </div>
                 <div class="qt-compose-card" style="gap:4px;">
@@ -44503,7 +44994,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             document.getElementById('qt-shared-post-viewer')?.classList.remove('active');
         };
 
-        // 无侵入挂钩单聊渲染：把 type === 'forum_post' 渲染为纯悬浮 ins 分享卡片（彻底去掉外层气泡）
+        // 无侵入挂钩单聊渲染：把 type === 'forum_post' 渲染为纯悬浮 ins 分享卡片
         if (typeof renderChatStream === 'function' && !renderChatStream.__withForumShareCard) {
             const _prevRenderChatForShare = renderChatStream;
             renderChatStream = function(...args) {
@@ -44516,38 +45007,60 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                     const payloadEl = document.getElementById(`payload-${msg.id}`);
                     if (!payloadEl) return;
                     if (rowEl) rowEl.classList.add('is-forum-share');
-
-                    const s = msg.postSnapshot;
-                    const totalCmts = (s.comments || []).reduce((acc, c) => acc + 1 + (Array.isArray(c.replies) ? c.replies.length : 0), 0);
-                    const safeMid = escQt(msg.id);
-                    const thumbHtml = s.image ? `<img src="${s.image}" class="qt-chat-share-thumb" alt="">` : '';
-                    const noteHtml = msg.shareNote ? `<div class="qt-chat-share-note">${escQt(msg.shareNote)}</div>` : '';
-
-                    payloadEl.innerHTML = `
-                        <div class="qt-chat-share-card" onclick="openSharedForumPostViewer('${safeMid}', event)">
-                            <div class="qt-chat-share-top">
-                                <span>清谈分享 · ${escQt(s.category || '清谈')}</span>
-                                <span>@${escQt(s.authorName)}</span>
-                            </div>
-                            ${s.title ? `<div class="qt-chat-share-title">${escQt(s.title)}</div>` : ''}
-                            ${s.content ? `<div class="qt-chat-share-excerpt">${escQt(s.content)}</div>` : ''}
-                            ${thumbHtml}
-                            <div class="qt-chat-share-foot">
-                                <span>♥ ${s.likes || 0} · 评 ${totalCmts}</span>
-                                <span>展阅全帖 ↗</span>
-                            </div>
-                        </div>
-                        ${noteHtml}
-                    `;
+                    payloadEl.innerHTML = buildShareCardInnerHtml(msg, 'single');
                 });
                 return res;
             };
             renderChatStream.__withForumShareCard = true;
         }
 
+        // 无侵入挂钩群聊渲染：把群内 type === 'forum_post' 同样渲染为纯悬浮 ins 分享卡片
+        if (typeof window.renderGroupStream === 'function' && !window.renderGroupStream.__withForumShareCard) {
+            const _prevRenderGrpForShare = window.renderGroupStream;
+            window.renderGroupStream = function(...args) {
+                const res = _prevRenderGrpForShare.apply(this, args);
+                const list = window.__DossierGroupBridge?.getCurrentGroupMessages?.() || [];
+                list.forEach(msg => {
+                    if (!msg || msg.type !== 'forum_post' || !msg.postSnapshot) return;
+                    const rowEl = document.getElementById(`grp-row-${msg.id}`);
+                    const payloadEl = document.getElementById(`grp-payload-${msg.id}`);
+                    if (!payloadEl) return;
+                    if (rowEl) rowEl.classList.add('is-forum-share');
+                    payloadEl.innerHTML = buildShareCardInnerHtml(msg, 'group');
+                });
+                return res;
+            };
+            window.renderGroupStream.__withForumShareCard = true;
+        }
+        window.__QingtanCleanupChar = async function(charId) {
+            if (!charId) return;
+            if (!qt.hydrated) await hydrateQingtanData();
+            let changed = false;
+            if (Array.isArray(qt.data.settings.joinedCharIds) && qt.data.settings.joinedCharIds.includes(charId)) {
+                qt.data.settings.joinedCharIds = qt.data.settings.joinedCharIds.filter(id => id !== charId);
+                changed = true;
+            }
+            if (Array.isArray(qt.data.followedAuthorIds) && qt.data.followedAuthorIds.includes(charId)) {
+                qt.data.followedAuthorIds = qt.data.followedAuthorIds.filter(id => id !== charId);
+                changed = true;
+            }
+            if (changed) {
+                await saveQingtanData();
+                if (document.getElementById('view-forum')?.classList.contains('active')) {
+                    refreshAllActiveQingtanViews();
+                }
+            }
+        };
+
         if (typeof openChatFromToast === 'function' && !openChatFromToast.__withQingtanClose) {
             const _prevToast = openChatFromToast;
             openChatFromToast = function(...args) {
+                if ((typeof voiceCallState !== 'undefined' && voiceCallState.active) ||
+                    (typeof videoCallState !== 'undefined' && videoCallState.active)) {
+                    dismissGlobalMessageToast();
+                    alert('当前正在通话中，请先结束通话再前往单聊查看消息。');
+                    return;
+                }
                 closeQingtanForum();
                 return _prevToast.apply(this, args);
             };
