@@ -11204,6 +11204,922 @@
         #view-group-chamber .chat-bubble-row.target.is-forum-share .msg-text-payload {
             align-items: flex-start;
         }
+
+        /* ================= 机能美学 // 立体机甲装甲舱壁 & 零渗出白昼/暗夜双模式 ================= */
+        /* 仅声明 --tech-* 专属变量，绝不改写原全局 --ink / --glass-*，100% 保护壁纸明暗自适应 */
+        :root,
+        html[data-ui-theme="day"] {
+            --tech-wall-base: #dce1e8;
+            --tech-wall-surface: rgba(248, 250, 253, 0.86);
+            --tech-wall-surface-strong: rgba(255, 255, 255, 0.95);
+            --tech-wall-sub: #e9edf2;
+            --tech-line-soft: rgba(16, 20, 28, 0.10);
+            --tech-line-strong: rgba(16, 20, 28, 0.24);
+            --tech-ink: #12151b;
+            --tech-ink-muted: #5a6270;
+            --tech-accent-bg: #14181f;
+            --tech-accent-fg: #f6f8fb;
+            --tech-modal-mask: rgba(12, 16, 22, 0.36);
+            --tech-modal-sheet: rgba(248, 250, 253, 0.96);
+            --tech-input-bg: rgba(255, 255, 255, 0.90);
+            --tech-wall-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 1600' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3Cfilter id='dn' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.035'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='dsh' x='-10%25' y='-10%25' width='125%25' height='125%25'%3E%3CfeDropShadow dx='0' dy='14' stdDeviation='16' flood-color='%232c3647' flood-opacity='0.14'/%3E%3C/filter%3E%3ClinearGradient id='dbg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23eef1f5'/%3E%3Cstop offset='52%25' stop-color='%23dfe4ec'/%3E%3Cstop offset='100%25' stop-color='%23d0d7e2'/%3E%3C/linearGradient%3E%3ClinearGradient id='dpl' x1='0' y1='0' x2='0.85' y2='1'%3E%3Cstop offset='0%25' stop-color='%23fbfcfd'/%3E%3Cstop offset='46%25' stop-color='%23eceff4'/%3E%3Cstop offset='100%25' stop-color='%23d8dfe9'/%3E%3C/linearGradient%3E%3ClinearGradient id='dpl2' x1='0.15' y1='0' x2='0.9' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f4f6fa'/%3E%3Cstop offset='100%25' stop-color='%23d6dde7'/%3E%3C/linearGradient%3E%3ClinearGradient id='dslot' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23a6b0bf'/%3E%3Cstop offset='35%25' stop-color='%23c3ccd8'/%3E%3Cstop offset='100%25' stop-color='%23dde3ec'/%3E%3C/linearGradient%3E%3CradialGradient id='dgl' cx='16%25' cy='8%25' r='62%25'%3E%3Cstop offset='0%25' stop-color='%23ffffff' stop-opacity='0.78'/%3E%3Cstop offset='100%25' stop-color='%23ffffff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='900' height='1600' fill='url(%23dbg)'/%3E%3Crect width='900' height='1600' fill='url(%23dgl)'/%3E%3C!-- 深层钛合金内构舱缝 --%3E%3Crect x='0' y='290' width='900' height='110' fill='url(%23dslot)'/%3E%3Crect x='0' y='1110' width='900' height='125' fill='url(%23dslot)'/%3E%3Cg stroke='%238c96a6' stroke-width='1.2' opacity='0.5'%3E%3Cline x1='0' y1='328' x2='900' y2='328'/%3E%3Cline x1='0' y1='352' x2='900' y2='352'/%3E%3Cline x1='0' y1='1156' x2='900' y2='1156'/%3E%3Cline x1='0' y1='1184' x2='900' y2='1184'/%3E%3Cline x1='690' y1='290' x2='630' y2='400'/%3E%3Cline x1='730' y1='290' x2='670' y2='400'/%3E%3Cline x1='170' y1='1110' x2='230' y2='1235'/%3E%3Cline x1='210' y1='1110' x2='270' y2='1235'/%3E%3C/g%3E%3C!-- 上部大面积斜切主装甲 --%3E%3Cg filter='url(%23dsh)'%3E%3Cpolygon points='0,0 900,0 900,318 658,318 598,378 212,378 152,318 0,318' fill='url(%23dpl)'/%3E%3C/g%3E%3Cpolyline points='0,318 152,318 212,378 598,378 658,318 900,318' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Cpolyline points='0,320 151,320 211,380 599,380 659,320 900,320' fill='none' stroke='%2399a4b5' stroke-width='1.2'/%3E%3C!-- 顶部隐藏式精密压缝与散热槽 --%3E%3Cpath d='M0 198H190L248 256H900' fill='none' stroke='%23b5bfce' stroke-width='1.4'/%3E%3Cpath d='M0 200H189L247 258H900' fill='none' stroke='%23ffffff' stroke-width='1.4'/%3E%3Cg fill='%23aeb8c7'%3E%3Crect x='305' y='312' width='198' height='4' rx='1.5'/%3E%3Crect x='315' y='324' width='178' height='4' rx='1.5'/%3E%3Crect x='325' y='336' width='158' height='4' rx='1.5'/%3E%3C/g%3E%3C!-- 中段不对称精密复合主装甲 --%3E%3Cg filter='url(%23dsh)'%3E%3Cpolygon points='0,412 586,412 678,504 678,1044 586,1136 0,1136' fill='url(%23dpl)'/%3E%3C/g%3E%3Cpolyline points='0,412 586,412 678,504 678,1044 586,1136 0,1136' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3C!-- 中段右侧叠层窄甲 --%3E%3Cg filter='url(%23dsh)'%3E%3Cpolygon points='728,412 900,412 900,1136 728,1136 692,1100 692,448' fill='url(%23dpl2)'/%3E%3C/g%3E%3Cpolyline points='728,412 692,448 692,1100 728,1136' fill='none' stroke='%23ffffff' stroke-width='1.8'/%3E%3C!-- 中段内部 CNC 铣削阶梯线 --%3E%3Cpath d='M62 492H526L586 552V976L526 1036H62' fill='none' stroke='%23b6c0cf' stroke-width='1.4'/%3E%3Cpath d='M62 494H525L584 553V975L525 1034H62' fill='none' stroke='%23ffffff' stroke-width='1.4'/%3E%3Cpath d='M754 510V1035' fill='none' stroke='%23b5bfce' stroke-width='1.4'/%3E%3Cpath d='M756 510V1035' fill='none' stroke='%23ffffff' stroke-width='1.2'/%3E%3C!-- 极简高精度锁定滑槽 --%3E%3Crect x='776' y='690' width='8' height='158' rx='4' fill='%23b7c0ce'/%3E%3Crect x='777' y='692' width='6' height='54' rx='3' fill='%23eef2f7'/%3E%3C!-- 下部整块承重基座装甲 --%3E%3Cg filter='url(%23dsh)'%3E%3Cpolygon points='0,1204 348,1204 422,1278 900,1278 900,1600 0,1600' fill='url(%23dpl)'/%3E%3C/g%3E%3Cpolyline points='0,1204 348,1204 422,1278 900,1278' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Cpath d='M86 1344H814' fill='none' stroke='%23b8c2d0' stroke-width='1.3'/%3E%3Cpath d='M86 1346H814' fill='none' stroke='%23ffffff' stroke-width='1.3'/%3E%3C!-- 微型精密沉头铆点 --%3E%3Cg fill='%239aa4b5' stroke='%23ffffff' stroke-width='1.2'%3E%3Ccircle cx='58' cy='282' r='4.2'/%3E%3Ccircle cx='842' cy='282' r='4.2'/%3E%3Ccircle cx='556' cy='462' r='3.8'/%3E%3Ccircle cx='556' cy='1086' r='3.8'/%3E%3Ccircle cx='742' cy='462' r='3.8'/%3E%3Ccircle cx='742' cy='1086' r='3.8'/%3E%3Ccircle cx='58' cy='1254' r='4.2'/%3E%3Ccircle cx='842' cy='1316' r='4.2'/%3E%3C/g%3E%3C!-- 克制工业基准刻度与机身铭文 --%3E%3Cg fill='%236c7788' opacity='0.5' font-family='monospace' font-size='13' letter-spacing='3'%3E%3Ctext x='64' y='176'%3EFRAME // 09-TITANIUM%3C/text%3E%3Ctext x='654' y='1318'%3ESEC-A4%3C/text%3E%3C/g%3E%3Cg stroke='%238893a4' stroke-width='1.1' opacity='0.48'%3E%3Cline x1='64' y1='1076' x2='240' y2='1076'/%3E%3Cline x1='64' y1='1069' x2='64' y2='1083'/%3E%3Cline x1='122' y1='1072' x2='122' y2='1080'/%3E%3Cline x1='180' y1='1072' x2='180' y2='1080'/%3E%3Cline x1='240' y1='1069' x2='240' y2='1083'/%3E%3C/g%3E%3Crect width='900' height='1600' filter='url(%23dn)'/%3E%3C/svg%3E");
+            --tech-wall-bg-size: cover;
+        }
+
+        html[data-ui-theme="night"] {
+            --tech-wall-base: #07090d;
+            --tech-wall-surface: rgba(16, 19, 25, 0.88);
+            --tech-wall-surface-strong: rgba(20, 24, 31, 0.96);
+            --tech-wall-sub: #161a22;
+            --tech-line-soft: rgba(255, 255, 255, 0.11);
+            --tech-line-strong: rgba(255, 255, 255, 0.24);
+            --tech-ink: #f1f4f8;
+            --tech-ink-muted: #8b93a0;
+            --tech-accent-bg: #f1f4f8;
+            --tech-accent-fg: #0b0d10;
+            --tech-modal-mask: rgba(0, 0, 0, 0.70);
+            --tech-modal-sheet: rgba(16, 19, 25, 0.96);
+            --tech-input-bg: rgba(255, 255, 255, 0.06);
+            --tech-wall-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 1600' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3Cfilter id='nn' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.045'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='nsh' x='-10%25' y='-10%25' width='125%25' height='125%25'%3E%3CfeDropShadow dx='0' dy='16' stdDeviation='18' flood-color='%23000000' flood-opacity='0.72'/%3E%3C/filter%3E%3ClinearGradient id='nbg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230d1016'/%3E%3Cstop offset='50%25' stop-color='%23080a0e'/%3E%3Cstop offset='100%25' stop-color='%23040507'/%3E%3C/linearGradient%3E%3ClinearGradient id='npl' x1='0' y1='0' x2='0.85' y2='1'%3E%3Cstop offset='0%25' stop-color='%231d222c'/%3E%3Cstop offset='45%25' stop-color='%2313171f'/%3E%3Cstop offset='100%25' stop-color='%230b0d12'/%3E%3C/linearGradient%3E%3ClinearGradient id='npl2' x1='0.15' y1='0' x2='0.9' y2='1'%3E%3Cstop offset='0%25' stop-color='%23181c25'/%3E%3Cstop offset='100%25' stop-color='%23090b10'/%3E%3C/linearGradient%3E%3ClinearGradient id='nslot' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23020304'/%3E%3Cstop offset='45%25' stop-color='%2306080c'/%3E%3Cstop offset='100%25' stop-color='%230d1017'/%3E%3C/linearGradient%3E%3CradialGradient id='ngl' cx='16%25' cy='8%25' r='58%25'%3E%3Cstop offset='0%25' stop-color='%23b8c7de' stop-opacity='0.09'/%3E%3Cstop offset='100%25' stop-color='%23000000' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='900' height='1600' fill='url(%23nbg)'/%3E%3Crect width='900' height='1600' fill='url(%23ngl)'/%3E%3C!-- 深渊级钛黑内构舱缝 --%3E%3Crect x='0' y='290' width='900' height='110' fill='url(%23nslot)'/%3E%3Crect x='0' y='1110' width='900' height='125' fill='url(%23nslot)'/%3E%3Cg stroke='%23ffffff' stroke-width='1.1' opacity='0.06'%3E%3Cline x1='0' y1='328' x2='900' y2='328'/%3E%3Cline x1='0' y1='352' x2='900' y2='352'/%3E%3Cline x1='0' y1='1156' x2='900' y2='1156'/%3E%3Cline x1='0' y1='1184' x2='900' y2='1184'/%3E%3Cline x1='690' y1='290' x2='630' y2='400'/%3E%3Cline x1='730' y1='290' x2='670' y2='400'/%3E%3Cline x1='170' y1='1110' x2='230' y2='1235'/%3E%3Cline x1='210' y1='1110' x2='270' y2='1235'/%3E%3C/g%3E%3C!-- 上部大面积黑曜石斜切主甲 --%3E%3Cg filter='url(%23nsh)'%3E%3Cpolygon points='0,0 900,0 900,318 658,318 598,378 212,378 152,318 0,318' fill='url(%23npl)'/%3E%3C/g%3E%3Cpolyline points='0,318 152,318 212,378 598,378 658,318 900,318' fill='none' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='1.5'/%3E%3Cpath d='M0 198H190L248 256H900' fill='none' stroke='%23000000' stroke-opacity='0.65' stroke-width='1.6'/%3E%3Cpath d='M0 200H189L247 258H900' fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='1.2'/%3E%3Cg fill='%2305070a' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='0.9'%3E%3Crect x='305' y='312' width='198' height='4' rx='1.5'/%3E%3Crect x='315' y='324' width='178' height='4' rx='1.5'/%3E%3Crect x='325' y='336' width='158' height='4' rx='1.5'/%3E%3C/g%3E%3C!-- 中段不对称隐形复合主装甲 --%3E%3Cg filter='url(%23nsh)'%3E%3Cpolygon points='0,412 586,412 678,504 678,1044 586,1136 0,1136' fill='url(%23npl)'/%3E%3C/g%3E%3Cpolyline points='0,412 586,412 678,504 678,1044 586,1136 0,1136' fill='none' stroke='%23ffffff' stroke-opacity='0.13' stroke-width='1.5'/%3E%3C!-- 中段右侧暗钛叠层窄甲 --%3E%3Cg filter='url(%23nsh)'%3E%3Cpolygon points='728,412 900,412 900,1136 728,1136 692,1100 692,448' fill='url(%23npl2)'/%3E%3C/g%3E%3Cpolyline points='728,412 692,448 692,1100 728,1136' fill='none' stroke='%23ffffff' stroke-opacity='0.12' stroke-width='1.4'/%3E%3C!-- 中段内部精密铣削阶梯线 --%3E%3Cpath d='M62 492H526L586 552V976L526 1036H62' fill='none' stroke='%23000000' stroke-opacity='0.72' stroke-width='1.6'/%3E%3Cpath d='M62 494H525L584 553V975L525 1034H62' fill='none' stroke='%23ffffff' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Cpath d='M754 510V1035' fill='none' stroke='%23000000' stroke-opacity='0.7' stroke-width='1.5'/%3E%3Cpath d='M756 510V1035' fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='1.1'/%3E%3C!-- 隐形锁定滑槽与微弱冷光滑块 --%3E%3Crect x='776' y='690' width='8' height='158' rx='4' fill='%2305070a' stroke='%23ffffff' stroke-opacity='0.09' stroke-width='0.9'/%3E%3Crect x='777.5' y='693' width='5' height='50' rx='2.5' fill='%23dce6f5' fill-opacity='0.28'/%3E%3C!-- 下部整块承重基座装甲 --%3E%3Cg filter='url(%23nsh)'%3E%3Cpolygon points='0,1204 348,1204 422,1278 900,1278 900,1600 0,1600' fill='url(%23npl)'/%3E%3C/g%3E%3Cpolyline points='0,1204 348,1204 422,1278 900,1278' fill='none' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='1.5'/%3E%3Cpath d='M86 1344H814' fill='none' stroke='%23000000' stroke-opacity='0.7' stroke-width='1.5'/%3E%3Cpath d='M86 1346H814' fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='1.1'/%3E%3C!-- 枪灰沉头微铆点 --%3E%3Cg fill='%230a0d12' stroke='%23ffffff' stroke-opacity='0.20' stroke-width='1.2'%3E%3Ccircle cx='58' cy='282' r='4.2'/%3E%3Ccircle cx='842' cy='282' r='4.2'/%3E%3Ccircle cx='556' cy='462' r='3.8'/%3E%3Ccircle cx='556' cy='1086' r='3.8'/%3E%3Ccircle cx='742' cy='462' r='3.8'/%3E%3Ccircle cx='742' cy='1086' r='3.8'/%3E%3Ccircle cx='58' cy='1254' r='4.2'/%3E%3Ccircle cx='842' cy='1316' r='4.2'/%3E%3C/g%3E%3C!-- 极简暗银工业铭文与基准刻度 --%3E%3Cg fill='%23d2dce9' opacity='0.22' font-family='monospace' font-size='13' letter-spacing='3'%3E%3Ctext x='64' y='176'%3EFRAME // 09-OBSIDIAN%3C/text%3E%3Ctext x='654' y='1318'%3ESEC-A4%3C/text%3E%3C/g%3E%3Cg stroke='%23ffffff' stroke-width='1.1' opacity='0.14'%3E%3Cline x1='64' y1='1076' x2='240' y2='1076'/%3E%3Cline x1='64' y1='1069' x2='64' y2='1083'/%3E%3Cline x1='122' y1='1072' x2='122' y2='1080'/%3E%3Cline x1='180' y1='1072' x2='180' y2='1080'/%3E%3Cline x1='240' y1='1069' x2='240' y2='1083'/%3E%3C/g%3E%3Crect width='900' height='1600' filter='url(%23nn)'/%3E%3C/svg%3E");
+            --tech-wall-bg-size: cover;
+        }
+
+        /* 1. 默认立体机甲舱壁 + 气泡与剧情卡片预览台无壁纸初始底 */
+        body {
+            background-color: var(--tech-wall-base);
+            background-image: var(--tech-wall-bg);
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        .bubble-preview-stage:not([style*="url("]):not([style*="gradient"]),
+        .story-card-preview-stage:not([style*="url("]):not([style*="gradient"]) {
+            background-color: var(--tech-wall-base) !important;
+            background-image: var(--tech-wall-bg) !important;
+            background-size: cover !important;
+            background-position: center !important;
+            background-repeat: no-repeat !important;
+            border-color: var(--tech-line-strong) !important;
+        }
+
+        /* 主页顶栏微胶囊：纯继承 --ink，完全跟随您原本的壁纸明暗 */
+        .masthead-right-pack {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .tech-mode-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 7px;
+            border-radius: 4px;
+            border: 1px solid currentColor;
+            background: transparent;
+            color: var(--ink);
+            opacity: 0.78;
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            font-weight: 700;
+            letter-spacing: 0.7px;
+            cursor: pointer;
+            transition: opacity 0.2s ease;
+        }
+        .tech-mode-chip:hover { opacity: 1; }
+        .tech-mode-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 1px;
+            background: currentColor;
+        }
+
+        /* 2. 严格限定作用域：所有设置界面、修改建档页、世界书、尺素、溯影、总结、弹窗与抽屉 */
+        :is(
+            #view-worldbook,
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-summary,
+            #view-subpage-repository,
+            #view-subpage-transcripts,
+            #view-subpage-transcript-reader,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg
+        ) {
+            --ink: var(--tech-ink);
+            --ink-muted: var(--tech-ink-muted);
+            background-color: var(--tech-wall-base) !important;
+            background-image: var(--tech-wall-bg) !important;
+            background-size: cover !important;
+            background-position: center !important;
+            background-repeat: no-repeat !important;
+            color: var(--tech-ink) !important;
+        }
+
+        :is(
+            .memory-modal-sheet,
+            .wb-modal-sheet,
+            .chat-addon-drawer,
+            .voice-record-modal,
+            #global-msg-toast
+        ) {
+            --ink: var(--tech-ink);
+            --ink-muted: var(--tech-ink-muted);
+            background: var(--tech-modal-sheet) !important;
+            border: 1px solid var(--tech-line-strong) !important;
+            border-radius: 10px !important;
+            color: var(--tech-ink) !important;
+        }
+        .memory-modal-overlay,
+        .wb-modal-overlay {
+            background: var(--tech-modal-mask) !important;
+        }
+        .memory-modal-head,
+        .subpage-masthead,
+        .wb-top-masthead {
+            border-bottom: 1px solid var(--tech-line-soft) !important;
+        }
+
+        :is(
+            #view-worldbook,
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-summary,
+            #view-subpage-repository,
+            #view-subpage-transcripts,
+            #view-subpage-transcript-reader,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet,
+            .wb-modal-sheet
+        ) :is(
+            .backdrop-setting-card,
+            .editor-sheet-card,
+            .wb-add-action-bar,
+            .wb-entry-card,
+            .persona-action-bar,
+            .persona-entry-card,
+            .summary-stat-card,
+            .repo-mini-tile,
+            .transcript-card,
+            .tr-reader-header-card,
+            .grp-member-row,
+            .preset-entry-item,
+            .wb-item-card,
+            .font-preview-card,
+            .font-option-card,
+            .sound-preset-card,
+            .sound-custom-bar,
+            .color-chip-box,
+            .bridge-config-box,
+            .bridge-fold-trigger,
+            .bridge-check-chip
+        ) {
+            background: var(--tech-wall-surface) !important;
+            border: 1px solid var(--tech-line-soft) !important;
+            border-radius: 8px !important;
+            color: var(--tech-ink) !important;
+        }
+
+        html[data-ui-theme="night"] :is(
+            #view-worldbook,
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-summary,
+            #view-subpage-repository,
+            #view-subpage-transcripts,
+            #view-subpage-transcript-reader,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet,
+            .wb-modal-sheet,
+            .voice-record-modal
+        ) :is(
+            .editor-input,
+            .editor-textarea,
+            .custom-url-field,
+            .api-select-box,
+            .cfg-num-input,
+            .entry-keys-input,
+            .entry-content-area,
+            .entry-title-input,
+            .memory-search-box input
+        ) {
+            background: var(--tech-input-bg) !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            color: var(--tech-ink) !important;
+            color-scheme: dark;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-worldbook,
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-summary,
+            #view-subpage-repository,
+            #view-subpage-transcripts,
+            #view-subpage-transcript-reader,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet,
+            .wb-modal-sheet
+        ) :is(
+            .glass-btn,
+            .wb-back-btn,
+            .subpage-back-btn,
+            .btn-sub-action,
+            .setting-btn.outline,
+            .summary-pill-btn,
+            .summary-archive-btn,
+            .bubble-preset-chip,
+            .grp-act-pill,
+            .wb-folder-pill,
+            .wb-filter-pill
+        ) {
+            background: rgba(255, 255, 255, 0.08) !important;
+            border-color: rgba(255, 255, 255, 0.20) !important;
+            color: var(--tech-ink) !important;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-worldbook,
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-summary,
+            #view-subpage-repository,
+            #view-subpage-transcripts,
+            #view-subpage-transcript-reader,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet,
+            .wb-modal-sheet,
+            .voice-record-modal
+        ) :is(
+            .primary-glass-btn,
+            .wb-add-btn,
+            .setting-btn:not(.outline),
+            .editor-primary-btn,
+            .wb-folder-pill.active,
+            .wb-filter-pill.active
+        ) {
+            background: var(--tech-accent-bg) !important;
+            border-color: var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-worldbook,
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-summary,
+            #view-subpage-repository,
+            #view-subpage-transcripts,
+            #view-subpage-transcript-reader,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet,
+            .wb-modal-sheet
+        ) :is(.msg-subnav-dock, .wb-segment-row, .memory-mode-segment) {
+            background: rgba(255, 255, 255, 0.06) !important;
+            border-color: rgba(255, 255, 255, 0.14) !important;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-worldbook,
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-summary,
+            #view-subpage-repository,
+            #view-subpage-transcripts,
+            #view-subpage-transcript-reader,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet,
+            .wb-modal-sheet
+        ) :is(.msg-subnav-btn.active, .wb-seg-btn.active, .memory-mode-btn.active) {
+            background: var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+            border-color: transparent !important;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-worldbook,
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-summary,
+            #view-subpage-repository,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet,
+            .wb-modal-sheet
+        ) .minimal-switch {
+            background: rgba(255, 255, 255, 0.16) !important;
+            border-color: rgba(255, 255, 255, 0.24) !important;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-worldbook,
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-summary,
+            #view-subpage-repository,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet,
+            .wb-modal-sheet
+        ) .minimal-switch.active {
+            background: #f1f4f8 !important;
+            border-color: #f1f4f8 !important;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-worldbook,
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-summary,
+            #view-subpage-repository,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet,
+            .wb-modal-sheet
+        ) .minimal-switch.active::after {
+            background: #0b0d10 !important;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-subpage-aesthetics,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet
+        ) .api-slider {
+            background: rgba(255, 255, 255, 0.20) !important;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-subpage-aesthetics,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet
+        ) .api-slider::-webkit-slider-thumb {
+            background: #f1f4f8 !important;
+        }
+        html[data-ui-theme="night"] .api-select-box option,
+        html[data-ui-theme="night"] select.editor-input option {
+            background: #14171d;
+            color: #f1f4f8;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-subpage-aesthetics,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-char-cfg,
+            #view-subpage-story-cfg
+        ) :is(.backdrop-preview-monitor, .editor-preview-banner) {
+            background-color: #0e1116 !important;
+            border-color: rgba(255, 255, 255, 0.18) !important;
+        }
+        html[data-ui-theme="night"] :is(.backdrop-preview-tag, .editor-preview-tag, .bubble-preview-badge) {
+            background: rgba(14, 17, 22, 0.78) !important;
+            border-color: rgba(255, 255, 255, 0.24) !important;
+            color: #eef1f5 !important;
+        }
+        html[data-ui-theme="night"] :is(
+            .cfg-font-preview,
+            .char-assign-chip,
+            .memory-switch-bar,
+            .rp-claim-row,
+            .rp-detail-hero
+        ) {
+            background: rgba(255, 255, 255, 0.06) !important;
+            border-color: rgba(255, 255, 255, 0.14) !important;
+            color: var(--tech-ink) !important;
+        }
+        html[data-ui-theme="night"] :is(
+            .char-assign-chip.selected,
+            .bridge-check-chip.selected,
+            .font-option-card.active,
+            .sound-preset-card.active
+        ) {
+            background: rgba(255, 255, 255, 0.14) !important;
+            border-color: rgba(255, 255, 255, 0.62) !important;
+        }
+        html[data-ui-theme="night"] :is(
+            .wb-item-excerpt,
+            .wb-item-keys,
+            .wb-meta-chip,
+            .regex-pattern-line,
+            .persona-status-badge.scoped,
+            .transcript-char-tag,
+            .bubble-scope-badge
+        ) {
+            color: #c2c8d2 !important;
+            background: rgba(255, 255, 255, 0.08) !important;
+            border-color: rgba(255, 255, 255, 0.12) !important;
+        }
+        html[data-ui-theme="night"] :is(
+            .persona-status-badge.global,
+            .bubble-scope-badge.is-custom,
+            .sound-preset-card.active .sound-play-dot
+        ) {
+            background: #f1f4f8 !important;
+            color: #0b0d10 !important;
+            border-color: #f1f4f8 !important;
+        }
+        html[data-ui-theme="night"] .persona-entry-card.is-global {
+            border-left: 3px solid #f1f4f8 !important;
+        }
+        html[data-ui-theme="night"] .tr-msg-item.is-target .tr-msg-bubble {
+            background: rgba(255, 255, 255, 0.08) !important;
+            border-color: rgba(255, 255, 255, 0.16) !important;
+            color: #eef1f5 !important;
+        }
+        html[data-ui-theme="night"] .tr-msg-item.is-self .tr-msg-bubble {
+            background: #e9edf2 !important;
+            border-color: #e9edf2 !important;
+            color: #0d1014 !important;
+        }
+        html[data-ui-theme="night"] .repo-progress-ls { background: #f1f4f8 !important; }
+        html[data-ui-theme="night"] .repo-progress-idb { background: rgba(241, 244, 248, 0.40) !important; }
+        html[data-ui-theme="night"] .repo-progress-track { background: rgba(255, 255, 255, 0.12) !important; }
+        html[data-ui-theme="night"] :is(
+            #view-worldbook,
+            #view-subpage-char-editor,
+            #view-subpage-persona,
+            #view-subpage-api,
+            #view-subpage-char-cfg,
+            #view-subpage-repository,
+            #view-subpage-transcripts,
+            #view-subpage-group-cfg,
+            #view-subpage-story-cfg,
+            .memory-modal-sheet,
+            .wb-modal-sheet
+        ) :is(.entry-del-btn, .editor-delete-btn, .transcript-mini-act.danger) {
+            color: #f08a80 !important;
+            border-color: rgba(240, 138, 128, 0.55) !important;
+        }
+
+        .addon-icon-circle {
+            background: var(--tech-wall-sub) !important;
+            border: 1px solid var(--tech-line-soft) !important;
+            border-radius: 8px !important;
+        }
+        html[data-ui-theme="night"] .addon-feature-item:hover { background: rgba(255, 255, 255, 0.08) !important; }
+        html[data-ui-theme="night"] .addon-feature-item:hover .addon-icon-circle {
+            background: rgba(255, 255, 255, 0.16) !important;
+            border-color: rgba(255, 255, 255, 0.36) !important;
+        }
+        html[data-ui-theme="night"] .addon-icon-circle svg { stroke: #f1f4f8 !important; }
+        html[data-ui-theme="night"] .addon-feature-title { color: #eef1f5 !important; }
+        html[data-ui-theme="night"] #global-msg-toast .toast-sender { color: #f1f4f8 !important; }
+        html[data-ui-theme="night"] #global-msg-toast .toast-preview,
+        html[data-ui-theme="night"] #global-msg-toast .toast-time { color: #8f97a3 !important; }
+
+        /* 3. 语音与视频通话页面 */
+        #view-voice-call {
+            --ink: var(--tech-ink);
+            --ink-muted: var(--tech-ink-muted);
+            background-color: var(--tech-wall-base) !important;
+            background-image: var(--tech-wall-bg) !important;
+            background-size: cover !important;
+            background-position: center !important;
+            background-repeat: no-repeat !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            color: var(--tech-ink) !important;
+        }
+        #view-voice-call .vc-status-pill {
+            background: var(--tech-wall-surface) !important;
+            border: 1px solid var(--tech-line-strong) !important;
+            border-radius: 4px !important;
+            color: var(--tech-ink) !important;
+            letter-spacing: 1.4px !important;
+        }
+        #view-voice-call .vc-avatar-ring {
+            border: 1.5px solid var(--tech-line-strong) !important;
+            background: var(--tech-wall-surface) !important;
+        }
+        #view-voice-call .vc-avatar-ring.pulsing::after { border: 1px dashed var(--tech-line-strong) !important; }
+        #view-voice-call .vc-avatar-inner { background: var(--tech-wall-sub) !important; }
+        #view-voice-call .vc-char-name { color: var(--tech-ink) !important; letter-spacing: 1.6px !important; }
+        #view-voice-call .vc-sub-note,
+        #view-voice-call .vc-turn-bar,
+        #view-voice-call .vc-ctrl-label,
+        #view-voice-call .vc-sub-speaker { color: var(--tech-ink-muted) !important; }
+        #view-voice-call .vc-sub-text { color: var(--tech-ink) !important; text-shadow: none !important; }
+        html[data-ui-theme="night"] #view-voice-call .vc-sub-line.self .vc-sub-text { color: #b8c0cc !important; }
+        #view-voice-call .vc-keyboard-input {
+            background: var(--tech-wall-surface-strong) !important;
+            border: 1px solid var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+            border-radius: 6px !important;
+        }
+        #view-voice-call .vc-ctrl-btn:not(.hangup):not(.accept) {
+            background: var(--tech-wall-surface) !important;
+            border: 1px solid var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        #view-voice-call .vc-ctrl-btn.active:not(.hangup):not(.accept) {
+            background: var(--tech-accent-bg) !important;
+            border-color: var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+        }
+        #view-voice-call .vc-turn-pill {
+            background: var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+            border-radius: 4px !important;
+        }
+
+        #view-video-call { background: var(--tech-wall-base) !important; }
+        #view-video-call .vdc-remote-fallback {
+            background-color: var(--tech-wall-base) !important;
+            background-image: var(--tech-wall-bg) !important;
+            background-size: cover !important;
+            background-position: center !important;
+            background-repeat: no-repeat !important;
+        }
+        #view-video-call .vdc-layer.is-pip {
+            border-radius: 8px !important;
+            border: 1px solid rgba(255, 255, 255, 0.52) !important;
+        }
+        #view-video-call .vdc-status-tag { border-radius: 4px !important; letter-spacing: 1px; }
+        #view-video-call .vdc-local-off {
+            background: var(--tech-wall-surface-strong) !important;
+            color: var(--tech-ink-muted) !important;
+        }
+
+        /* 4. 清谈 // FORUM */
+        :is(
+            #view-forum,
+            #qt-topic-view,
+            #qt-following-view,
+            #qt-user-profile-view,
+            #qt-post-detail-view,
+            #qt-dm-room-view,
+            #qt-settings-view
+        ) {
+            --ink: var(--tech-ink);
+            --ink-muted: var(--tech-ink-muted);
+            background-color: var(--tech-wall-base) !important;
+            background-image: var(--tech-wall-bg) !important;
+            background-size: cover !important;
+            background-position: center !important;
+            background-repeat: no-repeat !important;
+            color: var(--tech-ink) !important;
+        }
+        .qt-shell { background: transparent !important; }
+        .qt-topbar {
+            background: var(--tech-wall-surface-strong) !important;
+            border-bottom: 1px solid var(--tech-line-soft) !important;
+            color: var(--tech-ink) !important;
+        }
+        .qt-bottom-nav {
+            background: var(--tech-wall-surface-strong) !important;
+            border-top: 1px solid var(--tech-line-soft) !important;
+        }
+        .qt-home-tab, .qt-nav-btn { color: var(--tech-ink-muted) !important; }
+        .qt-home-tab.active, .qt-nav-btn.active { color: var(--tech-ink) !important; }
+        .qt-home-tab.active::after { background: var(--tech-ink) !important; }
+        .qt-icon-btn, .qt-text-btn, .qt-chip, .qt-follow-pill {
+            background: var(--tech-wall-surface) !important;
+            border: 1px solid var(--tech-line-soft) !important;
+            color: var(--tech-ink) !important;
+            border-radius: 6px !important;
+        }
+        .qt-text-btn.primary, .qt-chip.active {
+            background: var(--tech-accent-bg) !important;
+            border-color: var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+        }
+        .qt-follow-pill.following {
+            background: var(--tech-wall-sub) !important;
+            color: var(--tech-ink-muted) !important;
+            border-color: transparent !important;
+        }
+        .qt-chip-add {
+            border-color: var(--tech-line-strong) !important;
+            color: var(--tech-ink-muted) !important;
+            border-radius: 6px !important;
+        }
+        .qt-action-strip, .qt-post-card, .qt-hot-board, .qt-compose-card, .qt-dm-row,
+        .qt-profile-hero, .qt-comment-section, .qt-fold-trigger, .qt-fold-scroll, .qt-scroll-row {
+            background: var(--tech-wall-surface) !important;
+            border: 1px solid var(--tech-line-soft) !important;
+            border-radius: 8px !important;
+            color: var(--tech-ink) !important;
+        }
+        .qt-scroll-row.selected { border-color: var(--tech-ink) !important; }
+        .qt-check-dot { border-color: var(--tech-line-strong) !important; }
+        .qt-scroll-row.selected .qt-check-dot {
+            background: var(--tech-accent-bg) !important;
+            border-color: var(--tech-accent-bg) !important;
+        }
+        .qt-scroll-row.selected .qt-check-dot::after { background: var(--tech-accent-fg) !important; }
+        .qt-author-name, .qt-post-title, .qt-hot-title, .qt-profile-name,
+        .qt-stat-num, .qt-check-label, .qt-compose-title-inp { color: var(--tech-ink) !important; }
+        .qt-post-body, .qt-comment-text, .qt-compose-body-area, .qt-profile-bio {
+            color: var(--tech-ink) !important;
+            opacity: 0.90;
+        }
+        .qt-action-hint, .qt-post-sub, .qt-hot-summary, .qt-hot-heat, .qt-dm-preview,
+        .qt-profile-handle, .qt-stat-lbl, .qt-foot-btn, .qt-cmt-op-btn { color: var(--tech-ink-muted) !important; }
+        .qt-foot-btn.bookmarked { color: var(--tech-ink) !important; }
+        .qt-foot-btn.bookmarked svg { fill: var(--tech-ink) !important; }
+        .qt-char-badge, .qt-topic-tag, .qt-hot-stamp {
+            background: var(--tech-wall-sub) !important;
+            border-color: var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        .qt-avatar, .qt-profile-avatar {
+            background: var(--tech-wall-sub) !important;
+            border-color: var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        .qt-cover-box {
+            background-color: var(--tech-wall-sub) !important;
+            background-image: var(--tech-wall-bg);
+            background-size: cover;
+            background-position: center;
+        }
+        .qt-cover-hint {
+            background: var(--tech-wall-surface-strong) !important;
+            color: var(--tech-ink) !important;
+            border: 1px solid var(--tech-line-soft);
+        }
+        .qt-profile-subtabs { border-bottom-color: var(--tech-line-soft) !important; }
+        .qt-profile-subtab { color: var(--tech-ink-muted) !important; }
+        .qt-profile-subtab.active { color: var(--tech-ink) !important; }
+        .qt-profile-subtab.active::after { background: var(--tech-ink) !important; }
+        .qt-reply-list, .qt-compose-img-box, .qt-reply-banner {
+            background: var(--tech-wall-sub) !important;
+            border-color: var(--tech-line-soft) !important;
+            color: var(--tech-ink-muted) !important;
+        }
+        .qt-composer-bar {
+            background: var(--tech-wall-surface-strong) !important;
+            border-top-color: var(--tech-line-soft) !important;
+        }
+        .qt-composer-input, .qt-num-box {
+            background: var(--tech-input-bg) !important;
+            border: 1px solid var(--tech-line-soft) !important;
+            color: var(--tech-ink) !important;
+        }
+        .qt-dm-msg.target .qt-dm-bubble {
+            background: var(--tech-wall-surface-strong) !important;
+            border-color: var(--tech-line-soft) !important;
+            color: var(--tech-ink) !important;
+        }
+        .qt-dm-msg.self .qt-dm-bubble {
+            background: var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+        }
+        html[data-ui-theme="night"] #qt-settings-view .minimal-switch {
+            background: rgba(255, 255, 255, 0.16) !important;
+            border-color: rgba(255, 255, 255, 0.24) !important;
+        }
+        html[data-ui-theme="night"] #qt-settings-view .minimal-switch.active {
+            background: #f1f4f8 !important;
+            border-color: #f1f4f8 !important;
+        }
+        html[data-ui-theme="night"] #qt-settings-view .minimal-switch.active::after { background: #0b0d10 !important; }
+        html[data-ui-theme="night"] .qt-hot-row:hover { background: rgba(255, 255, 255, 0.05) !important; }
+        html[data-ui-theme="night"] :is(
+            .qt-post-foot, .qt-hot-row, .qt-comment-head,
+            .qt-comment-item, .qt-stats-grid, .qt-compose-title-inp
+        ) { border-color: rgba(255, 255, 255, 0.10) !important; }
+        html[data-ui-theme="night"] #qt-share-preview-box {
+            background: rgba(255, 255, 255, 0.06) !important;
+            color: #eef1f5 !important;
+            border-color: rgba(255, 255, 255, 0.14) !important;
+        }
+        html[data-ui-theme="night"] #qt-shared-viewer-body strong { color: #eef1f5 !important; }
+
+        /* 5. 阅微 // READING */
+        #view-reading {
+            --ink: var(--tech-ink);
+            --ink-muted: var(--tech-ink-muted);
+            background-color: var(--tech-wall-base) !important;
+            background-image: var(--tech-wall-bg) !important;
+            background-size: cover !important;
+            background-position: center !important;
+            background-repeat: no-repeat !important;
+            color: var(--tech-ink) !important;
+        }
+        .yw-top-bar { border-bottom-color: var(--tech-line-soft) !important; }
+        .yw-title-mark, .yw-shelf-title { color: var(--tech-ink) !important; }
+        #view-reading :is(.yw-cat-pill, .yw-status-strip, .yw-book-card, .yw-shelf-row, .yw-shelf-mini-btn, .subpage-back-btn, .glass-btn),
+        .yw-toc-item {
+            background: var(--tech-wall-surface) !important;
+            border: 1px solid var(--tech-line-soft) !important;
+            border-radius: 8px !important;
+            color: var(--tech-ink) !important;
+        }
+        #view-reading .msg-subnav-dock {
+            background: var(--tech-wall-surface) !important;
+            border-color: var(--tech-line-soft) !important;
+        }
+        #view-reading .msg-subnav-btn.active,
+        .yw-cat-pill.active,
+        .yw-shelf-mini-btn.in-shelf,
+        .yw-toc-item.is-current {
+            background: var(--tech-accent-bg) !important;
+            border-color: var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+        }
+        .yw-status-text, .yw-card-blurb, .yw-card-meta, .yw-source-badge {
+            color: var(--tech-ink-muted) !important;
+            border-color: var(--tech-line-soft) !important;
+        }
+        html[data-ui-theme="night"] .yw-book-card:hover,
+        html[data-ui-theme="night"] .yw-shelf-row:hover {
+            background: rgba(28, 32, 40, 0.94) !important;
+            border-color: rgba(255, 255, 255, 0.28) !important;
+        }
+        html[data-ui-theme="night"] .yw-card-foot { border-top-color: rgba(255, 255, 255, 0.10) !important; }
+        html[data-ui-theme="night"] .yw-cover-paper { background: #1d2128 !important; color: #eef1f5 !important; border-color: rgba(255,255,255,0.14) !important; }
+        html[data-ui-theme="night"] .yw-cover-sage  { background: #182022 !important; color: #e4edf0 !important; border-color: rgba(255,255,255,0.14) !important; }
+        html[data-ui-theme="night"] .yw-cover-slate { background: #1a2029 !important; color: #e8eef6 !important; border-color: rgba(255,255,255,0.14) !important; }
+        html[data-ui-theme="night"] .yw-cover-tea   { background: #202226 !important; color: #eceff4 !important; border-color: rgba(255,255,255,0.14) !important; }
+        html[data-ui-theme="night"] .yw-cover-mist  { background: #1b1d22 !important; color: #e9ecf1 !important; border-color: rgba(255,255,255,0.14) !important; }
+        html[data-ui-theme="night"] .yw-cover-ink   { background: #0e1014 !important; color: #f5f7fa !important; border-color: rgba(255,255,255,0.22) !important; }
+
+        #yw-float-fab, #yw-float-chat {
+            background: var(--tech-modal-sheet) !important;
+            border: 1px solid var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        #yw-float-fab .yw-fab-avatar svg { stroke: var(--tech-ink) !important; }
+        #yw-float-chat .yw-fc-head, #yw-float-chat .yw-fc-composer {
+            background: var(--tech-wall-surface) !important;
+            border-color: var(--tech-line-soft) !important;
+        }
+        #yw-float-chat .yw-fc-name { color: var(--tech-ink) !important; }
+        #yw-float-chat .yw-fc-sub { color: var(--tech-ink-muted) !important; }
+        #yw-float-chat .yw-fc-mini-btn, #yw-float-chat .yw-fc-reply {
+            background: var(--tech-wall-sub) !important;
+            border-color: var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        #yw-float-chat .yw-fc-input {
+            background: var(--tech-input-bg) !important;
+            border-color: var(--tech-line-soft) !important;
+            color: var(--tech-ink) !important;
+        }
+        #yw-float-chat .yw-fc-send {
+            background: var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+        }
+        #yw-float-chat .yw-fc-row.target .yw-fc-bubble {
+            background: var(--tech-wall-surface-strong) !important;
+            border-color: var(--tech-line-soft) !important;
+            color: var(--tech-ink) !important;
+        }
+        #yw-float-chat .yw-fc-row.self .yw-fc-bubble {
+            background: var(--tech-accent-bg) !important;
+            border-color: var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+        }
+        #yw-reader-view[data-paper="paper"] { background: #f2f4f7; color: #16191f; }
+        #yw-reader-view[data-paper="ink"]   { background: #0d0f13; color: #e2e6ec; }
+
+        /* 6. 单聊 / 群聊 / 线下剧情 · 仅无自定义壁纸时的初始态（有自定义壁纸 .has-wallpaper 时完全不生效） */
+        :is(
+            #view-chat-chamber:not(.has-wallpaper),
+            #view-group-chamber:not(.has-wallpaper),
+            #view-story-chamber:not(.has-wallpaper)
+        ) {
+            --ink: var(--tech-ink);
+            --ink-muted: var(--tech-ink-muted);
+            background-color: var(--tech-wall-base) !important;
+            background-image: var(--tech-wall-bg) !important;
+            background-size: cover !important;
+            background-position: center !important;
+            background-repeat: no-repeat !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            color: var(--tech-ink) !important;
+        }
+        :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) :is(
+            .chat-island-left, .chat-island-right, .chat-island-story-btn,
+            .chat-btn-addon, .chat-btn-reply, .chat-load-more-btn
+        ) {
+            background: var(--tech-wall-surface) !important;
+            border: 1px solid var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) :is(.chat-island-back, .chat-island-name) {
+            color: var(--tech-ink) !important;
+        }
+        :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) :is(.chat-island-right svg, .chat-island-story-btn svg) {
+            stroke: var(--tech-ink) !important;
+        }
+        :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) .chat-island-avatar {
+            background: var(--tech-wall-sub) !important;
+            border-color: var(--tech-line-strong) !important;
+        }
+        :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) .chat-text-input {
+            background: var(--tech-wall-surface-strong) !important;
+            border: 1px solid var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) .chat-text-input::placeholder {
+            color: var(--tech-ink-muted) !important;
+        }
+        :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) .chat-btn-send {
+            background: var(--tech-accent-bg) !important;
+            border: 1px solid var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+        }
+        :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) .chat-quote-bar {
+            background: var(--tech-wall-surface-strong) !important;
+            border-color: var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) .quote-badge { color: var(--tech-ink) !important; }
+        :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) .quote-content-preview,
+        #view-group-chamber:not(.has-wallpaper) .grp-island-sub { color: var(--tech-ink-muted) !important; }
+        #view-chat-chamber:not(.has-wallpaper) .chat-bubble-time-stamp:not(.pos-inside),
+        #view-group-chamber:not(.has-wallpaper) .grp-sender-line {
+            color: var(--tech-ink-muted) !important;
+            text-shadow: none !important;
+        }
+        #view-group-chamber:not(.has-wallpaper) .grp-owner-badge {
+            background: var(--tech-wall-surface) !important;
+            border-color: var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        #view-group-chamber:not(.has-wallpaper) .grp-sys-notice {
+            background: var(--tech-wall-surface) !important;
+            border: 1px solid var(--tech-line-soft) !important;
+            color: var(--tech-ink-muted) !important;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-chat-chamber:not(.has-wallpaper) .chat-blocked-banner,
+            #view-group-chamber:not(.has-wallpaper) .grp-status-banner
+        ) {
+            background: rgba(24, 18, 20, 0.86) !important;
+            border-color: rgba(240, 138, 128, 0.45) !important;
+        }
+        html[data-ui-theme="night"] :is(
+            #view-chat-chamber:not(.has-wallpaper) .chat-blocked-banner-text,
+            #view-group-chamber:not(.has-wallpaper) .grp-status-banner-text
+        ) { color: #f0b2aa !important; }
+        html[data-ui-theme="night"] :is(#view-chat-chamber:not(.has-wallpaper), #view-group-chamber:not(.has-wallpaper)) .chat-unblock-chip {
+            background: rgba(255, 255, 255, 0.12) !important;
+            border-color: rgba(255, 255, 255, 0.30) !important;
+            color: #f1f4f8 !important;
+        }
+
+        #view-story-chamber:not(.has-wallpaper) .story-masthead {
+            background: rgba(255, 255, 255, 0.04) !important;
+            border-bottom-color: var(--tech-line-soft) !important;
+        }
+        #view-story-chamber:not(.has-wallpaper) :is(.story-back-btn, .story-cfg-btn, .story-head-title) {
+            color: var(--tech-ink) !important;
+            text-shadow: none !important;
+        }
+        #view-story-chamber:not(.has-wallpaper) .story-head-sub {
+            color: var(--tech-ink-muted) !important;
+            text-shadow: none !important;
+        }
+        #view-story-chamber:not(.has-wallpaper) :is(.story-back-btn svg, .story-cfg-btn svg) { filter: none !important; }
+        #view-story-chamber:not(.has-wallpaper) :is(.story-quick-btn, .story-gen-btn:not(.is-streaming), .chat-load-more-btn) {
+            background: var(--tech-wall-surface) !important;
+            border: 1px solid var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        #view-story-chamber:not(.has-wallpaper) .story-textarea {
+            background: var(--tech-wall-surface-strong) !important;
+            border: 1px solid var(--tech-line-strong) !important;
+            color: var(--tech-ink) !important;
+        }
+        #view-story-chamber:not(.has-wallpaper) .story-textarea::placeholder { color: var(--tech-ink-muted) !important; }
+        #view-story-chamber:not(.has-wallpaper) .story-send-btn {
+            background: var(--tech-accent-bg) !important;
+            border: 1px solid var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+        }
     </style>
 </head>
 <body>
@@ -11225,7 +12141,13 @@
                         <!-- 公文标题带 -->
                         <div class="dossier-masthead">
                             <span class="masthead-title">CLASSIFIED DOSSIER</span>
-                            <span class="masthead-tag">ARCHIVE // NO. 09-X</span>
+                            <div class="masthead-right-pack">
+                                <span class="masthead-tag">ARCHIVE // NO. 09-X</span>
+                                <button type="button" class="tech-mode-chip" id="home-theme-toggle-btn" onclick="toggleDossierUiTheme()" title="切换白昼 / 暗夜机能模式">
+                                    <span class="tech-mode-dot"></span>
+                                    <span id="home-theme-toggle-label">DAY</span>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- 拼贴上层：拍立得大相片 + 牛皮纸打孔发牌 -->
@@ -11695,25 +12617,34 @@
 
                 <!-- 1. 背景配置面板 -->
                 <div class="backdrop-setting-card" id="aesthetics-panel-backdrop">
-                    <div class="setting-section-title">CURRENT BACKDROP / 当前背景预览</div>
-                    <div class="backdrop-preview-monitor" id="aesthetics-preview-box">
-                        <span class="backdrop-preview-tag" id="aesthetics-preview-tag">DEFAULT / 原生工作台</span>
+                    <!-- 全局黑白机能双模式切换 -->
+                    <div class="editor-field">
+                        <label class="editor-label">INTERFACE MODE / 全局机能模式（同步设置、弹窗、通话、清谈与阅微）</label>
+                        <div class="wb-segment-row">
+                            <button type="button" class="wb-seg-btn active" id="ui-theme-btn-day" onclick="setDossierUiTheme('day')">白昼机能 // DAY</button>
+                            <button type="button" class="wb-seg-btn" id="ui-theme-btn-night" onclick="setDossierUiTheme('night')">暗夜机能 // NIGHT</button>
+                        </div>
                     </div>
 
-                    <!-- 东方素雅纸样预设 -->
-                    <div class="setting-section-title">PRESET BACKDROPS / 东方素雅纸样</div>
+                    <div class="setting-section-title">CURRENT BACKDROP / 当前背景预览</div>
+                    <div class="backdrop-preview-monitor" id="aesthetics-preview-box">
+                        <span class="backdrop-preview-tag" id="aesthetics-preview-tag">MECH WALL / 机械装甲壁</span>
+                    </div>
+
+                    <!-- 黑白机能壁纸预设 -->
+                    <div class="setting-section-title">PRESET BACKDROPS / 黑白机能壁样</div>
                     <div class="preset-grid">
-                        <div class="preset-card-item" style="background: #e9e7e1;" onclick="applyPresetBackground('none', 'RAW // 原生磨砂')">
-                            <span>素底</span>
+                        <div class="preset-card-item" style="background: linear-gradient(150deg, #eff2f5 0%, #dde2e8 100%);" onclick="applyPresetBackground('none', 'MECH // 机械装甲壁')">
+                            <span style="color:#14171c;">装甲壁</span>
                         </div>
-                        <div class="preset-card-item" style="background: linear-gradient(135deg, #f0eee9 0%, #e2ded4 100%);" onclick="applyPresetBackground('linear-gradient(135deg, #f0eee9 0%, #e2ded4 100%)', 'SILK // 澄泥')">
-                            <span>澄泥</span>
+                        <div class="preset-card-item" style="background: linear-gradient(135deg, #f7f9fb 0%, #e4e8ee 100%);" onclick="applyPresetBackground('linear-gradient(135deg, #f7f9fb 0%, #e4e8ee 100%)', 'TITANIUM // 钛白')">
+                            <span style="color:#14171c;">钛白</span>
                         </div>
-                        <div class="preset-card-item" style="background: linear-gradient(135deg, #e5e3dc 0%, #d8d4ca 100%);" onclick="applyPresetBackground('linear-gradient(135deg, #e5e3dc 0%, #d8d4ca 100%)', 'PORCELAIN // 素瓷')">
-                            <span>素瓷</span>
+                        <div class="preset-card-item" style="background: linear-gradient(135deg, #272b33 0%, #171a20 100%);" onclick="applyPresetBackground('linear-gradient(135deg, #272b33 0%, #171a20 100%)', 'GRAPHITE // 炭灰')">
+                            <span style="color:#f1f4f8;">炭灰</span>
                         </div>
-                        <div class="preset-card-item" style="background: linear-gradient(135deg, #ded9cf 0%, #cfc9bd 100%);" onclick="applyPresetBackground('linear-gradient(135deg, #ded9cf 0%, #cfc9bd 100%)', 'MIST // 远岫')">
-                            <span>远岫</span>
+                        <div class="preset-card-item" style="background: linear-gradient(135deg, #111419 0%, #06080b 100%);" onclick="applyPresetBackground('linear-gradient(135deg, #111419 0%, #06080b 100%)', 'OBSIDIAN // 曜黑')">
+                            <span style="color:#f1f4f8;">曜黑</span>
                         </div>
                     </div>
 
@@ -16877,8 +17808,9 @@
             if (!previewBox || !previewTag) return;
 
             if (saved && saved !== 'none') {
-                previewBox.style.backgroundImage = `url("${saved}")`;
-                previewTag.innerText = 'CUSTOM BACKDROP / 自定义原画';
+                const isGradient = /^(?:linear|radial)-gradient\(/i.test(String(saved).trim());
+                previewBox.style.backgroundImage = isGradient ? saved : `url("${saved}")`;
+                previewTag.innerText = isGradient ? 'PRESET // 机能素色壁样' : 'CUSTOM BACKDROP / 自定义原画';
             } else {
                 previewBox.style.backgroundImage = 'none';
                 previewTag.innerText = 'DEFAULT / 原生工作台';
@@ -41195,19 +42127,27 @@ ${lengthRule}
         function updateGlobalAdaptiveTheme(explicitUrl = null) {
             const myToken = ++sampleToken;
 
+            const rawBg = explicitUrl !== null
+                ? String(explicitUrl || '').trim()
+                : (document.getElementById('custom-stage-backdrop')?.style?.backgroundImage || '').trim();
+
+            if (/^(?:linear|radial)-gradient\(/i.test(rawBg)) {
+                const isDarkGrad = /#272b33|#111419|#06080b|rgb\(\s*39\s*,\s*43\s*,\s*51\s*\)|rgb\(\s*17\s*,\s*20\s*,\s*25\s*\)|rgb\(\s*6\s*,\s*8\s*,\s*11\s*\)/i.test(rawBg);
+                applyAdaptiveToneStates(isDarkGrad, isDarkGrad);
+                return;
+            }
+
             let imgUrl = '';
             if (explicitUrl !== null) {
-                const clean = String(explicitUrl || '').trim();
-                if (clean && clean !== 'none' && !/^linear-gradient|^radial-gradient/i.test(clean)) {
-                    imgUrl = clean;
-                }
+                if (rawBg && rawBg !== 'none') imgUrl = rawBg;
             } else {
                 imgUrl = extractBgUrlFromElement();
             }
 
-            // 无壁纸或浅色素底预设 -> 浅色卡片 + 黑色文字/按钮（3D 夜室时底栏自动切白）
+            // 无壁纸或浅色素底预设 -> 跟随当前机能模式（白昼浅色 / 暗夜深色）
             if (!imgUrl) {
-                applyAdaptiveToneStates(false, false);
+                const isNightMech = document.documentElement.getAttribute('data-ui-theme') === 'night';
+                applyAdaptiveToneStates(isNightMech, isNightMech);
                 return;
             }
 
@@ -43346,7 +44286,7 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
                             ${renderAvatarMarkup(rAv, rName, 22, `openQingtanAuthorProfile('${safeRAuth}')`)}
                             <div class="qt-reply-content">
                                 <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-                                    <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; font-family:var(--font-sans); font-size:8.8px; font-weight:700; color:#181818;">
+                                    <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; font-family:var(--font-sans); font-size:8.8px; font-weight:700; color:var(--ink);">
                                         <span style="cursor:pointer;" onclick="openQingtanAuthorProfile('${safeRAuth}')">${escQt(rName)}</span>
                                         ${r.isChar ? `<span class="qt-char-badge">熟识</span>` : ''}
                                         ${replyTargetSpan}
@@ -43370,7 +44310,7 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
                     <div class="qt-comment-body">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                             <div style="display:flex; align-items:center; gap:5px; cursor:pointer;" onclick="openQingtanAuthorProfile('${safeAuthId}')">
-                                <span style="font-family:var(--font-sans); font-size:9.5px; font-weight:700; color:#181818;">${escQt(name)}</span>
+                                <span style="font-family:var(--font-sans); font-size:9.5px; font-weight:700; color:var(--ink);">${escQt(name)}</span>
                                 ${c.isChar ? `<span class="qt-char-badge">熟识</span>` : ''}
                             </div>
                             <span style="font-family:var(--font-typewriter); font-size:7px; color:#9a968e;">${formatQtRelativeTime(c.createdAt)}</span>
@@ -45017,14 +45957,14 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 ? cmtList.map(c => {
                     const repHtml = (c.replies || []).length > 0
                         ? `<div class="qt-reply-list" style="margin-top:5px;">` + c.replies.map(r =>
-                            `<div style="font-size:9.5px; line-height:1.55; color:#363430;">
+                            `<div style="font-size:9.5px; line-height:1.55; color:var(--ink); opacity:0.88;">
                                 <strong>${escQt(r.authorName)}</strong>${r.replyToName ? `<span class="qt-reply-target-tag">回复 @${escQt(r.replyToName)}</span>` : ''}：${escQt(r.text)}
                             </div>`
                         ).join('') + `</div>`
                         : '';
-                    return `<div style="padding:8px 0; border-bottom:0.6px dashed rgba(24,24,24,0.10);">
-                        <div style="font-size:9.5px; font-weight:700; color:#181818;">${escQt(c.authorName)}${c.isChar ? ` <span class="qt-char-badge">熟识</span>` : ''}</div>
-                        <div style="font-size:10px; line-height:1.6; color:#2b2926; margin-top:2px;">${escQt(c.text)}</div>
+                    return `<div style="padding:8px 0; border-bottom:0.6px dashed var(--tech-line-soft, rgba(24,24,24,0.10));">
+                        <div style="font-size:9.5px; font-weight:700; color:var(--ink);">${escQt(c.authorName)}${c.isChar ? ` <span class="qt-char-badge">熟识</span>` : ''}</div>
+                        <div style="font-size:10px; line-height:1.6; color:var(--ink); opacity:0.9; margin-top:2px;">${escQt(c.text)}</div>
                         ${repHtml}
                     </div>`;
                 }).join('')
@@ -45127,6 +46067,171 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             };
             openChatFromToast.__withQingtanClose = true;
         }
+    })();
+    </script>
+    <!-- ================= 机能双模式（白昼 / 暗夜）持久化与零冲突壁纸锁引擎 ================= -->
+    <script>
+    (function installTechwearDualThemeEngine() {
+        const UI_THEME_LS_KEY = 'dossier_ui_theme_mode';
+        // null=尚未查完数据库（绝不抢先覆写原自适应），true=有自定义壁纸（彻底放手），false=纯默认机甲舱壁
+        let customBackdropState = null;
+        let syncingGuard = false;
+
+        function readSavedUiTheme() {
+            try {
+                return localStorage.getItem(UI_THEME_LS_KEY) === 'night' ? 'night' : 'day';
+            } catch (e) {
+                return 'day';
+            }
+        }
+
+        function detectLiveBackdropType() {
+            const el = document.getElementById('custom-stage-backdrop');
+            const bg = (el?.style?.backgroundImage || '').trim();
+            if (bg && bg !== 'none') {
+                const isDarkGrad = /#272b33|#111419|#06080b|rgb\(\s*39\s*,\s*43\s*,\s*51\s*\)|rgb\(\s*17\s*,\s*20\s*,\s*25\s*\)|rgb\(\s*6\s*,\s*8\s*,\s*11\s*\)/i.test(bg);
+                return { hasCustom: true, isDarkPresetGrad: isDarkGrad };
+            }
+            if (customBackdropState === true) {
+                return { hasCustom: true, isDarkPresetGrad: false };
+            }
+            return { hasCustom: false, isDarkPresetGrad: false };
+        }
+
+        // 仅当确认用户【没有自定义壁纸】时，才同步默认机甲舱壁对应的主页与底栏明暗；一旦有自定义壁纸，100% 不碰！
+        function syncDefaultWallAdaptiveIfNeeded(mode) {
+            if (customBackdropState === null || syncingGuard) return;
+            const { hasCustom, isDarkPresetGrad } = detectLiveBackdropType();
+
+            const featuresActive = document.getElementById('view-features')?.classList.contains('active');
+            const dock = document.querySelector('.bottom-line-dock');
+
+            if (hasCustom) {
+                // 仅处理我们新增的「炭灰 / 曜黑」两张暗色预设渐变，其余自定义照片 100% 交由原采样引擎接管
+                if (isDarkPresetGrad) {
+                    syncingGuard = true;
+                    document.body.classList.add('is-dark-backdrop');
+                    if (dock) dock.classList.add('is-dark-dock');
+                    syncingGuard = false;
+                }
+                return;
+            }
+
+            // 确认当前展示的是默认机甲舱壁：白昼=浅色，暗夜=深色
+            const shouldBeDark = mode === 'night';
+            syncingGuard = true;
+            document.body.classList.toggle('is-dark-backdrop', shouldBeDark);
+            if (dock) dock.classList.toggle('is-dark-dock', Boolean(featuresActive || shouldBeDark));
+            syncingGuard = false;
+        }
+
+        function updateAestheticsPreviewIfDefault(mode) {
+            const prevBox = document.getElementById('aesthetics-preview-box');
+            const prevTag = document.getElementById('aesthetics-preview-tag');
+            if (!prevBox) return;
+            const liveBg = (document.getElementById('custom-stage-backdrop')?.style?.backgroundImage || '').trim();
+            if (!liveBg || liveBg === 'none') {
+                prevBox.style.backgroundImage = 'var(--tech-wall-bg)';
+                prevBox.style.backgroundSize = 'cover';
+                prevBox.style.backgroundPosition = 'center';
+                if (prevTag) prevTag.innerText = mode === 'night' ? 'MECH // 暗夜机甲舱壁' : 'MECH // 钛白机甲舱壁';
+            }
+        }
+
+        function applyDossierUiTheme(mode, persist = true) {
+            const safeMode = mode === 'night' ? 'night' : 'day';
+            document.documentElement.setAttribute('data-ui-theme', safeMode);
+
+            const metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) metaTheme.setAttribute('content', safeMode === 'night' ? '#07090d' : '#dce1e8');
+
+            const homeLbl = document.getElementById('home-theme-toggle-label');
+            if (homeLbl) homeLbl.innerText = safeMode === 'night' ? 'NIGHT' : 'DAY';
+            document.getElementById('ui-theme-btn-day')?.classList.toggle('active', safeMode === 'day');
+            document.getElementById('ui-theme-btn-night')?.classList.toggle('active', safeMode === 'night');
+
+            updateAestheticsPreviewIfDefault(safeMode);
+
+            const readerView = document.getElementById('yw-reader-view');
+            if (readerView && typeof setYueweiPaperTheme === 'function') {
+                const curPaper = readerView.getAttribute('data-paper') || 'paper';
+                if (safeMode === 'night' && curPaper === 'paper') setYueweiPaperTheme('ink');
+                else if (safeMode === 'day' && curPaper === 'ink') setYueweiPaperTheme('paper');
+            }
+
+            syncDefaultWallAdaptiveIfNeeded(safeMode);
+
+            if (persist) {
+                try { localStorage.setItem(UI_THEME_LS_KEY, safeMode); } catch (e) {}
+                if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                    DossierDB.save(UI_THEME_LS_KEY, safeMode);
+                }
+            }
+        }
+
+        window.setDossierUiTheme = function(mode) { applyDossierUiTheme(mode, true); };
+        window.toggleDossierUiTheme = function() {
+            const cur = document.documentElement.getAttribute('data-ui-theme') === 'night' ? 'night' : 'day';
+            applyDossierUiTheme(cur === 'night' ? 'day' : 'night', true);
+        };
+
+        // 监听壁纸切换：第一时间更新 customBackdropState，彻底杜绝误判
+        if (typeof setGlobalBackdrop === 'function' && !setGlobalBackdrop.__withDualTheme) {
+            const _prevBg = setGlobalBackdrop;
+            setGlobalBackdrop = async function(imageUrl, label) {
+                customBackdropState = Boolean(imageUrl && imageUrl !== 'none');
+                const res = await _prevBg.call(this, imageUrl, label);
+                const cur = document.documentElement.getAttribute('data-ui-theme') || 'day';
+                updateAestheticsPreviewIfDefault(cur);
+                syncDefaultWallAdaptiveIfNeeded(cur);
+                return res;
+            };
+            setGlobalBackdrop.__withDualTheme = true;
+        }
+
+        if (typeof syncBackdropPreview === 'function' && !syncBackdropPreview.__withDualTheme) {
+            const _prevPrev = syncBackdropPreview;
+            syncBackdropPreview = async function(...args) {
+                const res = await _prevPrev.apply(this, args);
+                updateAestheticsPreviewIfDefault(document.documentElement.getAttribute('data-ui-theme') || 'day');
+                return res;
+            };
+            syncBackdropPreview.__withDualTheme = true;
+        }
+
+        // 防止原自适应引擎在 resize / 切页时把“无自定义壁纸的暗夜机甲壁”冲回浅色（有自定义壁纸时完全静默旁观）
+        const bodyObs = new MutationObserver(() => {
+            if (syncingGuard || customBackdropState !== false) return;
+            const cur = document.documentElement.getAttribute('data-ui-theme') || 'day';
+            if (cur === 'night' && !document.body.classList.contains('is-dark-backdrop')) {
+                syncDefaultWallAdaptiveIfNeeded('night');
+            }
+        });
+        bodyObs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+        // 先应用静态主题属性（绝不提前改写 body/dock 类），待查明数据库是否有自定义壁纸后再决定是否联动
+        applyDossierUiTheme(readSavedUiTheme(), false);
+
+        (async function hydrateUiThemeAndBackdropLock() {
+            if (typeof DossierDB !== 'undefined' && DossierDB.init) {
+                await DossierDB.init();
+                try {
+                    const [savedTheme, savedBg] = await Promise.all([
+                        DossierDB.get(UI_THEME_LS_KEY),
+                        DossierDB.get('dossier_custom_backdrop')
+                    ]);
+                    customBackdropState = Boolean(savedBg && savedBg !== 'none');
+                    const finalMode = (savedTheme === 'day' || savedTheme === 'night') ? savedTheme : readSavedUiTheme();
+                    applyDossierUiTheme(finalMode, false);
+                } catch (e) {
+                    customBackdropState = false;
+                    syncDefaultWallAdaptiveIfNeeded(readSavedUiTheme());
+                }
+            } else {
+                customBackdropState = false;
+                syncDefaultWallAdaptiveIfNeeded(readSavedUiTheme());
+            }
+        })();
     })();
     </script>
 </body>
