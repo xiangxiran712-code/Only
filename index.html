@@ -12183,6 +12183,198 @@
         html[data-ui-theme="night"] .qt-dm-row .session-pin-badge {
             color: var(--tech-ink) !important;
         }
+        /* ================= 聊天记录转发 // 极简 ins 线条卡片与展阅浮窗 ================= */
+        .msg-action-bubble {
+            gap: 2px;
+            padding: 5px 7px;
+        }
+        .msg-action-btn {
+            padding: 4px 6.5px;
+        }
+
+        #view-chat-chamber .chat-bubble-row.is-chat-forward,
+        #view-group-chamber .chat-bubble-row.is-chat-forward {
+            align-items: flex-start;
+        }
+        #view-chat-chamber .chat-bubble-row.is-chat-forward .chat-bubble-avatar {
+            margin-top: 2px;
+        }
+        #view-chat-chamber .chat-bubble-row.is-chat-forward .msg-select-checkbox,
+        #view-group-chamber .chat-bubble-row.is-chat-forward .msg-select-checkbox {
+            margin-top: 10px;
+        }
+        #view-chat-chamber .chat-bubble-row.is-chat-forward .chat-bubble-body,
+        #view-group-chamber .chat-bubble-row.is-chat-forward .chat-bubble-body {
+            background: transparent !important;
+            border: none !important;
+            padding: 0 !important;
+            border-radius: 0 !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            box-shadow: none !important;
+            max-width: min(238px, calc(100% - 56px));
+            line-height: 1.4;
+        }
+        #view-group-chamber .chat-bubble-row.is-chat-forward .chat-bubble-body {
+            max-width: 100%;
+        }
+        #view-chat-chamber .chat-bubble-row.is-chat-forward .msg-text-payload,
+        #view-group-chamber .chat-bubble-row.is-chat-forward .msg-text-payload {
+            white-space: normal !important;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 5px;
+        }
+        #view-chat-chamber .chat-bubble-row.target.is-chat-forward .msg-text-payload,
+        #view-group-chamber .chat-bubble-row.target.is-chat-forward .msg-text-payload {
+            align-items: flex-start;
+        }
+
+        .cf-share-card {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            color: #181818;
+            border: 0.8px solid rgba(24, 24, 24, 0.12);
+            border-radius: 12px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            width: min(232px, 64vw);
+            max-width: 100%;
+            box-sizing: border-box;
+            white-space: normal;
+            cursor: pointer;
+            text-align: left;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        .cf-share-card:hover {
+            background: rgba(255, 255, 255, 0.96);
+            border-color: rgba(24, 24, 24, 0.24);
+        }
+        .cf-share-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            font-family: var(--font-sans);
+            font-size: 10px;
+            font-weight: 700;
+            color: #181818;
+            border-bottom: 0.6px dashed rgba(24, 24, 24, 0.10);
+            padding-bottom: 5px;
+        }
+        .cf-share-title {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+            min-width: 0;
+        }
+        .cf-share-tag {
+            font-family: var(--font-typewriter);
+            font-size: 6.8px;
+            font-weight: 400;
+            color: #8c8880;
+            flex-shrink: 0;
+        }
+        .cf-share-list {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .cf-share-line {
+            font-family: var(--font-sans);
+            font-size: 9px;
+            line-height: 1.5;
+            color: #4a4843;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cf-share-foot {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 5px;
+            border-top: 0.6px dashed rgba(24, 24, 24, 0.10);
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            color: #8c8880;
+        }
+        .cf-share-note {
+            padding: 6px 10px;
+            border-radius: 10px 10px 3px 10px;
+            background: rgba(255, 255, 255, 0.84);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 0.8px solid rgba(24, 24, 24, 0.10);
+            color: #1c1b18;
+            font-family: var(--font-sans);
+            font-size: calc(var(--chat-font-size) * 0.92);
+            line-height: 1.5;
+            white-space: pre-wrap;
+            text-align: left;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+        #view-chat-chamber .chat-bubble-row.is-chat-forward .chat-bubble-time-stamp.pos-inside {
+            color: rgba(26, 26, 26, 0.52);
+            margin: 4px 2px 0 0;
+        }
+        #view-chat-chamber.is-dark-mid .chat-bubble-row.is-chat-forward .chat-bubble-time-stamp.pos-inside {
+            color: rgba(243, 241, 236, 0.72);
+        }
+
+        .cf-viewer-item {
+            padding: 9px 10px;
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.56);
+            border: 0.8px solid rgba(24, 24, 24, 0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .cf-viewer-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-sans);
+            font-size: 9px;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .cf-viewer-time {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            font-weight: 400;
+            color: var(--ink-muted);
+        }
+        .cf-viewer-quote {
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+            color: var(--ink-muted);
+            border-left: 1.5px solid rgba(128, 124, 114, 0.45);
+            padding-left: 6px;
+            line-height: 1.45;
+        }
+        .cf-viewer-text {
+            font-family: var(--font-sans);
+            font-size: 10.5px;
+            line-height: 1.62;
+            color: var(--ink);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        html[data-ui-theme="night"] .cf-viewer-item,
+        html[data-ui-theme="night"] #cf-preview-box {
+            background: rgba(255, 255, 255, 0.06) !important;
+            border-color: rgba(255, 255, 255, 0.14) !important;
+            color: var(--tech-ink) !important;
+        }
     </style>
 </head>
 <body>
@@ -13418,6 +13610,7 @@
         <div class="msg-action-bubble" id="msg-action-bubble">
             <button class="msg-action-btn" onclick="triggerQuoteMessage()">引用</button>
             <button class="msg-action-btn" onclick="triggerEditMessage()">润笔</button>
+            <button class="msg-action-btn" onclick="triggerForwardMessage()">转发</button>
             <button class="msg-action-btn" onclick="triggerRewindMessage()">回溯</button>
             <button class="msg-action-btn" onclick="enterBatchSelectMode()">多选</button>
             <button class="msg-action-btn danger" onclick="triggerSingleDelete()">销毁</button>
@@ -13436,6 +13629,7 @@
         <div class="batch-management-bar" id="batch-management-bar">
             <span style="font-size:9px;" id="batch-select-count">已选 0 项</span>
             <div style="display:flex; gap:6px;">
+                <button class="glass-btn" style="color:#ffffff; border-color:rgba(255,255,255,0.45); padding:3px 8px; font-size:8px;" onclick="executeBatchForward()">转发已选</button>
                 <button class="editor-delete-btn" style="padding:3px 8px; font-size:8px;" onclick="executeBatchDelete()">销毁已选</button>
                 <button class="glass-btn" style="color:#ffffff; border-color:rgba(255,255,255,0.3); padding:3px 8px; font-size:8px;" onclick="exitBatchSelectMode()">取消</button>
             </div>
@@ -14905,6 +15099,7 @@
         <div class="msg-action-bubble" id="grp-msg-action-bubble">
             <button type="button" class="msg-action-btn" onclick="triggerGroupQuoteMessage()">引用</button>
             <button type="button" class="msg-action-btn" onclick="triggerGroupEditMessage()">润笔</button>
+            <button type="button" class="msg-action-btn" onclick="triggerGroupForwardMessage()">转发</button>
             <button type="button" class="msg-action-btn" onclick="triggerGroupRewindMessage()">回溯</button>
             <button type="button" class="msg-action-btn" onclick="enterGroupBatchMode()">多选</button>
             <button type="button" class="msg-action-btn danger" onclick="triggerGroupSingleDelete()">销毁</button>
@@ -14923,6 +15118,7 @@
         <div class="batch-management-bar" id="grp-batch-bar">
             <span style="font-size:9px;" id="grp-batch-count">已选 0 项</span>
             <div style="display:flex; gap:6px;">
+                <button type="button" class="glass-btn" style="color:#ffffff; border-color:rgba(255,255,255,0.45); padding:3px 8px; font-size:8px;" onclick="executeGroupBatchForward()">转发已选</button>
                 <button type="button" class="editor-delete-btn" style="padding:3px 8px; font-size:8px;" onclick="executeGroupBatchDelete()">销毁已选</button>
                 <button type="button" class="glass-btn" style="color:#ffffff; border-color:rgba(255,255,255,0.3); padding:3px 8px; font-size:8px;" onclick="exitGroupBatchMode()">取消</button>
             </div>
@@ -16472,6 +16668,46 @@
             </div>
             <div id="qt-shared-viewer-body" style="display:flex; flex-direction:column; gap:10px; overflow-y:auto; max-height:66dvh; padding-right:2px;"></div>
             <button type="button" class="glass-btn" onclick="closeSharedForumPostViewer()">合上帖文</button>
+        </div>
+    </div>
+    <!-- ================= 聊天记录转发 // 目标选择浮窗 ================= -->
+    <div class="memory-modal-overlay" id="chat-forward-modal" style="z-index:1430;" onclick="if(event.target===this) closeChatForwardModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">转发记录 // FORWARD CHAT</span>
+                <button type="button" class="memory-modal-close" onclick="closeChatForwardModal()">✕</button>
+            </div>
+            <div id="cf-preview-box" style="padding:8px 10px; border-radius:8px; background:#faf9f6; border:0.8px solid rgba(24,24,24,0.08); font-family:var(--font-typewriter); font-size:8px; color:#5c5954; line-height:1.55; white-space:pre-line;"></div>
+            <div class="editor-field">
+                <label class="editor-label">NOTE / 附带一句话（选填）</label>
+                <input type="text" class="editor-input" id="cf-note-input" placeholder="例如：你看刚才这段对话...">
+            </div>
+            <div class="memory-mode-segment">
+                <button type="button" class="memory-mode-btn active" id="cf-tab-single" onclick="switchChatForwardTab('single')">私语单聊</button>
+                <button type="button" class="memory-mode-btn" id="cf-tab-group" onclick="switchChatForwardTab('group')">聚落群聊</button>
+            </div>
+            <div class="editor-field" id="cf-single-wrap">
+                <label class="editor-label">SELECT CHARACTER / 选择转发给哪位角色</label>
+                <div class="grp-member-list" id="cf-char-list" style="max-height:220px; overflow-y:auto;"></div>
+            </div>
+            <div class="editor-field" id="cf-group-wrap" style="display:none;">
+                <label class="editor-label">SELECT CONCLAVE / 选择转发至哪个群聊</label>
+                <div class="grp-member-list" id="cf-group-list" style="max-height:220px; overflow-y:auto;"></div>
+            </div>
+            <button type="button" class="glass-btn" onclick="closeChatForwardModal()">取消</button>
+        </div>
+    </div>
+
+    <!-- ================= 聊天记录转发 // 完整对话详览浮窗 ================= -->
+    <div class="memory-modal-overlay" id="chat-forward-viewer-modal" style="z-index:1435;" onclick="if(event.target===this) closeForwardedChatViewer()">
+        <div class="memory-modal-sheet" style="max-height:84dvh;">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;" id="cf-viewer-title">转发记录 // FORWARDED</span>
+                <button type="button" class="memory-modal-close" onclick="closeForwardedChatViewer()">✕</button>
+            </div>
+            <div id="cf-viewer-meta" style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted);"></div>
+            <div id="cf-viewer-body" style="display:flex; flex-direction:column; gap:8px; overflow-y:auto; max-height:62dvh; padding-right:2px;"></div>
+            <button type="button" class="glass-btn" onclick="closeForwardedChatViewer()">合上记录</button>
         </div>
     </div>
 
@@ -19249,6 +19485,12 @@
                 if (m.type === 'image') await DossierDB.delete(`chat_img_${m.id}`);
                 if (m.type === 'sticker' && !m.stickerId) await DossierDB.delete(`chat_stk_${m.id}`);
                 if (m.type === 'forum_post') await DossierDB.delete(`fshare_img_${m.id}`);
+                if (m.type === 'chat_forward' && Array.isArray(m.forwardSnapshot?.items)) {
+                    for (const it of m.forwardSnapshot.items) {
+                        if (it && it.imageDbKey) await DossierDB.delete(it.imageDbKey);
+                        if (it && it.stickerDbKey) await DossierDB.delete(it.stickerDbKey);
+                    }
+                }
                 if (m.type === 'voice') {
                     if (m.audioDbKey) await DossierDB.delete(m.audioDbKey);
                     await DossierDB.delete(`chat_audio_${m.id}`);
@@ -32526,6 +32768,12 @@ ${blockedNote}
                 if (m.type === 'image') keys.add(`chat_img_${m.id}`);
                 if (m.type === 'sticker' && !m.stickerId) keys.add(`chat_stk_${m.id}`);
                 if (m.type === 'forum_post') keys.add(`fshare_img_${m.id}`);
+                if (m.type === 'chat_forward' && Array.isArray(m.forwardSnapshot?.items)) {
+                    m.forwardSnapshot.items.forEach(it => {
+                        if (it && it.imageDbKey) keys.add(it.imageDbKey);
+                        if (it && it.stickerDbKey) keys.add(it.stickerDbKey);
+                    });
+                }
                 if (m.type === 'voice') {
                     if (m.audioDbKey) keys.add(m.audioDbKey);
                     keys.add(`chat_audio_${m.id}`);
@@ -33942,6 +34190,7 @@ ${blockedNote}
             if (last.type === 'location') return `${who}：[寻踪] ${last.locationName || ''}`;
             if (last.type === 'call') return `[${last.summaryLabel || '通话实录'}]`;
             if (last.type === 'forum_post') return `${who}：[清谈分享] ${last.postSnapshot?.title || (last.postSnapshot?.content || '').slice(0, 18) || '帖文'}`;
+            if (last.type === 'chat_forward' && last.forwardSnapshot) return `${who}：[聊天记录] ${last.forwardSnapshot.sourceTitle || '转发记录'}`;
             return `${who}：${last.text || ''}`;
         }
 
@@ -34494,6 +34743,7 @@ ${blockedNote}
                 else if (msg.type === 'voice') snip = `[语音] ${msg.text || ''}`;
                 else if (msg.type === 'call') snip = `[${msg.summaryLabel || '通话实录'}]`;
                 else if (msg.type === 'forum_post') snip = `[清谈分享] ${msg.postSnapshot?.title || (msg.postSnapshot?.content || '').slice(0, 24) || '帖文'}`;
+                else if (msg.type === 'chat_forward' && msg.forwardSnapshot) snip = `[聊天记录] ${msg.forwardSnapshot.sourceTitle || '转发记录'}（共 ${(msg.forwardSnapshot.items || []).length} 条）`;
 
                 grpQuoteSnippet = `${who}：${snip}`;
                 document.getElementById('grp-quote-preview-text').innerText = grpQuoteSnippet;
@@ -34586,6 +34836,12 @@ ${blockedNote}
                 if (m.type === 'image') await DossierDB.delete(`grp_img_${m.id}`);
                 if (m.type === 'sticker' && !m.stickerId) await DossierDB.delete(`grp_stk_${m.id}`);
                 if (m.type === 'forum_post') await DossierDB.delete(`fshare_img_${m.id}`);
+                if (m.type === 'chat_forward' && Array.isArray(m.forwardSnapshot?.items)) {
+                    for (const it of m.forwardSnapshot.items) {
+                        if (it && it.imageDbKey) await DossierDB.delete(it.imageDbKey);
+                        if (it && it.stickerDbKey) await DossierDB.delete(it.stickerDbKey);
+                    }
+                }
                 if (m.type === 'voice') {
                     if (m.audioDbKey) await DossierDB.delete(m.audioDbKey);
                     await DossierDB.delete(`grp_audio_${m.id}`);
@@ -34641,6 +34897,37 @@ ${blockedNote}
             groupHistories[currentGroupId] = (groupHistories[currentGroupId] || []).filter(m => !grpSelectedIds.has(m.id));
             await saveGroupsToStorage();
             exitGroupBatchMode();
+        };
+        window.triggerGroupForwardMessage = function() {
+            if (!grpLongPressMsgId || !currentGroupId) return;
+            const targetId = grpLongPressMsgId;
+            dismissGroupActionBubble();
+            const msg = (groupHistories[currentGroupId] || []).find(m => m && m.id === targetId && m.type !== 'typing');
+            if (!msg) return;
+            if (typeof window.openChatForwardModal === 'function') {
+                window.openChatForwardModal({
+                    sourceType: 'group',
+                    sourceId: currentGroupId,
+                    messages: [msg]
+                });
+            }
+        };
+
+        window.executeGroupBatchForward = function() {
+            if (!currentGroupId || grpSelectedIds.size === 0) {
+                return alert('请先勾选需要转发的群消息');
+            }
+            const picked = (groupHistories[currentGroupId] || [])
+                .filter(m => m && m.type !== 'typing' && grpSelectedIds.has(m.id));
+            if (picked.length === 0) return;
+            if (typeof window.openChatForwardModal === 'function') {
+                window.openChatForwardModal({
+                    sourceType: 'group',
+                    sourceId: currentGroupId,
+                    messages: picked,
+                    onSuccess: () => exitGroupBatchMode()
+                });
+            }
         };
 
         // ================= 5. 群内基础发信与拓展工具 =================
@@ -46880,7 +47167,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
         })();
     })();
     </script>
-    <!-- ================= 会话长按置顶引擎（单聊名录 / 群聊 / 清谈私信） ================= -->
+    <!-- ================= 会话长按置顶 & 最新消息动态置顶引擎（单聊名录 / 群聊 / 清谈私信） ================= -->
     <script>
     (function installSessionLongPressPinEngine() {
         const PIN_KEYS = {
@@ -46928,6 +47215,21 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 try { navigator.vibrate(14); } catch (e) {}
             }
             return nowPinned;
+        }
+
+        function getLatestTimestampFromList(list) {
+            if (!Array.isArray(list) || list.length === 0) return 0;
+            let maxTs = 0;
+            let checked = 0;
+            for (let i = list.length - 1; i >= 0 && checked < 6; i--) {
+                const m = list[i];
+                if (!m || m.type === 'typing') continue;
+                checked++;
+                const ts = Number(m.timestamp)
+                    || (typeof getMessageTimestamp === 'function' ? (getMessageTimestamp(m) || 0) : 0);
+                if (ts > maxTs) maxTs = ts;
+            }
+            return maxTs;
         }
 
         function bindLongPressPin(el, onTrigger) {
@@ -46988,18 +47290,25 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             }
         }
 
-        function sortPairsByPinned(pairs, pinnedIds) {
+        // 统一排序规则：长按置顶优先（保持置顶顺序） -> 未置顶按最新消息时间倒序 -> 无消息按原序
+        function sortPairsByPinnedAndLatest(pairs, pinnedIds) {
             const rank = new Map();
             pinnedIds.forEach((id, i) => rank.set(id, i));
             return pairs.sort((a, b) => {
-                const ra = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
-                const rb = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
-                if (ra !== rb) return ra - rb;
+                const aPinned = rank.has(a.id);
+                const bPinned = rank.has(b.id);
+                if (aPinned && bPinned) return rank.get(a.id) - rank.get(b.id);
+                if (aPinned) return -1;
+                if (bPinned) return 1;
+
+                const ta = Number(a.latestTs) || 0;
+                const tb = Number(b.latestTs) || 0;
+                if (tb !== ta) return tb - ta;
                 return a.origIdx - b.origIdx;
             });
         }
 
-        // 1. 单聊素笺名录置顶
+        // 1. 单聊素笺名录：置顶优先 + 最新消息自动上浮
         function enhanceSingleSessionList() {
             const host = document.getElementById('operatives-list-view');
             if (!host || !Array.isArray(characterList) || characterList.length === 0) return;
@@ -47007,8 +47316,19 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             if (cards.length !== characterList.length) return;
 
             const pinned = readPinnedIds('single');
-            const pairs = cards.map((el, idx) => ({ el, id: characterList[idx].id, origIdx: idx }));
-            sortPairsByPinned(pairs, pinned);
+            const pairs = cards.map((el, idx) => {
+                const id = el.dataset.sessionId || characterList[idx].id;
+                el.dataset.sessionId = id;
+                const hist = (typeof chatHistories === 'object' && Array.isArray(chatHistories[id])) ? chatHistories[id] : [];
+                return {
+                    el,
+                    id,
+                    origIdx: idx,
+                    latestTs: getLatestTimestampFromList(hist)
+                };
+            });
+
+            sortPairsByPinnedAndLatest(pairs, pinned);
 
             pairs.forEach(({ el, id }) => {
                 const isPinned = pinned.includes(id);
@@ -47031,7 +47351,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             renderRosterListView.__withSessionPin = true;
         }
 
-        // 2. 群聊（聚落会商）置顶
+        // 2. 群聊（聚落会商）：置顶优先 + 最新群消息自动上浮
         function enhanceGroupSessionList() {
             const host = document.getElementById('conclave-list-host');
             const allGroups = window.__DossierGroupBridge?.getAllGroups?.() || [];
@@ -47040,8 +47360,16 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             if (cards.length !== allGroups.length) return;
 
             const pinned = readPinnedIds('group');
-            const pairs = cards.map((el, idx) => ({ el, id: allGroups[idx].id, origIdx: idx }));
-            sortPairsByPinned(pairs, pinned);
+            const pairs = cards.map((el, idx) => {
+                const id = el.dataset.sessionId || allGroups[idx].id;
+                el.dataset.sessionId = id;
+                const gMsgs = window.__DossierGroupBridge?.getGroupMessagesById?.(id) || [];
+                const gInfo = window.__DossierGroupBridge?.getGroupInfoById?.(id);
+                const latestTs = getLatestTimestampFromList(gMsgs) || Number(gInfo?.createdAt) || 0;
+                return { el, id, origIdx: idx, latestTs };
+            });
+
+            sortPairsByPinnedAndLatest(pairs, pinned);
 
             pairs.forEach(({ el, id }) => {
                 const isPinned = pinned.includes(id);
@@ -47074,7 +47402,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             window.renderGroupConclavesList.__withSessionPin = true;
         }
 
-        // 3. 清谈私信列表置顶
+        // 3. 清谈私信列表置顶（本身已按 updatedAt 倒序，此处保持置顶优先）
         function enhanceQtDmList() {
             if (isEnhancingQtDm) return;
             const host = document.getElementById('qt-dm-list-host');
@@ -47086,12 +47414,12 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             const pairs = rows.map((el, idx) => {
                 const delBtn = el.querySelector('button[onclick*="deleteQingtanDmThread"]');
                 const m = delBtn ? String(delBtn.getAttribute('onclick') || '').match(/deleteQingtanDmThread\('([^']+)'/) : null;
-                return { el, id: m ? m[1] : `row_${idx}`, origIdx: idx };
+                return { el, id: m ? m[1] : `row_${idx}`, origIdx: idx, latestTs: 0 };
             });
 
             isEnhancingQtDm = true;
             try {
-                sortPairsByPinned(pairs, pinned);
+                sortPairsByPinnedAndLatest(pairs, pinned);
                 pairs.forEach(({ el, id }) => {
                     const isPinned = pinned.includes(id);
                     const nameBox = el.querySelector('.qt-dm-top > div:first-child');
@@ -47113,10 +47441,636 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             dmObs.observe(qtDmHost, { childList: true });
         }
 
+        // 4. 后台收到新消息时，若正停留在名录页则实时刷新预览并把该会话顶到最上
+        if (typeof showGlobalMessageToast === 'function' && !showGlobalMessageToast.__withSessionReorder) {
+            const _prevToast = showGlobalMessageToast;
+            showGlobalMessageToast = function(...args) {
+                const res = _prevToast.apply(this, args);
+                if (document.getElementById('view-messages')?.classList.contains('active')) {
+                    if (typeof renderRosterListView === 'function') renderRosterListView();
+                }
+                return res;
+            };
+            showGlobalMessageToast.__withSessionReorder = true;
+        }
+
+        // 5. 页面刚打开时，等待聊天记录从 IndexedDB 水合完成后立即重排一次单聊名录
+        (function syncRosterAfterChatHydration() {
+            if (typeof isChatHistoriesHydrated !== 'undefined' && isChatHistoriesHydrated) {
+                if (typeof renderRosterListView === 'function') renderRosterListView();
+                return;
+            }
+            const timer = setInterval(() => {
+                if (typeof isChatHistoriesHydrated !== 'undefined' && isChatHistoriesHydrated) {
+                    clearInterval(timer);
+                    if (typeof renderRosterListView === 'function') renderRosterListView();
+                }
+            }, 120);
+            setTimeout(() => clearInterval(timer), 8000);
+        })();
+
         // 初始化对齐一次当前已渲染的列表
         enhanceSingleSessionList();
         enhanceGroupSessionList();
         enhanceQtDmList();
+    })();
+    </script>
+    <!-- ================= 聊天记录双向转发引擎（单聊 ⇄ 群聊 / 其他角色） ================= -->
+    <script>
+    (function installChatRecordForwardEngine() {
+        let pendingForwardCtx = null; // { sourceType, sourceId, sourceTitle, messages, onSuccess }
+        let activeForwardTab = 'single';
+
+        function escCf(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getCharLabel(cid) {
+            const c = (characterList || []).find(x => x.id === cid);
+            if (!c) return '角色';
+            return (c.chatConfig && c.chatConfig.alias && c.chatConfig.alias.trim())
+                ? c.chatConfig.alias.trim()
+                : c.name;
+        }
+
+        function getSelfLabel(sourceType, sourceId) {
+            const p = typeof getEffectivePersonaForChar === 'function'
+                ? getEffectivePersonaForChar(sourceType === 'single' ? sourceId : null)
+                : null;
+            return (p && p.name) ? p.name : '我';
+        }
+
+        function summarizeSingleMsgForForward(m, selfName, fallbackTargetName) {
+            if (!m) return '';
+            if (m.type === 'system') return `[群动态] ${m.text || ''}`;
+            if (m.type === 'image') return '[图片]';
+            if (m.type === 'sticker') return `[表情：${m.desc || '逸趣'}]`;
+            if (m.type === 'voice') return `[语音] ${m.text || ''}`;
+            if (m.type === 'transfer') return `[润资转账 ${m.amount || ''} · ${m.note || '无笺言'}]`;
+            if (m.type === 'redpacket') {
+                const claims = (m.claims || []).map(c => `${c.claimerName}领¥${Number(c.amount || 0).toFixed(2)}`).join('、');
+                return `[拼手气红包 ¥${Number(m.totalAmount || 0).toFixed(2)} 共${m.totalCount || 1}份 · ${m.note || ''}${claims ? '；' + claims : ''}]`;
+            }
+            if (m.type === 'location') return `[寻踪定位 ${m.locationName || ''} · ${m.distance || '未知'}]`;
+            if (m.type === 'call') {
+                const kindTxt = m.callKind === 'video' ? '视频通话' : '语音通话';
+                if (m.status === 'completed' && Array.isArray(m.transcript) && m.transcript.length > 0) {
+                    const whoOther = m.targetName || fallbackTargetName;
+                    const lines = m.transcript.map(t => `${t.role === 'self' ? selfName : whoOther}：${t.text}`).join(' / ');
+                    return `[${kindTxt} · ${m.summaryLabel || '已接通'}] ${lines}`;
+                }
+                return `[${m.summaryLabel || kindTxt}]`;
+            }
+            if (m.type === 'forum_post' && m.postSnapshot) {
+                const s = m.postSnapshot;
+                return `[清谈分享] ${s.title ? `《${s.title}》 ` : ''}${s.authorName || ''}：${(s.content || '').slice(0, 80)}`;
+            }
+            if (m.type === 'chat_forward' && m.forwardSnapshot) {
+                const fs = m.forwardSnapshot;
+                return `[聊天记录] ${fs.sourceTitle || '聊天记录'}（共 ${(fs.items || []).length} 条）`;
+            }
+            return m.text || '';
+        }
+
+        async function buildForwardSnapshotAndDigest(ctx, forwardId, forwardNote) {
+            const { sourceType, sourceId, sourceTitle, messages } = ctx;
+            const selfName = getSelfLabel(sourceType, sourceId);
+            const fallbackTargetName = sourceType === 'single' ? getCharLabel(sourceId) : '群成员';
+            const items = [];
+
+            for (let i = 0; i < messages.length; i++) {
+                const m = messages[i];
+                if (!m || m.type === 'typing') continue;
+
+                const isSys = m.type === 'system';
+                const isSelf = m.role === 'self';
+                const senderName = isSys
+                    ? '系统动态'
+                    : (isSelf
+                        ? selfName
+                        : (sourceType === 'group'
+                            ? (m.senderName || getCharLabel(m.senderId))
+                            : fallbackTargetName));
+
+                const ts = m.timestamp || (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(m) : Date.now());
+                const readableText = summarizeSingleMsgForForward(m, selfName, senderName);
+
+                let imageDbKey = '';
+                if (m.type === 'image' && m.imageUrl) {
+                    let imgData = m.imageUrl;
+                    if (imgData.startsWith('[DB_REF]:')) {
+                        imgData = await DossierDB.get(imgData.replace('[DB_REF]:', '')) || '';
+                    }
+                    if (imgData && !imgData.startsWith('[DB_REF]:')) {
+                        imageDbKey = `fwd_img_${forwardId}_${i}`;
+                        await DossierDB.save(imageDbKey, imgData);
+                    }
+                }
+
+                let stickerId = '';
+                let stickerDbKey = '';
+                if (m.type === 'sticker') {
+                    if (m.stickerId) {
+                        stickerId = m.stickerId;
+                    } else if (m.url) {
+                        let stkData = m.url;
+                        if (stkData.startsWith('[DB_REF]:')) {
+                            stkData = await DossierDB.get(stkData.replace('[DB_REF]:', '')) || '';
+                        }
+                        if (stkData && !stkData.startsWith('[DB_REF]:') && !stkData.startsWith('[STK_REF]:')) {
+                            stickerDbKey = `fwd_stk_${forwardId}_${i}`;
+                            await DossierDB.save(stickerDbKey, stkData);
+                        }
+                    }
+                }
+
+                items.push({
+                    role: isSys ? 'system' : (isSelf ? 'self' : 'target'),
+                    type: m.type || 'text',
+                    senderName,
+                    quote: m.quote || '',
+                    text: readableText,
+                    desc: m.desc || '',
+                    imageDbKey,
+                    stickerId,
+                    stickerDbKey,
+                    timestamp: ts || Date.now()
+                });
+            }
+
+            const digestLines = [];
+            if (forwardNote) digestLines.push(forwardNote);
+            digestLines.push(`[转发了一段聊天记录 · ${sourceTitle}（共 ${items.length} 条）]`);
+            items.forEach((it, idx) => {
+                const qPart = it.quote ? `（引用：${it.quote}）` : '';
+                if (it.role === 'system') {
+                    digestLines.push(`${idx + 1}. ${it.text}`);
+                } else {
+                    digestLines.push(`${idx + 1}. ${it.senderName}${qPart}：${it.text}`);
+                }
+            });
+
+            return {
+                snapshot: {
+                    sourceType,
+                    sourceTitle,
+                    forwardedAt: Date.now(),
+                    items
+                },
+                fullTextForLlm: digestLines.join('\n')
+            };
+        }
+
+        // 1. 单聊单条 & 多选转发入口
+        window.triggerForwardMessage = function() {
+            if (!activeLongPressMsgId || !currentChatCharId) return;
+            const targetId = activeLongPressMsgId;
+            dismissMsgActionBubble();
+            const msg = (chatHistories[currentChatCharId] || []).find(m => m && m.id === targetId && m.type !== 'typing');
+            if (!msg) return;
+            window.openChatForwardModal({
+                sourceType: 'single',
+                sourceId: currentChatCharId,
+                messages: [msg]
+            });
+        };
+
+        window.executeBatchForward = function() {
+            if (!currentChatCharId || selectedMsgIds.size === 0) {
+                return alert('请先勾选需要转发的消息');
+            }
+            const picked = (chatHistories[currentChatCharId] || [])
+                .filter(m => m && m.type !== 'typing' && selectedMsgIds.has(m.id));
+            if (picked.length === 0) return;
+            window.openChatForwardModal({
+                sourceType: 'single',
+                sourceId: currentChatCharId,
+                messages: picked,
+                onSuccess: () => exitBatchSelectMode()
+            });
+        };
+
+        // 2. 转发目标选择浮窗
+        window.switchChatForwardTab = function(tab) {
+            activeForwardTab = tab === 'group' ? 'group' : 'single';
+            document.getElementById('cf-tab-single')?.classList.toggle('active', activeForwardTab === 'single');
+            document.getElementById('cf-tab-group')?.classList.toggle('active', activeForwardTab === 'group');
+            const sw = document.getElementById('cf-single-wrap');
+            const gw = document.getElementById('cf-group-wrap');
+            if (sw) sw.style.display = activeForwardTab === 'single' ? 'flex' : 'none';
+            if (gw) gw.style.display = activeForwardTab === 'group' ? 'flex' : 'none';
+        };
+
+        window.openChatForwardModal = function(opts) {
+            if (!opts || !Array.isArray(opts.messages) || opts.messages.length === 0) return;
+
+            const sourceType = opts.sourceType === 'group' ? 'group' : 'single';
+            const sourceId = opts.sourceId;
+            const sourceTitle = sourceType === 'group'
+                ? `群聊「${window.__DossierGroupBridge?.getGroupNameById?.(sourceId) || '聚落会商'}」`
+                : `与「${getCharLabel(sourceId)}」的聊天记录`;
+
+            pendingForwardCtx = {
+                sourceType,
+                sourceId,
+                sourceTitle,
+                messages: opts.messages,
+                onSuccess: opts.onSuccess || null
+            };
+
+            const selfName = getSelfLabel(sourceType, sourceId);
+            const fallbackTarget = sourceType === 'single' ? getCharLabel(sourceId) : '群成员';
+            const previewLines = opts.messages.slice(0, 3).map(m => {
+                const who = m.type === 'system'
+                    ? '系统'
+                    : (m.role === 'self' ? selfName : (sourceType === 'group' ? (m.senderName || getCharLabel(m.senderId)) : fallbackTarget));
+                const txt = summarizeSingleMsgForForward(m, selfName, who).replace(/\s+/g, ' ');
+                const shortTxt = txt.length > 34 ? txt.slice(0, 34) + '…' : txt;
+                return `${who}：${shortTxt}`;
+            });
+            if (opts.messages.length > 3) {
+                previewLines.push(`……等共 ${opts.messages.length} 条记录`);
+            }
+
+            const prevBox = document.getElementById('cf-preview-box');
+            if (prevBox) prevBox.innerText = `${sourceTitle}（${opts.messages.length} 条）\n${previewLines.join('\n')}`;
+            const noteInp = document.getElementById('cf-note-input');
+            if (noteInp) noteInp.value = '';
+
+            // 渲染单聊角色目标列表（排除当前单聊对象自身）
+            const charHost = document.getElementById('cf-char-list');
+            const targetChars = (characterList || []).filter(c => !(sourceType === 'single' && c.id === sourceId));
+            if (charHost) {
+                charHost.innerHTML = '';
+                if (targetChars.length === 0) {
+                    charHost.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">暂无其他可转发的角色档案</div>`;
+                } else {
+                    targetChars.forEach(c => {
+                        const cName = getCharLabel(c.id);
+                        const blocked = typeof isCharBlocked === 'function' && isCharBlocked(c.id);
+                        const avHtml = (c.avatar && c.avatar.trim())
+                            ? `<img src="${c.avatar}" alt="">`
+                            : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`;
+                        const row = document.createElement('div');
+                        row.className = 'grp-member-row';
+                        row.style.cursor = 'pointer';
+                        row.innerHTML = `
+                            <div class="grp-member-left">
+                                <div class="grp-member-avatar">${avHtml}</div>
+                                <div class="grp-member-info">
+                                    <span class="grp-member-name">${escCf(cName)}${blocked ? `<span class="grp-muted-badge">已拉黑</span>` : ''}</span>
+                                    <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);">${escCf(c.sector || '私语单聊')}</span>
+                                </div>
+                            </div>
+                            <button type="button" class="qt-text-btn primary">转发给 TA</button>
+                        `;
+                        row.onclick = () => confirmForwardToChar(c.id);
+                        charHost.appendChild(row);
+                    });
+                }
+            }
+
+            // 渲染聚落群聊目标列表（排除当前所在群聊自身）
+            const grpHost = document.getElementById('cf-group-list');
+            const allGroups = window.__DossierGroupBridge?.getAllGroups?.() || [];
+            const targetGroups = allGroups.filter(g => !(sourceType === 'group' && g.id === sourceId));
+            if (grpHost) {
+                grpHost.innerHTML = '';
+                if (targetGroups.length === 0) {
+                    grpHost.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">暂无其他聚落群聊，可先在讯息名册启立群聊</div>`;
+                } else {
+                    targetGroups.forEach(g => {
+                        const cnt = (g.memberIds || []).length + 1;
+                        const row = document.createElement('div');
+                        row.className = 'grp-member-row';
+                        row.style.cursor = 'pointer';
+                        row.innerHTML = `
+                            <div class="grp-member-left">
+                                <div class="grp-member-avatar" style="font-family:var(--font-serif); font-size:12px; font-weight:700; color:var(--ink-muted);">${escCf((g.name || '群').slice(0, 1))}</div>
+                                <div class="grp-member-info">
+                                    <span class="grp-member-name">${escCf(g.name || '聚落会商')}</span>
+                                    <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);">共 ${cnt} 位成员</span>
+                                </div>
+                            </div>
+                            <button type="button" class="qt-text-btn primary">转发进群</button>
+                        `;
+                        row.onclick = () => confirmForwardToGroup(g.id);
+                        grpHost.appendChild(row);
+                    });
+                }
+            }
+
+            // 智能默认页签：从群聊发起默认停在「私语单聊」；从单聊发起优先展示有目标的一侧
+            const defaultTab = sourceType === 'group'
+                ? 'single'
+                : (targetGroups.length > 0 && targetChars.length === 0 ? 'group' : 'single');
+            switchChatForwardTab(defaultTab);
+            document.getElementById('chat-forward-modal')?.classList.add('active');
+        };
+
+        window.closeChatForwardModal = function() {
+            document.getElementById('chat-forward-modal')?.classList.remove('active');
+            pendingForwardCtx = null;
+        };
+
+        // 3. 执行转发至指定角色（单聊）
+        window.confirmForwardToChar = async function(targetCharId) {
+            if (!targetCharId || !pendingForwardCtx) return;
+            if (typeof isCharBlocked === 'function' && isCharBlocked(targetCharId)) {
+                alert('您已将该角色拉黑，解除拉黑后方可转发记录。');
+                return;
+            }
+
+            const ctx = pendingForwardCtx;
+            const forwardNote = (document.getElementById('cf-note-input')?.value || '').trim();
+            const fwdId = 'cfwd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+            const { snapshot, fullTextForLlm } = await buildForwardSnapshotAndDigest(ctx, fwdId, forwardNote);
+
+            if (!chatHistories[targetCharId]) chatHistories[targetCharId] = [];
+            chatHistories[targetCharId].push({
+                id: fwdId,
+                role: 'self',
+                type: 'chat_forward',
+                text: fullTextForLlm,
+                forwardNote,
+                forwardSnapshot: snapshot,
+                timestamp: Date.now()
+            });
+
+            if (typeof markCharInteraction === 'function') markCharInteraction(targetCharId);
+            saveChatToStorage();
+
+            const onSuccess = ctx.onSuccess;
+            const count = snapshot.items.length;
+            const targetName = getCharLabel(targetCharId);
+            closeChatForwardModal();
+            if (typeof onSuccess === 'function') onSuccess();
+
+            if (currentChatCharId === targetCharId && document.getElementById('view-chat-chamber')?.classList.contains('active')) {
+                renderChatStream();
+            }
+
+            if (confirm(`已将 ${count} 条聊天记录转发给「${targetName}」。\n是否立即前往该角色单聊？`)) {
+                if (document.getElementById('view-group-chamber')?.classList.contains('active')) {
+                    closeGroupChamber();
+                }
+                openChatChamber(targetCharId);
+            }
+        };
+
+        // 4. 执行转发至指定群聊
+        window.confirmForwardToGroup = async function(targetGroupId) {
+            if (!targetGroupId || !pendingForwardCtx) return;
+            const grp = window.__DossierGroupBridge?.getGroupInfoById?.(targetGroupId);
+            if (!grp) return;
+            if (grp.selfKicked) {
+                alert('您当前已被移出该群聊，重新入群后方可转发记录。');
+                return;
+            }
+            if (Array.isArray(grp.mutedIds) && grp.mutedIds.includes('self')) {
+                alert('您当前在该群正处于禁言状态，暂不可转发记录。');
+                return;
+            }
+
+            const ctx = pendingForwardCtx;
+            const forwardNote = (document.getElementById('cf-note-input')?.value || '').trim();
+            const fwdId = 'gcfwd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+            const { snapshot, fullTextForLlm } = await buildForwardSnapshotAndDigest(ctx, fwdId, forwardNote);
+            const activeP = typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(null) : null;
+
+            const ok = window.__DossierGroupBridge?.appendMessageToGroup?.(targetGroupId, {
+                id: fwdId,
+                role: 'self',
+                senderId: 'self',
+                senderName: activeP ? activeP.name : '我',
+                type: 'chat_forward',
+                text: fullTextForLlm,
+                forwardNote,
+                forwardSnapshot: snapshot,
+                timestamp: Date.now()
+            });
+            if (!ok) return;
+
+            const onSuccess = ctx.onSuccess;
+            const count = snapshot.items.length;
+            const gName = grp.name || '聚落会商';
+            closeChatForwardModal();
+            if (typeof onSuccess === 'function') onSuccess();
+
+            if (confirm(`已将 ${count} 条聊天记录转发至群聊「${gName}」。\n是否立即前往该群聊？`)) {
+                if (document.getElementById('view-chat-chamber')?.classList.contains('active')) {
+                    closeChatChamber();
+                }
+                openGroupChamber(targetGroupId);
+            }
+        };
+
+        // 5. 构建转发卡片 HTML 并无侵入挂载到单聊与群聊流
+        function buildForwardCardInnerHtml(msg, sourceType) {
+            const snap = msg.forwardSnapshot;
+            const items = Array.isArray(snap?.items) ? snap.items : [];
+            const previewRows = items.slice(0, 3).map(it => {
+                const lineStr = it.role === 'system' ? it.text : `${it.senderName}：${it.text}`;
+                return `<div class="cf-share-line">${escCf(lineStr)}</div>`;
+            }).join('');
+            const moreHint = items.length > 3 ? `<div class="cf-share-line" style="opacity:0.65;">……共 ${items.length} 条记录</div>` : '';
+            const noteHtml = msg.forwardNote ? `<div class="cf-share-note">${escCf(msg.forwardNote)}</div>` : '';
+            const safeId = escCf(msg.id);
+
+            return `
+                <div class="cf-share-card" onclick="openForwardedChatViewer('${safeId}', event, '${sourceType}')">
+                    <div class="cf-share-head">
+                        <span class="cf-share-title">${escCf(snap?.sourceTitle || '聊天记录')}</span>
+                        <span class="cf-share-tag">转发</span>
+                    </div>
+                    <div class="cf-share-list">${previewRows}${moreHint}</div>
+                    <div class="cf-share-foot">
+                        <span>聊天记录 · ${items.length} 条</span>
+                        <span>展阅详情 ↗</span>
+                    </div>
+                </div>
+                ${noteHtml}
+            `;
+        }
+
+        if (typeof renderChatStream === 'function' && !renderChatStream.__withChatForwardCard) {
+            const _prevRenderChat = renderChatStream;
+            renderChatStream = function(...args) {
+                const res = _prevRenderChat.apply(this, args);
+                if (!currentChatCharId) return res;
+                const list = chatHistories[currentChatCharId] || [];
+                list.forEach(msg => {
+                    if (!msg || msg.type !== 'chat_forward' || !msg.forwardSnapshot) return;
+                    const rowEl = document.getElementById(`chat-row-${msg.id}`);
+                    const payloadEl = document.getElementById(`payload-${msg.id}`);
+                    if (!payloadEl) return;
+                    if (rowEl) rowEl.classList.add('is-chat-forward');
+                    payloadEl.innerHTML = buildForwardCardInnerHtml(msg, 'single');
+                });
+                return res;
+            };
+            renderChatStream.__withChatForwardCard = true;
+        }
+
+        if (typeof window.renderGroupStream === 'function' && !window.renderGroupStream.__withChatForwardCard) {
+            const _prevRenderGrp = window.renderGroupStream;
+            window.renderGroupStream = function(...args) {
+                const res = _prevRenderGrp.apply(this, args);
+                const list = window.__DossierGroupBridge?.getCurrentGroupMessages?.() || [];
+                list.forEach(msg => {
+                    if (!msg || msg.type !== 'chat_forward' || !msg.forwardSnapshot) return;
+                    const rowEl = document.getElementById(`grp-row-${msg.id}`);
+                    const payloadEl = document.getElementById(`grp-payload-${msg.id}`);
+                    if (!payloadEl) return;
+                    if (rowEl) rowEl.classList.add('is-chat-forward');
+                    payloadEl.innerHTML = buildForwardCardInnerHtml(msg, 'group');
+                });
+                return res;
+            };
+            window.renderGroupStream.__withChatForwardCard = true;
+        }
+
+        // 6. 点击转发卡片展阅完整聊天记录
+        window.openForwardedChatViewer = async function(msgId, e, sourceType = 'single') {
+            if (e) e.stopPropagation();
+            if (sourceType === 'group') {
+                if (document.getElementById('view-group-chamber')?.classList.contains('batch-mode')) return;
+            } else {
+                if (typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode) return;
+            }
+
+            let msg = null;
+            if (sourceType === 'group') {
+                const gList = window.__DossierGroupBridge?.getCurrentGroupMessages?.() || [];
+                msg = gList.find(m => m && m.id === msgId);
+            } else if (currentChatCharId) {
+                msg = (chatHistories[currentChatCharId] || []).find(m => m && m.id === msgId);
+            }
+            if (!msg || !msg.forwardSnapshot) return;
+
+            const snap = msg.forwardSnapshot;
+            const items = Array.isArray(snap.items) ? snap.items : [];
+            const titleEl = document.getElementById('cf-viewer-title');
+            const metaEl = document.getElementById('cf-viewer-meta');
+            const bodyEl = document.getElementById('cf-viewer-body');
+            if (!bodyEl) return;
+
+            if (titleEl) titleEl.innerText = snap.sourceTitle || '聊天记录详览';
+            if (metaEl) {
+                const tStr = snap.forwardedAt && typeof formatRealWorldTime === 'function'
+                    ? formatRealWorldTime(snap.forwardedAt)
+                    : '';
+                metaEl.innerText = `共 ${items.length} 条记录${tStr ? ` · 转发于 ${tStr}` : ''}`;
+            }
+
+            bodyEl.innerHTML = '';
+            for (const it of items) {
+                const card = document.createElement('div');
+                card.className = 'cf-viewer-item';
+
+                const timeLabel = it.timestamp && typeof formatCompactBubbleTime === 'function'
+                    ? formatCompactBubbleTime(it.timestamp)
+                    : '';
+
+                let mediaHtml = '';
+                if (it.imageDbKey) {
+                    const imgSrc = await DossierDB.get(it.imageDbKey);
+                    if (imgSrc) {
+                        mediaHtml = `<img src="${imgSrc}" class="chat-img-payload" style="max-height:190px; margin-top:4px;" onclick="if(typeof openDossierImageLightboxByUrl==='function') openDossierImageLightboxByUrl(this.src)">`;
+                    }
+                } else if (it.type === 'sticker') {
+                    let stkSrc = '';
+                    if (it.stickerId) {
+                        const matched = (globalStickers || []).find(s => s.id === it.stickerId);
+                        stkSrc = (matched && matched.url && !matched.url.startsWith('[DB_REF]:'))
+                            ? matched.url
+                            : (await DossierDB.get(`stk_img_${it.stickerId}`) || '');
+                    } else if (it.stickerDbKey) {
+                        stkSrc = await DossierDB.get(it.stickerDbKey) || '';
+                    }
+                    if (stkSrc) {
+                        mediaHtml = `<img src="${stkSrc}" class="chat-sticker-payload" style="max-width:110px; max-height:110px; margin-top:4px;" title="${escCf(it.desc || '')}">`;
+                    }
+                }
+
+                const quoteHtml = it.quote ? `<div class="cf-viewer-quote">引用：${escCf(it.quote)}</div>` : '';
+                const textHtml = mediaHtml ? '' : `<div class="cf-viewer-text">${escCf(it.text || '')}</div>`;
+
+                card.innerHTML = `
+                    <div class="cf-viewer-head">
+                        <span>${escCf(it.senderName || '成员')}</span>
+                        ${timeLabel ? `<span class="cf-viewer-time">${escCf(timeLabel)}</span>` : ''}
+                    </div>
+                    ${quoteHtml}
+                    ${textHtml}
+                    ${mediaHtml}
+                `;
+                bodyEl.appendChild(card);
+            }
+
+            document.getElementById('chat-forward-viewer-modal')?.classList.add('active');
+        };
+
+        window.closeForwardedChatViewer = function() {
+            document.getElementById('chat-forward-viewer-modal')?.classList.remove('active');
+        };
+
+        // 7. 摘要预览、引用与顶部弹条兼容挂钩
+        if (typeof getCharacterCardLiveMeta === 'function' && !getCharacterCardLiveMeta.__withChatForward) {
+            const _prevMeta = getCharacterCardLiveMeta;
+            getCharacterCardLiveMeta = function(char) {
+                const res = _prevMeta(char);
+                const hist = (typeof chatHistories === 'object' && Array.isArray(chatHistories[char.id]))
+                    ? chatHistories[char.id].filter(m => m && m.type !== 'typing')
+                    : [];
+                const last = hist[hist.length - 1];
+                if (last && last.type === 'chat_forward' && last.forwardSnapshot) {
+                    res.latestPreview = `[聊天记录] ${last.forwardSnapshot.sourceTitle || '转发记录'}`;
+                }
+                return res;
+            };
+            getCharacterCardLiveMeta.__withChatForward = true;
+        }
+
+        if (typeof summarizeMsgForToast === 'function' && !summarizeMsgForToast.__withChatForward) {
+            const _prevToastSum = summarizeMsgForToast;
+            summarizeMsgForToast = function(msg) {
+                if (msg && msg.type === 'chat_forward' && msg.forwardSnapshot) {
+                    return `[聊天记录] ${msg.forwardSnapshot.sourceTitle || '转发记录'}`;
+                }
+                return _prevToastSum(msg);
+            };
+            summarizeMsgForToast.__withChatForward = true;
+        }
+
+        if (typeof triggerQuoteMessage === 'function' && !triggerQuoteMessage.__withChatForward) {
+            const _prevQuote = triggerQuoteMessage;
+            triggerQuoteMessage = function() {
+                if (activeLongPressMsgId && currentChatCharId) {
+                    const msg = (chatHistories[currentChatCharId] || []).find(m => m && m.id === activeLongPressMsgId);
+                    if (msg && msg.type === 'chat_forward' && msg.forwardSnapshot) {
+                        const snippet = `[聊天记录] ${msg.forwardSnapshot.sourceTitle || '转发记录'}（共 ${(msg.forwardSnapshot.items || []).length} 条）`;
+                        currentQuoteSnippet = snippet;
+                        const quoteBar = document.getElementById('chat-quote-bar');
+                        const quoteText = document.getElementById('quote-preview-text');
+                        if (quoteBar && quoteText) {
+                            quoteText.innerText = snippet;
+                            quoteBar.classList.add('active');
+                        }
+                        document.getElementById('chat-input-field')?.focus();
+                        dismissMsgActionBubble();
+                        return;
+                    }
+                }
+                return _prevQuote();
+            };
+            triggerQuoteMessage.__withChatForward = true;
+        }
     })();
     </script>
 </body>
