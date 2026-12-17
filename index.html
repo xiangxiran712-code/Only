@@ -20276,8 +20276,14 @@
 
             const wbResult = evaluateWorldbookForChat(targetCharId, chatHistories[targetCharId] || []);
 
-            // 读取当前角色已开启的记忆（永久读取直接注入 + 关键词匹配按近期对话触发）
-            const memoryInject = buildActiveMemoryPrompt(targetCharId, chatHistories[targetCharId] || []);
+            // 读取当前角色已开启的记忆（线上单聊走下方时间轴混排，不重复塞入 systemPrompt）
+            window.__inOnlineTimelineMerge = true;
+            let memoryInject = '';
+            try {
+                memoryInject = buildActiveMemoryPrompt(targetCharId, chatHistories[targetCharId] || []);
+            } finally {
+                window.__inOnlineTimelineMerge = false;
+            }
 
             let voiceGuidance = '本次回复全部采用文字消息发送。';
             if (cfg.voiceEnabled) {
@@ -20338,15 +20344,46 @@ ${stickerGuidance}
             const historyWindow = (chatHistories[targetCharId] || [])
                 .filter(m => m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白')))
                 .slice(-contextLimit);
-            
-            historyWindow.forEach(m => {
+
+            const selfLabel = activePersona ? activePersona.name : '用户';
+            const charLabel = target.chatConfig?.alias || target.name;
+
+            // 构建统一时间轴：将线上消息与开启互通的线下剧情按真实时间戳混排
+            const timelineItems = historyWindow.map((m, idx) => ({
+                channel: 'online',
+                ts: getMessageTimestamp(m) || 0,
+                seq: idx,
+                msg: m
+            }));
+
+            let hasStoryBridgeItems = false;
+            if (cfg.bridgeStoryEnabled && window.__DossierStoryBridge?.getRecentStoryItems) {
+                const storyLimit = Math.max(1, Math.min(100, parseInt(cfg.bridgeStoryCount) || 6));
+                const storyItems = window.__DossierStoryBridge.getRecentStoryItems(targetCharId, storyLimit, charLabel, selfLabel);
+                if (storyItems.length > 0) {
+                    hasStoryBridgeItems = true;
+                    storyItems.forEach((st, idx) => {
+                        timelineItems.push({
+                            channel: 'story',
+                            ts: st.ts || 0,
+                            seq: 10000 + idx,
+                            item: st
+                        });
+                    });
+                }
+            }
+
+            if (hasStoryBridgeItems) {
+                timelineItems.sort((a, b) => (a.ts - b.ts) || (a.seq - b.seq));
+                messagesPayload[0].content += '\n\n【线上线下时间轴互通准则】：下方对话流已按真实发生的先后顺序混排了「线下当面剧情」与「线上手机消息」。请严格分辨事件发生的前后时间，紧承最末尾刚刚发生的进展自然回应；回复时保持线上手机短消息与 ||| 分条，严禁输出任何时间轴标签或小说长文。';
+            }
+
+            const pushOnlineEntry = (m) => {
                 let role = m.role === 'self' ? 'user' : 'assistant';
                 let timePrefix = '';
                 if (isTimeAware) {
                     const msgTs = getMessageTimestamp(m);
-                    if (msgTs) {
-                        timePrefix = `[${formatRealWorldTime(msgTs)}] `;
-                    }
+                    if (msgTs) timePrefix = `[${formatRealWorldTime(msgTs)}] `;
                 }
 
                 if (m.type === 'image') {
@@ -20368,16 +20405,48 @@ ${stickerGuidance}
                     else if (m.type === 'location') textPayload = `[共享了位置] 地点：${m.locationName}，距离：${m.distance}`;
                     else if (m.type === 'sticker') textPayload = `[发送了表情包] 含义：${m.desc}`;
                     else if (m.type === 'call') {
-                        const selfLabel = activePersona ? activePersona.name : '用户';
-                        const charLabel = target.chatConfig?.alias || target.name;
                         textPayload = formatCallRecordForContext(m, selfLabel, charLabel);
                     } else {
                         textPayload = m.text || '';
                         if (m.quote) textPayload = `[引用了: "${m.quote}"] ${textPayload}`;
                     }
-                    // 不再往 assistant 发言前拼接方括号标签，并顺手过滤掉历史里已误输出的前缀，防连锁模仿
                     const sanitizedHistText = String(textPayload || '').replace(/^(?:\[(?:你在)?被拉黑期间[^\]]*\]\s*)+/g, '');
                     messagesPayload.push({ role: role, content: `${timePrefix}${sanitizedHistText}` });
+                }
+            };
+
+            let storyBuffer = [];
+            const flushStoryBuffer = (isAtVeryEnd) => {
+                if (storyBuffer.length === 0) return;
+                const firstTs = storyBuffer[0].ts;
+                const lastTs = storyBuffer[storyBuffer.length - 1].ts;
+                const timeSpan = firstTs
+                    ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
+                    : '近期';
+                const lines = storyBuffer.map(st => {
+                    const who = st.role === 'self' ? selfLabel : charLabel;
+                    const tTag = st.ts ? `[${formatCompactBubbleTime(st.ts)}] ` : '';
+                    return `${tTag}${who}：${st.text.slice(0, 1200)}`;
+                }).join('\n\n');
+
+                const header = isAtVeryEnd
+                    ? `[时间轴衔接 · 刚刚发生的线下当面剧情（${timeSpan}，发生在上面所有线上消息之后）]`
+                    : `[时间轴插叙 · 线下当面剧情（${timeSpan}）]`;
+                const footer = isAtVeryEnd
+                    ? `[以上线下剧情刚刚发生，现在对话切回线上手机单聊。请紧承刚刚线下剧情的最新进展，以手机短消息口吻（用 ||| 分条）自然开口，严禁忽略刚刚的线下剧情而跑去接更早以前的旧线上消息，也严禁写成小说长文。]`
+                    : `[以上线下剧情暂告一段落，以下继续线上手机聊天]`;
+
+                messagesPayload.push({ role: 'user', content: `${header}\n${lines}\n${footer}` });
+                storyBuffer = [];
+            };
+
+            timelineItems.forEach((entry, idx) => {
+                if (entry.channel === 'story') {
+                    storyBuffer.push(entry.item);
+                    if (idx === timelineItems.length - 1) flushStoryBuffer(true);
+                } else {
+                    flushStoryBuffer(false);
+                    pushOnlineEntry(entry.msg);
                 }
             });
 
@@ -39299,7 +39368,7 @@ ${snap.visibleText}
             const _prevBuildMem = buildActiveMemoryPrompt;
             buildActiveMemoryPrompt = function(charId, historyList = []) {
                 const baseMem = _prevBuildMem(charId, historyList);
-                if (window.__inGroupAiRequest || window.__storyModeInternalReq > 0) return baseMem;
+                if (window.__inGroupAiRequest || window.__storyModeInternalReq > 0 || window.__inOnlineTimelineMerge) return baseMem;
                 if (typeof voiceCallState !== 'undefined' && voiceCallState.active) return baseMem;
                 if (typeof videoCallState !== 'undefined' && videoCallState.active) return baseMem;
 
@@ -40536,28 +40605,14 @@ ${snap.visibleText}
                 window.__storyModeInternalReq = Math.max(0, window.__storyModeInternalReq - 1);
             }
 
-            let onlineBridgeText = '';
-            if (storyState.syncOnlineChat && Array.isArray(chatHistories[targetCharId])) {
-                const onlineLimit = Math.max(1, Math.min(200, parseInt(storyState.syncOnlineCount) || 10));
-                const onlineSlice = chatHistories[targetCharId]
-                    .filter(m => m && m.type !== 'typing')
-                    .slice(-onlineLimit)
-                    .map(m => {
-                        const who = m.role === 'self' ? userName : charName;
-                        if (m.type === 'image') return `${who}：[图片]`;
-                        if (m.type === 'voice') return `${who}：[语音] ${m.text || ''}`;
-                        if (m.type === 'transfer') return `${who}：[转账 ${m.amount || ''} · ${m.note || ''}]`;
-                        if (m.type === 'location') return `${who}：[定位 ${m.locationName || ''}]`;
-                        if (m.type === 'sticker') return `${who}：[表情 ${m.desc || ''}]`;
-                        if (m.type === 'call') return `${who}：[${m.summaryLabel || '通话记录'}]`;
-                        return `${who}：${m.text || ''}`;
-                    })
-                    .filter(Boolean)
-                    .join('\n');
-                if (onlineSlice) {
-                    onlineBridgeText = `\n【近期线上单聊背景（最近 ${onlineLimit} 条，仅作自然参考，切勿破坏当前面对面线下氛围）】:\n${onlineSlice}`;
-                }
-            }
+            const onlineBridgeList = (storyState.syncOnlineChat && Array.isArray(chatHistories[targetCharId]))
+                ? chatHistories[targetCharId]
+                    .filter(m => m && m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白')))
+                    .slice(-Math.max(1, Math.min(200, parseInt(storyState.syncOnlineCount) || 10)))
+                : [];
+            const onlineBridgeText = onlineBridgeList.length > 0
+                ? '\n【线上线下时间轴互通准则】：下方对话流已按真实发生的先后顺序混排了「线上手机单聊」与「线下当面剧情」。请严格按时间先后承接最新进展（若刚刚在手机上聊过，必须自然接上手机里聊完的事），回复时保持线下长文体裁，严禁输出任何时间轴标签或 ||| 分条。'
+                : '';
 
             const preset = storyState.presetsEnabled ? getActivePresetObj() : null;
             const presetRelativeParts = [];
@@ -40606,18 +40661,84 @@ ${lengthRule}
             const ctxLimit = Math.max(2, parseInt(storyState.contextFloors) || 16);
             const sliceHist = validHist.slice(-ctxLimit);
             const messagesPayload = [{ role: 'system', content: systemPrompt }];
-            sliceHist.forEach(m => {
-                const cleanedPromptText = applyStoryRegexRules(m.text || '', 'prompt', m.role, charName, userName).trim();
-                if (!cleanedPromptText) return;
-                messagesPayload.push({ role: m.role === 'self' ? 'user' : 'assistant', content: cleanedPromptText });
+
+            const storyTimeline = sliceHist.map((m, idx) => ({
+                channel: 'story',
+                ts: getMessageTimestamp(m) || Number(m.timestamp) || 0,
+                seq: idx,
+                msg: m
+            }));
+
+            if (onlineBridgeList.length > 0) {
+                onlineBridgeList.forEach((m, idx) => {
+                    storyTimeline.push({
+                        channel: 'online',
+                        ts: getMessageTimestamp(m) || 0,
+                        seq: 10000 + idx,
+                        msg: m
+                    });
+                });
+                storyTimeline.sort((a, b) => (a.ts - b.ts) || (a.seq - b.seq));
+            }
+
+            const formatOnlineForStory = (m) => {
+                const who = m.role === 'self' ? userName : charName;
+                const ts = getMessageTimestamp(m);
+                const tTag = ts ? `[${formatCompactBubbleTime(ts)}] ` : '';
+                if (m.type === 'image') return `${tTag}${who}：[图片]`;
+                if (m.type === 'voice') return `${tTag}${who}：[语音] ${m.text || ''}`;
+                if (m.type === 'transfer') return `${tTag}${who}：[转账 ${m.amount || ''} · ${m.note || ''}]`;
+                if (m.type === 'location') return `${tTag}${who}：[定位 ${m.locationName || ''}]`;
+                if (m.type === 'sticker') return `${tTag}${who}：[表情 ${m.desc || ''}]`;
+                if (m.type === 'call') {
+                    return `${tTag}${typeof formatCallRecordForContext === 'function' ? formatCallRecordForContext(m, userName, charName) : `[${m.summaryLabel || '通话记录'}]`}`;
+                }
+                const qPrefix = m.quote ? `[引用：${m.quote}] ` : '';
+                return `${tTag}${who}：${qPrefix}${m.text || ''}`;
+            };
+
+            let onlineBuffer = [];
+            const flushOnlineBuffer = (isAtVeryEnd) => {
+                if (onlineBuffer.length === 0) return;
+                const firstTs = getMessageTimestamp(onlineBuffer[0]);
+                const lastTs = getMessageTimestamp(onlineBuffer[onlineBuffer.length - 1]);
+                const timeSpan = firstTs
+                    ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
+                    : '近期';
+                const lines = onlineBuffer.map(formatOnlineForStory).filter(Boolean).join('\n');
+
+                const header = isAtVeryEnd
+                    ? `[时间轴衔接 · 刚刚发生的线上手机单聊（${timeSpan}，发生在上面线下剧情之后）]`
+                    : `[时间轴插叙 · 线上手机单聊（${timeSpan}）]`;
+                const footer = isAtVeryEnd
+                    ? `[以上线上手机聊天刚刚发生，现在视角切回面对面的线下剧情模式。请紧承刚刚在线上聊完的事情自然衔接并推进线下长文剧情，严禁无视线上刚发生的事而只接更早的旧楼层，也严禁使用 ||| 分条。]`
+                    : `[以上手机聊天告一段落，以下回到面对面线下剧情]`;
+
+                messagesPayload.push({ role: 'user', content: `${header}\n${lines}\n${footer}` });
+                onlineBuffer = [];
+            };
+
+            storyTimeline.forEach((entry, idx) => {
+                if (entry.channel === 'online') {
+                    onlineBuffer.push(entry.msg);
+                    if (idx === storyTimeline.length - 1) flushOnlineBuffer(true);
+                } else {
+                    flushOnlineBuffer(false);
+                    const cleanedPromptText = applyStoryRegexRules(entry.msg.text || '', 'prompt', entry.msg.role, charName, userName).trim();
+                    if (!cleanedPromptText) return;
+                    messagesPayload.push({ role: entry.msg.role === 'self' ? 'user' : 'assistant', content: cleanedPromptText });
+                }
             });
 
+            const endedWithOnline = storyTimeline.length > 0 && storyTimeline[storyTimeline.length - 1].channel === 'online';
             if (mode === 'continue') {
                 messagesPayload.push({
                     role: 'user',
-                    content: '[续写指令] 请紧承上一楼结尾的自然情境、情绪与细节，无缝向下续写一段新的长文剧情，不要重复前面已经写过的句子。'
+                    content: endedWithOnline
+                        ? '[续写指令] 请紧承刚刚线上手机单聊的最新进展与前文线下情境，自然过渡并续写一段新的线下长文剧情，不要重复前面已经写过的句子。'
+                        : '[续写指令] 请紧承上一楼结尾的自然情境、情绪与细节，无缝向下续写一段新的长文剧情，不要重复前面已经写过的句子。'
                 });
-            } else if (sliceHist.length === 0) {
+            } else if (sliceHist.length === 0 && !endedWithOnline) {
                 messagesPayload.push({
                     role: 'user',
                     content: `[开篇指令] 请由 ${charName} 率先开启这场面对面的线下剧情，细腻勾勒当下环境与初见氛围，留出供 ${userName} 接话互动的契机。`
@@ -41472,6 +41593,19 @@ ${lengthRule}
             getStoryCount(charId) {
                 if (!charId || !storyState.histories[charId]) return 0;
                 return storyState.histories[charId].filter(m => m && m.type !== 'typing' && m.type !== 'streaming').length;
+            },
+            getRecentStoryItems(charId, limit, charName, userName) {
+                if (!charId || !storyState.histories[charId]) return [];
+                const cnt = Math.max(1, Math.min(100, parseInt(limit, 10) || 6));
+                return storyState.histories[charId]
+                    .filter(m => m && m.type !== 'typing' && m.type !== 'streaming' && m.text)
+                    .slice(-cnt)
+                    .map(m => ({
+                        role: m.role === 'self' ? 'self' : 'target',
+                        text: applyStoryRegexRules(m.text, 'prompt', m.role, charName, userName).trim(),
+                        ts: getMessageTimestamp(m) || Number(m.timestamp) || 0
+                    }))
+                    .filter(item => item.text);
             },
             async restoreStoryMessages(charId, messages) {
                 if (!charId || !Array.isArray(messages)) return { ok: false, totalCount: 0 };
