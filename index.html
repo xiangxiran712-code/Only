@@ -20348,7 +20348,7 @@ ${stickerGuidance}
             const selfLabel = activePersona ? activePersona.name : '用户';
             const charLabel = target.chatConfig?.alias || target.name;
 
-            // 构建统一时间轴：将线上消息与开启互通的线下剧情按真实时间戳混排
+            // 构建统一时间轴：将线上单聊、开启互通的线下剧情与勾选的群聊按真实时间戳混排
             const timelineItems = historyWindow.map((m, idx) => ({
                 channel: 'online',
                 ts: getMessageTimestamp(m) || 0,
@@ -20373,9 +20373,35 @@ ${stickerGuidance}
                 }
             }
 
-            if (hasStoryBridgeItems) {
+            let hasGroupBridgeItems = false;
+            if (cfg.bridgeGroupEnabled && Array.isArray(cfg.bridgeGroupIds) && cfg.bridgeGroupIds.length > 0 && window.__DossierGroupBridge?.getGroupMessagesById) {
+                const grpLimit = Math.max(1, Math.min(100, parseInt(cfg.bridgeGroupCount) || 10));
+                cfg.bridgeGroupIds.forEach((gid, gIdx) => {
+                    const gName = window.__DossierGroupBridge.getGroupNameById?.(gid);
+                    const gMsgs = window.__DossierGroupBridge.getGroupMessagesById(gid) || [];
+                    if (!gName || gMsgs.length === 0) return;
+                    gMsgs.slice(-grpLimit).forEach((gm, mIdx) => {
+                        if (!gm || gm.type === 'typing') return;
+                        hasGroupBridgeItems = true;
+                        timelineItems.push({
+                            channel: 'group',
+                            groupId: gid,
+                            groupName: gName,
+                            ts: getMessageTimestamp(gm) || Number(gm.timestamp) || 0,
+                            seq: 20000 + gIdx * 1000 + mIdx,
+                            msg: gm
+                        });
+                    });
+                });
+            }
+
+            if (hasStoryBridgeItems || hasGroupBridgeItems) {
                 timelineItems.sort((a, b) => (a.ts - b.ts) || (a.seq - b.seq));
-                messagesPayload[0].content += '\n\n【线上线下时间轴互通准则】：下方对话流已按真实发生的先后顺序混排了「线下当面剧情」与「线上手机消息」。请严格分辨事件发生的前后时间，紧承最末尾刚刚发生的进展自然回应；回复时保持线上手机短消息与 ||| 分条，严禁输出任何时间轴标签或小说长文。';
+                const bridgedKinds = [
+                    hasStoryBridgeItems ? '「线下当面剧情」' : '',
+                    hasGroupBridgeItems ? '「群聊消息」' : ''
+                ].filter(Boolean).join('与');
+                messagesPayload[0].content += `\n\n【跨室时间轴互通准则】：下方对话流已按真实发生的先后顺序混排了${bridgedKinds}与「一对一线上私聊」。请严格分辨事件发生的前后时间，紧承最末尾刚刚发生的进展自然回应；回复时保持线上手机短消息与 ||| 分条，严禁输出任何时间轴标签、群聊前缀或小说长文。`;
             }
 
             const pushOnlineEntry = (m) => {
@@ -20415,6 +20441,22 @@ ${stickerGuidance}
                 }
             };
 
+            const formatGroupMsgForSingle = (gm) => {
+                const ts = getMessageTimestamp(gm) || Number(gm.timestamp) || 0;
+                const tTag = ts ? `[${formatCompactBubbleTime(ts)}] ` : '';
+                if (gm.type === 'system') return `${tTag}[群动态] ${gm.text || ''}`;
+                const who = gm.role === 'self' ? selfLabel : (gm.senderName || '群成员');
+                if (gm.type === 'redpacket') return `${tTag}${who}：[拼手气红包 ¥${Number(gm.totalAmount || 0).toFixed(2)} · ${gm.note || ''}]`;
+                if (gm.type === 'image') return `${tTag}${who}：[图片]`;
+                if (gm.type === 'voice') return `${tTag}${who}：[语音] ${gm.text || ''}`;
+                if (gm.type === 'sticker') return `${tTag}${who}：[表情:${gm.desc || ''}]`;
+                if (gm.type === 'location') return `${tTag}${who}：[定位:${gm.locationName || ''}]`;
+                if (gm.type === 'call') return `${tTag}${who}：[${gm.summaryLabel || '群内通话'}]`;
+                if (gm.type === 'forum_post') return `${tTag}${who}：[清谈分享] ${gm.postSnapshot?.title || (gm.postSnapshot?.content || '').slice(0, 30) || '帖文'}`;
+                const qPrefix = gm.quote ? `[引用：${gm.quote}] ` : '';
+                return `${tTag}${who}：${qPrefix}${gm.text || ''}`;
+            };
+
             let storyBuffer = [];
             const flushStoryBuffer = (isAtVeryEnd) => {
                 if (storyBuffer.length === 0) return;
@@ -20440,12 +20482,44 @@ ${stickerGuidance}
                 storyBuffer = [];
             };
 
+            let groupBuffer = [];
+            const flushGroupBuffer = (isAtVeryEnd) => {
+                if (groupBuffer.length === 0) return;
+                const gName = groupBuffer[0].groupName || '群聊';
+                const firstTs = groupBuffer[0].ts;
+                const lastTs = groupBuffer[groupBuffer.length - 1].ts;
+                const timeSpan = firstTs
+                    ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
+                    : '近期';
+                const lines = groupBuffer.map(entry => formatGroupMsgForSingle(entry.msg)).filter(Boolean).join('\n');
+
+                const header = isAtVeryEnd
+                    ? `[时间轴衔接 · 刚刚在群聊「${gName}」发生的消息（${timeSpan}，发生在上面所有私聊消息之后）]`
+                    : `[时间轴插叙 · 群聊「${gName}」中的消息（${timeSpan}）]`;
+                const footer = isAtVeryEnd
+                    ? `[以上群聊消息刚刚发生，现在对话切回你与「${selfLabel}」的私下单聊。请紧承刚刚群里发生的最新进展或情绪，以一对一私聊口吻（用 ||| 分条）自然开口，严禁忽略刚刚群里的事而跑去接更早以前的旧私聊，也严禁输出角色名前缀。]`
+                    : `[以上群聊片段暂告一段落，以下继续一对一私聊]`;
+
+                messagesPayload.push({ role: 'user', content: `${header}\n${lines}\n${footer}` });
+                groupBuffer = [];
+            };
+
             timelineItems.forEach((entry, idx) => {
+                const isLast = idx === timelineItems.length - 1;
                 if (entry.channel === 'story') {
+                    flushGroupBuffer(false);
                     storyBuffer.push(entry.item);
-                    if (idx === timelineItems.length - 1) flushStoryBuffer(true);
+                    if (isLast) flushStoryBuffer(true);
+                } else if (entry.channel === 'group') {
+                    flushStoryBuffer(false);
+                    if (groupBuffer.length > 0 && groupBuffer[0].groupId !== entry.groupId) {
+                        flushGroupBuffer(false);
+                    }
+                    groupBuffer.push(entry);
+                    if (isLast) flushGroupBuffer(true);
                 } else {
                     flushStoryBuffer(false);
+                    flushGroupBuffer(false);
                     pushOnlineEntry(entry.msg);
                 }
             });
@@ -36251,7 +36325,31 @@ ${blockedNote}
                 .filter(id => id === 'self' || validMembers.includes(id))
                 .map(id => id === 'self' ? `${selfName}` : getCharDisplayName(id));
             const wbResult = evaluateWorldbookForGroupMembers(activeCandidateIds, validHistory);
-            const bridgedSingleTxt = buildBridgedSingleContextForGroup(grp, selfName);
+            const bridgedSingleTimeline = [];
+            if (grp.bridgeSingleEnabled && Array.isArray(grp.bridgeSingleCharIds) && grp.bridgeSingleCharIds.length > 0) {
+                const sLimit = Math.max(1, Math.min(100, parseInt(grp.bridgeSingleCount) || 10));
+                grp.bridgeSingleCharIds.forEach((cid, cIdx) => {
+                    if (!(grp.memberIds || []).includes(cid)) return;
+                    const sHist = (chatHistories[cid] || [])
+                        .filter(m => m && m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白')))
+                        .slice(-sLimit);
+                    if (sHist.length === 0) return;
+                    const cName = getCharDisplayName(cid);
+                    sHist.forEach((sm, mIdx) => {
+                        bridgedSingleTimeline.push({
+                            channel: 'single',
+                            charId: cid,
+                            charName: cName,
+                            ts: (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(sm) : 0) || Number(sm.timestamp) || 0,
+                            seq: 20000 + cIdx * 1000 + mIdx,
+                            msg: sm
+                        });
+                    });
+                });
+            }
+            const bridgedSingleTxt = bridgedSingleTimeline.length > 0
+                ? '\n【单群时间轴互通与知情边界准则】：下方对话流已按真实发生的先后顺序混排了「群聊消息」与部分成员的「私下单聊片段」。请严格分辨先后时间与知情边界：只有该私聊对应的角色本人与主人知晓那段私聊内容（其他群员对此完全不知情）；若私聊刚刚发生在群聊之后，知情成员在群里发言时应自然承接私聊后的最新情绪或约定，严禁替不知情的成员剧透，也严禁输出任何时间轴标签。'
+                : '';
 
             const voiceAllowedNames = activeCandidateIds.filter(isGroupCharVoiceAllowed).map(getCharDisplayName);
             const stickerAllowedNames = activeCandidateIds.filter(isGroupCharStickerAllowed).map(getCharDisplayName);
@@ -36332,7 +36430,20 @@ ${voiceRuleLine}${stickerRuleLine}
 
             const isGrpTimeAware = Boolean(grp.timeAwareness);
             const messagesPayload = [{ role: 'system', content: systemPrompt }];
-            histWindow.forEach(m => {
+
+            const groupTimeline = histWindow.map((m, idx) => ({
+                channel: 'group',
+                ts: Number(m.timestamp) || (typeof getMessageTimestamp === 'function' ? (getMessageTimestamp(m) || 0) : 0),
+                seq: idx,
+                msg: m
+            }));
+
+            if (bridgedSingleTimeline.length > 0) {
+                bridgedSingleTimeline.forEach(item => groupTimeline.push(item));
+                groupTimeline.sort((a, b) => (a.ts - b.ts) || (a.seq - b.seq));
+            }
+
+            const pushGroupEntry = (m) => {
                 let timePrefix = '';
                 if (isGrpTimeAware) {
                     const mTs = m.timestamp || (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(m) : null);
@@ -36374,6 +36485,58 @@ ${voiceRuleLine}${stickerRuleLine}
                     role: m.role === 'self' ? 'user' : 'assistant',
                     content: `${timePrefix}${who}:::${txt}`
                 });
+            };
+
+            const formatSingleMsgForGroup = (sm, cName) => {
+                const ts = (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(sm) : 0) || Number(sm.timestamp) || 0;
+                const tTag = ts ? `[${formatCompactBubbleTime(ts)}] ` : '';
+                const who = sm.role === 'self' ? selfName : cName;
+                if (sm.type === 'image') return `${tTag}${who}：[图片]`;
+                if (sm.type === 'voice') return `${tTag}${who}：[语音] ${sm.text || ''}`;
+                if (sm.type === 'sticker') return `${tTag}${who}：[表情:${sm.desc || ''}]`;
+                if (sm.type === 'transfer') return `${tTag}${who}：[转账 ${sm.amount || ''} · ${sm.note || ''}]`;
+                if (sm.type === 'location') return `${tTag}${who}：[定位:${sm.locationName || ''}]`;
+                if (sm.type === 'call') {
+                    return `${tTag}${typeof formatCallRecordForContext === 'function' ? formatCallRecordForContext(sm, selfName, cName) : `[${sm.summaryLabel || '通话记录'}]`}`;
+                }
+                const qPrefix = sm.quote ? `[引用：${sm.quote}] ` : '';
+                return `${tTag}${who}：${qPrefix}${sm.text || ''}`;
+            };
+
+            let singleBuffer = [];
+            const flushSingleBuffer = (isAtVeryEnd) => {
+                if (singleBuffer.length === 0) return;
+                const cName = singleBuffer[0].charName || '成员';
+                const firstTs = singleBuffer[0].ts;
+                const lastTs = singleBuffer[singleBuffer.length - 1].ts;
+                const timeSpan = firstTs
+                    ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
+                    : '近期';
+                const lines = singleBuffer.map(entry => formatSingleMsgForGroup(entry.msg, cName)).filter(Boolean).join('\n');
+
+                const header = isAtVeryEnd
+                    ? `[时间轴衔接 · 刚刚发生的私下单聊（仅「${cName}」与「${selfName}」知情，${timeSpan}，发生在上面群聊之后）]`
+                    : `[时间轴插叙 · 私下单聊片段（仅「${cName}」与「${selfName}」知情，${timeSpan}）]`;
+                const footer = isAtVeryEnd
+                    ? `[以上私聊刚刚发生，现在切回群聊「${grp.name}」。只有「${cName}」知晓上述私聊的最新进展与情绪，其他群成员对此并不知情。请继续按「角色称谓:::消息内容」自然推进群聊，严禁输出时间轴标签。]`
+                    : `[以上私聊片段暂告一段落，以下回到群聊「${grp.name}」]`;
+
+                messagesPayload.push({ role: 'user', content: `${header}\n${lines}\n${footer}` });
+                singleBuffer = [];
+            };
+
+            groupTimeline.forEach((entry, idx) => {
+                const isLast = idx === groupTimeline.length - 1;
+                if (entry.channel === 'single') {
+                    if (singleBuffer.length > 0 && singleBuffer[0].charId !== entry.charId) {
+                        flushSingleBuffer(false);
+                    }
+                    singleBuffer.push(entry);
+                    if (isLast) flushSingleBuffer(true);
+                } else {
+                    flushSingleBuffer(false);
+                    pushGroupEntry(entry.msg);
+                }
             });
 
             if (typeof applyWorldbookDepthInjections === 'function') {
@@ -37341,11 +37504,11 @@ ${voiceRuleLine}${stickerRuleLine}
             }
         };
 
-        // 单聊请求时，自动把勾选的群聊近期记录注入角色背景认知（附带严禁反复重提准则）
+        // 单聊请求时，自动把勾选的群聊近期记录注入角色背景认知（单聊对话走下方时间轴混排，不重复塞入 systemPrompt）
         const _origBuildMemPrompt = buildActiveMemoryPrompt;
         buildActiveMemoryPrompt = function(charId, historyList = []) {
             const baseMem = _origBuildMemPrompt(charId, historyList);
-            if (window.__inGroupAiRequest || window.__storyModeInternalReq > 0) return baseMem;
+            if (window.__inGroupAiRequest || window.__storyModeInternalReq > 0 || window.__inOnlineTimelineMerge) return baseMem;
             if (typeof voiceCallState !== 'undefined' && voiceCallState.active) return baseMem;
             if (typeof videoCallState !== 'undefined' && videoCallState.active) return baseMem;
 
