@@ -5185,20 +5185,20 @@
             box-shadow: none;
         }
 
-        /* 退出音乐厅后的极简黑白悬浮组件：默认收拢为小小音符，点击展开，全程零阴影 */
+        /* 退出音乐厅后的克莱因蓝动态小提琴悬浮件 & 暗夜酷炫迷你控制台 */
         #acoustics-mini-pill {
             display: none;
             position: fixed;
             top: 66px;
-            right: 14px;
+            right: 12px;
             z-index: 1030;
-            width: 34px;
-            height: 34px;
+            width: 52px;
+            height: 52px;
             padding: 0;
-            border-radius: 50%;
-            background: #ffffff;
-            border: 1px solid #141414;
-            color: #141414;
+            border-radius: 0;
+            background: transparent;
+            border: none;
+            color: #f4f6fa;
             box-shadow: none !important;
             align-items: center;
             justify-content: center;
@@ -5207,78 +5207,211 @@
             -webkit-user-select: none;
             touch-action: none;
             cursor: pointer;
-            transition: width 0.26s cubic-bezier(0.16, 1, 0.3, 1),
-                        border-radius 0.26s cubic-bezier(0.16, 1, 0.3, 1),
-                        background 0.2s ease;
+            overflow: visible;
+            transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+                        border-radius 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+                        background 0.24s ease,
+                        border-color 0.24s ease;
         }
         #acoustics-mini-pill.active {
             display: flex;
         }
-        /* 播放态小小音符反转为纯黑底白音符，一眼可辨 */
-        #acoustics-mini-pill.is-playing:not(.is-expanded) {
-            background: #141414;
-            border-color: #141414;
-            color: #ffffff;
-        }
-        /* 点击展开后的完整黑白极简扁平浮条 */
-        #acoustics-mini-pill.is-expanded {
-            width: min(264px, calc(100vw - 24px));
-            height: auto;
-            padding: 7px 9px;
-            border-radius: 14px;
-            background: #ffffff;
-            border: 1px solid #141414;
-            color: #141414;
-            justify-content: flex-start;
-            gap: 8px;
-        }
 
-        /* 收拢态：小小音符触发钮 */
+        /* 收拢态：纯透明零阴影，45° 克莱因蓝纯线条动态小提琴 + 流光星芒特效 */
         .mini-note-fab {
-            width: 100%;
-            height: 100%;
+            width: 54px;
+            height: 54px;
             display: flex;
             align-items: center;
             justify-content: center;
             position: relative;
+            overflow: visible;
         }
-        .mini-note-fab svg {
-            width: 15px;
-            height: 15px;
-            stroke: currentColor;
-            stroke-width: 1.65;
-            fill: none;
-            stroke-linecap: round;
-            stroke-linejoin: round;
+        .mini-violin-svg {
+            width: 54px;
+            height: 54px;
+            overflow: visible;
+            shape-rendering: geometricPrecision;
+            filter: none !important;
+            transition: transform 0.25s ease;
         }
-        #acoustics-mini-pill.is-playing:not(.is-expanded) .mini-note-fab svg {
-            animation: miniNoteSway 1.8s ease-in-out infinite alternate;
+        .mini-violin-svg path,
+        .mini-violin-svg line,
+        .mini-violin-svg polyline {
+            vector-effect: non-scaling-stroke;
         }
-        @keyframes miniNoteSway {
-            0% { transform: rotate(-7deg) scale(0.96); }
-            100% { transform: rotate(7deg) scale(1.04); }
+        .mini-note-fab:hover .mini-violin-svg {
+            transform: scale(1.07);
+        }
+
+        /* 1. 琴身轮廓流光描边特效（常驻缓流，播放时加速闪耀） */
+        .mini-violin-trace {
+            stroke-dasharray: 22 78;
+            stroke-dashoffset: 100;
+            opacity: 0.72;
+            animation: miniViolinTraceFlow 3.6s linear infinite;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-trace {
+            opacity: 1;
+            animation-duration: 1.55s;
+        }
+        @keyframes miniViolinTraceFlow {
+            0%   { stroke-dashoffset: 100; }
+            100% { stroke-dashoffset: 0; }
+        }
+
+        /* 2. 琴弓往复拉动动画 */
+        .mini-violin-bow {
+            transform-box: fill-box;
+            transform-origin: center center;
+            animation: miniViolinBowIdle 4.2s ease-in-out infinite alternate;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-bow {
+            animation: miniViolinBowPlay 1.9s cubic-bezier(0.42, 0.06, 0.58, 0.94) infinite alternate;
+        }
+        @keyframes miniViolinBowIdle {
+            0%   { transform: translate(-4px, 1px) rotate(-3deg); }
+            100% { transform: translate(4px, -1px) rotate(2deg); }
+        }
+        @keyframes miniViolinBowPlay {
+            0%   { transform: translate(-10px, 2px) rotate(-6deg); }
+            50%  { transform: translate(0px, 0px) rotate(-1deg); }
+            100% { transform: translate(10px, -2px) rotate(3deg); }
+        }
+
+        /* 3. 琴弦微颤 */
+        .mini-violin-string {
+            opacity: 0.78;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-string {
+            animation: miniStringShimmer 0.16s ease-in-out infinite alternate;
+        }
+        @keyframes miniStringShimmer {
+            0%   { opacity: 0.45; }
+            100% { opacity: 1; }
+        }
+
+        /* 4. 弓弦交点菱形星芒（播放时旋转闪烁） */
+        .mini-violin-spark {
+            transform-box: fill-box;
+            transform-origin: center center;
+            opacity: 0.35;
+            animation: miniSparkIdle 2.8s ease-in-out infinite alternate;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-spark {
+            animation: miniSparkPlay 1.25s ease-in-out infinite;
+        }
+        @keyframes miniSparkIdle {
+            0%   { transform: scale(0.65) rotate(0deg); opacity: 0.2; }
+            100% { transform: scale(1.0) rotate(45deg); opacity: 0.65; }
+        }
+        @keyframes miniSparkPlay {
+            0%   { transform: scale(0.55) rotate(0deg); opacity: 0.25; }
+            50%  { transform: scale(1.38) rotate(90deg); opacity: 1; }
+            100% { transform: scale(0.55) rotate(180deg); opacity: 0.25; }
+        }
+
+        /* 5. 双侧扩散声波细弧（播放时逐层脉冲扩散） */
+        .mini-violin-wave {
+            transform-box: fill-box;
+            transform-origin: center center;
+            opacity: 0;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-wave {
+            animation: miniWaveRipple 1.75s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-wave.wave-2 {
+            animation-delay: 0.55s;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-wave.wave-3 {
+            animation-delay: 1.05s;
+        }
+        @keyframes miniWaveRipple {
+            0%   { opacity: 0; transform: scale(0.84); }
+            35%  { opacity: 0.95; }
+            100% { opacity: 0; transform: scale(1.24); }
+        }
+
+        /* 6. 琴身飘散的微光音符与星屑 */
+        .mini-violin-note {
+            opacity: 0;
+            font-family: var(--font-serif);
+            pointer-events: none;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-note {
+            animation: miniNoteDrift 2.4s ease-out infinite;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-note.n2 {
+            animation-delay: 0.8s;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-note.n3 {
+            animation-delay: 1.6s;
+        }
+        @keyframes miniNoteDrift {
+            0%   { opacity: 0; transform: translate(0px, 2px) scale(0.65); }
+            25%  { opacity: 0.95; }
+            100% { opacity: 0; transform: translate(7px, -16px) scale(1.08); }
+        }
+
+        /* 展开态：暗夜曜黑 × 克莱因蓝极简线条迷你控制台 */
+        #acoustics-mini-pill.is-expanded {
+            width: min(286px, calc(100vw - 24px));
+            height: auto;
+            padding: 10px 11px 9px 11px;
+            border-radius: 12px;
+            background:
+                radial-gradient(circle at 12% 16%, rgba(0, 47, 167, 0.34) 0%, transparent 56%),
+                radial-gradient(circle at 92% 92%, rgba(47, 107, 255, 0.16) 0%, transparent 52%),
+                rgba(8, 10, 16, 0.92);
+            backdrop-filter: blur(22px) saturate(165%);
+            -webkit-backdrop-filter: blur(22px) saturate(165%);
+            border: 1px solid rgba(98, 148, 255, 0.36);
+            color: #f4f6fa;
+            justify-content: flex-start;
+            overflow: hidden;
+        }
+        #acoustics-mini-pill.is-expanded.is-playing {
+            border-color: rgba(114, 164, 255, 0.62);
+        }
+        #acoustics-mini-pill.is-expanded::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 14px;
+            right: 14px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(118, 168, 255, 0.85), transparent);
+            pointer-events: none;
         }
         #acoustics-mini-pill.is-expanded .mini-note-fab {
             display: none;
         }
 
-        /* 展开态完整内容区 */
         .mini-expanded-wrap {
             display: none;
             width: 100%;
-            align-items: center;
+            flex-direction: column;
             gap: 8px;
+            position: relative;
+            z-index: 1;
         }
         #acoustics-mini-pill.is-expanded .mini-expanded-wrap {
             display: flex;
         }
 
+        /* 展开态上栏：方正取景封面 + 曲名歌词 + 折叠关闭键 */
+        .mini-exp-top {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            width: 100%;
+        }
         .mini-vinyl-disc {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            background: #f5f5f5;
-            border: 1px solid #141414;
+            width: 40px;
+            height: 40px;
+            border-radius: 7px;
+            background: rgba(0, 47, 167, 0.20);
+            border: 1px solid rgba(114, 164, 255, 0.42);
             flex-shrink: 0;
             position: relative;
             overflow: hidden;
@@ -5286,27 +5419,27 @@
             align-items: center;
             justify-content: center;
             box-shadow: none !important;
-            animation: slowOrbitSpin 18s linear infinite;
-            animation-play-state: paused;
         }
-        #acoustics-mini-pill.is-playing .mini-vinyl-disc {
-            animation-play-state: running;
+        .mini-vinyl-disc::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border: 0.5px solid rgba(255, 255, 255, 0.16);
+            border-radius: 4px;
+            pointer-events: none;
         }
         .mini-vinyl-disc img {
             width: 100%;
             height: 100%;
             object-fit: cover;
-            filter: grayscale(100%);
             display: none;
         }
         .mini-vinyl-disc.has-img img { display: block; }
         .mini-vinyl-disc.has-img svg { display: none; }
         .mini-vinyl-disc svg {
-            width: 14px;
-            height: 14px;
-            stroke: #141414;
-            stroke-width: 1.5;
-            fill: none;
+            width: 24px;
+            height: 24px;
+            overflow: visible;
         }
 
         .mini-track-body {
@@ -5316,48 +5449,12 @@
             flex-direction: column;
             gap: 2px;
         }
-        .mini-status-line {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            font-family: var(--font-typewriter);
-            font-size: 7px;
-            letter-spacing: 0.6px;
-            color: #666666;
-        }
-        .mini-wave-bars {
-            display: inline-flex;
-            align-items: flex-end;
-            gap: 1.5px;
-            height: 8px;
-        }
-        .mini-wave-bars i {
-            display: block;
-            width: 1.5px;
-            height: 3px;
-            background: #141414;
-            border-radius: 1px;
-            opacity: 0.7;
-        }
-        #acoustics-mini-pill.is-playing .mini-wave-bars i:nth-child(1) {
-            animation: miniWavePulse 0.9s ease-in-out infinite;
-        }
-        #acoustics-mini-pill.is-playing .mini-wave-bars i:nth-child(2) {
-            animation: miniWavePulse 0.7s ease-in-out 0.2s infinite;
-        }
-        #acoustics-mini-pill.is-playing .mini-wave-bars i:nth-child(3) {
-            animation: miniWavePulse 1.05s ease-in-out 0.35s infinite;
-        }
-        @keyframes miniWavePulse {
-            0%, 100% { height: 2.5px; opacity: 0.45; }
-            50% { height: 8px; opacity: 1; }
-        }
-
         .mini-track-name {
             font-family: var(--font-sans);
-            font-size: 10px;
+            font-size: 10.5px;
             font-weight: 700;
-            color: #141414;
+            letter-spacing: 0.4px;
+            color: #ffffff;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -5365,27 +5462,105 @@
         }
         .mini-lyric-line {
             font-family: var(--font-serif);
-            font-size: 8px;
-            color: #555555;
+            font-size: 8.5px;
+            color: rgba(176, 206, 255, 0.86);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            line-height: 1.25;
+            line-height: 1.3;
+        }
+
+        .mini-top-ops {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            align-self: flex-start;
+            flex-shrink: 0;
+        }
+
+        /* 极细克莱因蓝实时进度条 */
+        .mini-progress-track {
+            width: 100%;
+            height: 1.5px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .mini-progress-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #002FA7 0%, #5a94ff 70%, #b8d2ff 100%);
+            transition: width 0.25s linear;
+        }
+
+        /* 展开态下栏：频谱状态 + 操控键组 */
+        .mini-exp-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .mini-status-line {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            letter-spacing: 0.5px;
+            color: rgba(255, 255, 255, 0.58);
+            min-width: 0;
+            flex: 1;
+        }
+        .mini-status-line #mini-status-text {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mini-wave-bars {
+            display: inline-flex;
+            align-items: flex-end;
+            gap: 1.5px;
+            height: 9px;
+            flex-shrink: 0;
+        }
+        .mini-wave-bars i {
+            display: block;
+            width: 1.5px;
+            height: 3px;
+            background: #5a94ff;
+            border-radius: 1px;
+            opacity: 0.68;
+        }
+        #acoustics-mini-pill.is-playing .mini-wave-bars i:nth-child(1) {
+            animation: miniWavePulse 0.85s ease-in-out infinite;
+        }
+        #acoustics-mini-pill.is-playing .mini-wave-bars i:nth-child(2) {
+            animation: miniWavePulse 0.65s ease-in-out 0.18s infinite;
+        }
+        #acoustics-mini-pill.is-playing .mini-wave-bars i:nth-child(3) {
+            animation: miniWavePulse 0.98s ease-in-out 0.32s infinite;
+        }
+        #acoustics-mini-pill.is-playing .mini-wave-bars i:nth-child(4) {
+            animation: miniWavePulse 0.76s ease-in-out 0.12s infinite;
+        }
+        @keyframes miniWavePulse {
+            0%, 100% { height: 2.5px; opacity: 0.42; }
+            50% { height: 9px; opacity: 1; }
         }
 
         .mini-actions {
             display: flex;
             align-items: center;
-            gap: 3px;
+            gap: 4px;
             flex-shrink: 0;
         }
         .mini-ctrl-btn {
-            width: 22px;
-            height: 22px;
-            border-radius: 50%;
-            border: 1px solid #d4d4d4;
-            background: #ffffff;
-            color: #141414;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.05);
+            color: rgba(244, 246, 250, 0.88);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -5395,19 +5570,44 @@
             transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
         }
         .mini-ctrl-btn:hover {
-            border-color: #141414;
-            background: #f2f2f2;
+            border-color: rgba(114, 164, 255, 0.68);
+            background: rgba(0, 47, 167, 0.30);
+            color: #ffffff;
         }
         .mini-ctrl-btn.is-shared {
-            background: #141414;
+            background: rgba(0, 47, 167, 0.55);
             color: #ffffff;
-            border-color: #141414;
+            border-color: rgba(124, 174, 255, 0.72);
+        }
+        .mini-ctrl-btn.is-play-main {
+            width: 28px;
+            height: 24px;
+            border-radius: 6px;
+            background: #002FA7;
+            border-color: rgba(130, 178, 255, 0.65);
+            color: #ffffff;
+        }
+        .mini-ctrl-btn.is-play-main:hover {
+            background: #1045cf;
+        }
+        .mini-ctrl-btn.is-ghost {
+            width: 20px;
+            height: 20px;
+            border-radius: 5px;
+            border-color: rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.03);
+            color: rgba(255, 255, 255, 0.62);
+        }
+        .mini-ctrl-btn.is-ghost:hover {
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.12);
         }
         .mini-ctrl-btn svg {
-            width: 10px;
-            height: 10px;
+            width: 11px;
+            height: 11px;
             stroke: currentColor;
-            stroke-width: 1.7;
+            stroke-width: 1.65;
             fill: none;
             stroke-linecap: round;
             stroke-linejoin: round;
@@ -12375,6 +12575,470 @@
             border-color: rgba(255, 255, 255, 0.14) !important;
             color: var(--tech-ink) !important;
         }
+        /* ================= 清响 // 五套主题配色系统（蓝黑 / 蓝白 / 红黑 / 红白 / 黑白） ================= */
+        :root,
+        html[data-acoustics-theme="blue-black"] {
+            --ac-page-bg: radial-gradient(circle at 50% 42%, rgba(0, 47, 167, 0.22) 0%, rgba(0, 47, 167, 0.05) 38%, transparent 66%), #06070a;
+            --ac-text: #ffffff;
+            --ac-text-soft: rgba(255, 255, 255, 0.86);
+            --ac-text-muted: rgba(255, 255, 255, 0.56);
+            --ac-pill-bg: rgba(255, 255, 255, 0.06);
+            --ac-pill-border: rgba(255, 255, 255, 0.18);
+            --ac-pill-hover: rgba(255, 255, 255, 0.14);
+            --ac-deck-bg: rgba(255, 255, 255, 0.05);
+            --ac-deck-border: rgba(255, 255, 255, 0.14);
+            --ac-accent: #002FA7;
+            --ac-accent-hover: #0d3fc2;
+            --ac-accent-bright: #5a94ff;
+            --ac-accent-border: rgba(130, 174, 255, 0.58);
+            --ac-accent-fg: #ffffff;
+            --ac-track-bg: rgba(255, 255, 255, 0.18);
+            --ac-thumb-border: #ffffff;
+            --ac-sheet-bg: #080a0f;
+            --ac-sheet-border: rgba(255, 255, 255, 0.15);
+            --ac-row-bg: rgba(255, 255, 255, 0.035);
+            --ac-row-border: rgba(255, 255, 255, 0.10);
+            --ac-input-bg: rgba(255, 255, 255, 0.06);
+            --ac-mini-bg: radial-gradient(circle at 12% 16%, rgba(0, 47, 167, 0.34) 0%, transparent 56%), radial-gradient(circle at 92% 92%, rgba(47, 107, 255, 0.16) 0%, transparent 52%), rgba(8, 10, 16, 0.92);
+            --ac-mini-border: rgba(98, 148, 255, 0.42);
+            --ac-mini-border-play: rgba(114, 164, 255, 0.68);
+            --ac-mini-top-line: linear-gradient(90deg, transparent, rgba(118, 168, 255, 0.85), transparent);
+            --ac-mini-lyric: rgba(176, 206, 255, 0.88);
+            --ac-mini-progress: linear-gradient(90deg, #002FA7 0%, #5a94ff 70%, #b8d2ff 100%);
+            --ac-mini-cover-bg: rgba(0, 47, 167, 0.22);
+            --ac-violin-stroke: #4d85ff;
+            --ac-violin-string: #a6c6ff;
+            --ac-spark-fill: #ffffff;
+        }
+
+        html[data-acoustics-theme="blue-white"] {
+            --ac-page-bg: radial-gradient(circle at 50% 42%, rgba(0, 47, 167, 0.10) 0%, rgba(0, 47, 167, 0.03) 40%, transparent 68%), #f5f7fb;
+            --ac-text: #111827;
+            --ac-text-soft: rgba(17, 24, 39, 0.86);
+            --ac-text-muted: rgba(30, 41, 59, 0.56);
+            --ac-pill-bg: rgba(255, 255, 255, 0.78);
+            --ac-pill-border: rgba(0, 47, 167, 0.20);
+            --ac-pill-hover: rgba(0, 47, 167, 0.08);
+            --ac-deck-bg: rgba(255, 255, 255, 0.82);
+            --ac-deck-border: rgba(0, 47, 167, 0.18);
+            --ac-accent: #002FA7;
+            --ac-accent-hover: #0d3fc2;
+            --ac-accent-bright: #1b56e8;
+            --ac-accent-border: rgba(0, 47, 167, 0.42);
+            --ac-accent-fg: #ffffff;
+            --ac-track-bg: rgba(0, 47, 167, 0.16);
+            --ac-thumb-border: #ffffff;
+            --ac-sheet-bg: #f8faff;
+            --ac-sheet-border: rgba(0, 47, 167, 0.18);
+            --ac-row-bg: rgba(0, 47, 167, 0.04);
+            --ac-row-border: rgba(0, 47, 167, 0.12);
+            --ac-input-bg: #ffffff;
+            --ac-mini-bg: radial-gradient(circle at 12% 16%, rgba(0, 47, 167, 0.12) 0%, transparent 56%), rgba(248, 250, 255, 0.94);
+            --ac-mini-border: rgba(0, 47, 167, 0.30);
+            --ac-mini-border-play: rgba(0, 47, 167, 0.58);
+            --ac-mini-top-line: linear-gradient(90deg, transparent, rgba(0, 47, 167, 0.55), transparent);
+            --ac-mini-lyric: #002FA7;
+            --ac-mini-progress: linear-gradient(90deg, #002FA7 0%, #3b78ff 100%);
+            --ac-mini-cover-bg: rgba(0, 47, 167, 0.09);
+            --ac-violin-stroke: #1f5eff;
+            --ac-violin-string: #9cc0ff;
+            --ac-spark-fill: #ffffff;
+        }
+
+        html[data-acoustics-theme="red-black"] {
+            --ac-page-bg: radial-gradient(circle at 50% 42%, rgba(168, 22, 34, 0.25) 0%, rgba(168, 22, 34, 0.06) 38%, transparent 66%), #080607;
+            --ac-text: #fcf5f6;
+            --ac-text-soft: rgba(252, 245, 246, 0.88);
+            --ac-text-muted: rgba(245, 224, 227, 0.56);
+            --ac-pill-bg: rgba(255, 255, 255, 0.06);
+            --ac-pill-border: rgba(232, 92, 102, 0.24);
+            --ac-pill-hover: rgba(168, 22, 34, 0.22);
+            --ac-deck-bg: rgba(255, 255, 255, 0.045);
+            --ac-deck-border: rgba(232, 92, 102, 0.20);
+            --ac-accent: #9e1b24;
+            --ac-accent-hover: #be2430;
+            --ac-accent-bright: #e04f5a;
+            --ac-accent-border: rgba(240, 118, 128, 0.56);
+            --ac-accent-fg: #ffffff;
+            --ac-track-bg: rgba(255, 255, 255, 0.18);
+            --ac-thumb-border: #ffffff;
+            --ac-sheet-bg: #0c0809;
+            --ac-sheet-border: rgba(232, 92, 102, 0.20);
+            --ac-row-bg: rgba(255, 255, 255, 0.035);
+            --ac-row-border: rgba(232, 92, 102, 0.14);
+            --ac-input-bg: rgba(255, 255, 255, 0.06);
+            --ac-mini-bg: radial-gradient(circle at 12% 16%, rgba(168, 22, 34, 0.36) 0%, transparent 56%), radial-gradient(circle at 92% 92%, rgba(224, 79, 90, 0.16) 0%, transparent 52%), rgba(13, 8, 9, 0.93);
+            --ac-mini-border: rgba(224, 79, 90, 0.40);
+            --ac-mini-border-play: rgba(240, 110, 120, 0.68);
+            --ac-mini-top-line: linear-gradient(90deg, transparent, rgba(240, 112, 122, 0.85), transparent);
+            --ac-mini-lyric: rgba(255, 184, 190, 0.88);
+            --ac-mini-progress: linear-gradient(90deg, #9e1b24 0%, #e04f5a 70%, #ffc2c7 100%);
+            --ac-mini-cover-bg: rgba(168, 22, 34, 0.24);
+            --ac-violin-stroke: #d9414d;
+            --ac-violin-string: #f5a6ad;
+            --ac-spark-fill: #ffffff;
+        }
+
+        html[data-acoustics-theme="red-white"] {
+            --ac-page-bg: radial-gradient(circle at 50% 42%, rgba(166, 34, 43, 0.10) 0%, rgba(166, 34, 43, 0.03) 40%, transparent 68%), #faf6f4;
+            --ac-text: #221416;
+            --ac-text-soft: rgba(34, 20, 22, 0.86);
+            --ac-text-muted: rgba(74, 48, 52, 0.58);
+            --ac-pill-bg: rgba(255, 255, 255, 0.80);
+            --ac-pill-border: rgba(166, 34, 43, 0.22);
+            --ac-pill-hover: rgba(166, 34, 43, 0.08);
+            --ac-deck-bg: rgba(255, 255, 255, 0.84);
+            --ac-deck-border: rgba(166, 34, 43, 0.18);
+            --ac-accent: #a6222b;
+            --ac-accent-hover: #c22d37;
+            --ac-accent-bright: #cc3a44;
+            --ac-accent-border: rgba(166, 34, 43, 0.42);
+            --ac-accent-fg: #ffffff;
+            --ac-track-bg: rgba(166, 34, 43, 0.16);
+            --ac-thumb-border: #ffffff;
+            --ac-sheet-bg: #fcf9f7;
+            --ac-sheet-border: rgba(166, 34, 43, 0.20);
+            --ac-row-bg: rgba(166, 34, 43, 0.04);
+            --ac-row-border: rgba(166, 34, 43, 0.12);
+            --ac-input-bg: #ffffff;
+            --ac-mini-bg: radial-gradient(circle at 12% 16%, rgba(166, 34, 43, 0.12) 0%, transparent 56%), rgba(252, 249, 247, 0.94);
+            --ac-mini-border: rgba(166, 34, 43, 0.30);
+            --ac-mini-border-play: rgba(166, 34, 43, 0.58);
+            --ac-mini-top-line: linear-gradient(90deg, transparent, rgba(166, 34, 43, 0.55), transparent);
+            --ac-mini-lyric: #a6222b;
+            --ac-mini-progress: linear-gradient(90deg, #a6222b 0%, #dc555f 100%);
+            --ac-mini-cover-bg: rgba(166, 34, 43, 0.09);
+            --ac-violin-stroke: #d93845;
+            --ac-violin-string: #ffaab2;
+            --ac-spark-fill: #ffffff;
+        }
+
+        html[data-acoustics-theme="mono-black"] {
+            --ac-page-bg: radial-gradient(circle at 50% 42%, rgba(226, 232, 242, 0.11) 0%, rgba(226, 232, 242, 0.03) 38%, transparent 66%), #060709;
+            --ac-text: #f4f6f9;
+            --ac-text-soft: rgba(244, 246, 249, 0.88);
+            --ac-text-muted: rgba(210, 216, 226, 0.55);
+            --ac-pill-bg: rgba(255, 255, 255, 0.06);
+            --ac-pill-border: rgba(255, 255, 255, 0.20);
+            --ac-pill-hover: rgba(255, 255, 255, 0.14);
+            --ac-deck-bg: rgba(255, 255, 255, 0.045);
+            --ac-deck-border: rgba(255, 255, 255, 0.16);
+            --ac-accent: #eef1f6;
+            --ac-accent-hover: #ffffff;
+            --ac-accent-bright: #d4dce8;
+            --ac-accent-border: rgba(255, 255, 255, 0.55);
+            --ac-accent-fg: #090b0f;
+            --ac-track-bg: rgba(255, 255, 255, 0.18);
+            --ac-thumb-border: #090b0f;
+            --ac-sheet-bg: #0a0b0e;
+            --ac-sheet-border: rgba(255, 255, 255, 0.16);
+            --ac-row-bg: rgba(255, 255, 255, 0.04);
+            --ac-row-border: rgba(255, 255, 255, 0.12);
+            --ac-input-bg: rgba(255, 255, 255, 0.06);
+            --ac-mini-bg: radial-gradient(circle at 12% 16%, rgba(255, 255, 255, 0.14) 0%, transparent 56%), rgba(10, 11, 14, 0.93);
+            --ac-mini-border: rgba(255, 255, 255, 0.28);
+            --ac-mini-border-play: rgba(255, 255, 255, 0.58);
+            --ac-mini-top-line: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
+            --ac-mini-lyric: rgba(232, 236, 242, 0.84);
+            --ac-mini-progress: linear-gradient(90deg, #8b94a3 0%, #ffffff 100%);
+            --ac-mini-cover-bg: rgba(255, 255, 255, 0.08);
+            --ac-violin-stroke: #cfd6e2;
+            --ac-violin-string: #ffffff;
+            --ac-spark-fill: #ffffff;
+        }
+
+        /* 1. 音乐主页变量联动 */
+        #view-acoustics {
+            background: var(--ac-page-bg) !important;
+        }
+        #view-acoustics .acoustics-pill-btn,
+        #view-acoustics .acoustics-account-chip,
+        #view-acoustics .acoustics-together-pill {
+            background: var(--ac-pill-bg) !important;
+            border-color: var(--ac-pill-border) !important;
+            color: var(--ac-text) !important;
+        }
+        #view-acoustics .acoustics-pill-btn:hover,
+        #view-acoustics .acoustics-account-chip:hover {
+            background: var(--ac-pill-hover) !important;
+            border-color: var(--ac-accent-border) !important;
+        }
+        #view-acoustics .acoustics-together-pill.is-shared {
+            background: var(--ac-accent) !important;
+            border-color: var(--ac-accent-border) !important;
+            color: var(--ac-accent-fg) !important;
+        }
+        #view-acoustics .acoustics-together-pill.is-shared .acoustics-together-dot {
+            background: var(--ac-accent-fg) !important;
+        }
+        #view-acoustics .acoustics-account-avatar svg {
+            stroke: var(--ac-text-soft) !important;
+        }
+        #view-acoustics .acoustics-lyric-now,
+        #view-acoustics .acoustics-track-title {
+            color: var(--ac-text) !important;
+        }
+        #view-acoustics .acoustics-lyric-next,
+        #view-acoustics .acoustics-track-artist,
+        #view-acoustics .acoustics-time-label {
+            color: var(--ac-text-muted) !important;
+        }
+        #view-acoustics .acoustics-deck {
+            background: var(--ac-deck-bg) !important;
+            border-color: var(--ac-deck-border) !important;
+        }
+        #view-acoustics .acoustics-track-cover {
+            background: var(--ac-mini-cover-bg) !important;
+            border-color: var(--ac-pill-border) !important;
+        }
+        #view-acoustics .acoustics-track-cover svg {
+            stroke: var(--ac-accent-bright) !important;
+        }
+        #view-acoustics .acoustics-seek-slider {
+            background: var(--ac-track-bg) !important;
+        }
+        #view-acoustics .acoustics-seek-slider::-webkit-slider-thumb {
+            background: var(--ac-accent-bright) !important;
+            border-color: var(--ac-thumb-border) !important;
+        }
+        #view-acoustics .acoustics-icon-btn {
+            color: var(--ac-text-soft) !important;
+        }
+        #view-acoustics .acoustics-icon-btn:hover {
+            background: var(--ac-pill-hover) !important;
+            border-color: var(--ac-pill-border) !important;
+            color: var(--ac-text) !important;
+        }
+        #view-acoustics .acoustics-play-btn {
+            background: var(--ac-accent) !important;
+            border-color: var(--ac-accent-border) !important;
+            color: var(--ac-accent-fg) !important;
+        }
+        #view-acoustics .acoustics-play-btn:hover {
+            background: var(--ac-accent-hover) !important;
+        }
+
+        /* 2. 主页大提琴 & 悬浮小提琴矢量线条自动跟随主题 */
+        #view-acoustics .violin-svg [stroke]:not([stroke="none"]):not([stroke^="url("]) {
+            stroke: var(--ac-violin-stroke) !important;
+        }
+        #view-acoustics .violin-svg .violin-string-line {
+            stroke: var(--ac-violin-string) !important;
+        }
+        #acoustics-mini-pill .mini-violin-svg [stroke]:not([stroke="none"]):not([stroke^="url("]) {
+            stroke: var(--ac-violin-stroke) !important;
+        }
+        #acoustics-mini-pill .mini-violin-svg .mini-violin-string {
+            stroke: var(--ac-violin-string) !important;
+        }
+        #acoustics-mini-pill .mini-violin-svg .mini-violin-spark {
+            fill: var(--ac-spark-fill) !important;
+            stroke: var(--ac-violin-stroke) !important;
+            stroke-width: 0.78px;
+        }
+        #acoustics-mini-pill .mini-violin-svg .mini-violin-note {
+            fill: var(--ac-violin-stroke) !important;
+        }
+        #acoustics-mini-pill .mini-vinyl-disc svg [stroke]:not([stroke="none"]) {
+            stroke: var(--ac-violin-stroke) !important;
+        }
+
+        /* 3. 展开后的迷你播放器同步换色 */
+        #acoustics-mini-pill.is-expanded {
+            background: var(--ac-mini-bg) !important;
+            border-color: var(--ac-mini-border) !important;
+            color: var(--ac-text) !important;
+        }
+        #acoustics-mini-pill.is-expanded.is-playing {
+            border-color: var(--ac-mini-border-play) !important;
+        }
+        #acoustics-mini-pill.is-expanded::before {
+            background: var(--ac-mini-top-line) !important;
+        }
+        #acoustics-mini-pill .mini-vinyl-disc {
+            background: var(--ac-mini-cover-bg) !important;
+            border-color: var(--ac-mini-border) !important;
+        }
+        #acoustics-mini-pill .mini-track-name {
+            color: var(--ac-text) !important;
+        }
+        #acoustics-mini-pill .mini-lyric-line {
+            color: var(--ac-mini-lyric) !important;
+        }
+        #acoustics-mini-pill .mini-status-line {
+            color: var(--ac-text-muted) !important;
+        }
+        #acoustics-mini-pill .mini-wave-bars i {
+            background: var(--ac-accent-bright) !important;
+        }
+        #acoustics-mini-pill .mini-progress-track {
+            background: var(--ac-track-bg) !important;
+        }
+        #acoustics-mini-pill .mini-progress-fill {
+            background: var(--ac-mini-progress) !important;
+        }
+        #acoustics-mini-pill .mini-ctrl-btn {
+            background: var(--ac-pill-bg) !important;
+            border-color: var(--ac-pill-border) !important;
+            color: var(--ac-text-soft) !important;
+        }
+        #acoustics-mini-pill .mini-ctrl-btn:hover {
+            background: var(--ac-pill-hover) !important;
+            border-color: var(--ac-accent-border) !important;
+            color: var(--ac-text) !important;
+        }
+        #acoustics-mini-pill .mini-ctrl-btn.is-shared,
+        #acoustics-mini-pill .mini-ctrl-btn.is-play-main {
+            background: var(--ac-accent) !important;
+            border-color: var(--ac-accent-border) !important;
+            color: var(--ac-accent-fg) !important;
+        }
+        #acoustics-mini-pill .mini-ctrl-btn.is-play-main:hover {
+            background: var(--ac-accent-hover) !important;
+        }
+
+        /* 4. 歌单匣抽屉 & 音乐账号弹窗同步换色 */
+        #acoustics-drawer-overlay {
+            --ink: var(--ac-text);
+            --ink-muted: var(--ac-text-muted);
+        }
+        #acoustics-drawer-overlay .acoustics-drawer-sheet {
+            background: var(--ac-sheet-bg) !important;
+            border-color: var(--ac-sheet-border) !important;
+            color: var(--ac-text) !important;
+        }
+        #acoustics-drawer-overlay .acoustics-drawer-sheet > div:first-child {
+            border-bottom-color: var(--ac-row-border) !important;
+        }
+        #acoustics-drawer-overlay .btn-sub-action {
+            background: var(--ac-pill-bg) !important;
+            border-color: var(--ac-pill-border) !important;
+            color: var(--ac-text) !important;
+        }
+        #acoustics-drawer-overlay .memory-modal-close {
+            color: var(--ac-text-muted) !important;
+        }
+        #acoustics-drawer-overlay .memory-mode-segment {
+            background: var(--ac-row-bg) !important;
+            border-color: var(--ac-row-border) !important;
+        }
+        #acoustics-drawer-overlay .memory-mode-btn {
+            color: var(--ac-text-muted) !important;
+        }
+        #acoustics-drawer-overlay .memory-mode-btn.active {
+            background: var(--ac-accent) !important;
+            border-color: var(--ac-accent-border) !important;
+            color: var(--ac-accent-fg) !important;
+        }
+        #acoustics-drawer-overlay .acoustics-playlist-card,
+        #acoustics-drawer-overlay .acoustics-song-row {
+            background: var(--ac-row-bg) !important;
+            border-color: var(--ac-row-border) !important;
+            color: var(--ac-text) !important;
+        }
+        #acoustics-drawer-overlay .song-sub {
+            color: var(--ac-text-muted) !important;
+        }
+        #acoustics-drawer-overlay .acoustics-song-row.is-current {
+            background: var(--ac-accent) !important;
+            border-color: var(--ac-accent-border) !important;
+            color: var(--ac-accent-fg) !important;
+        }
+        #acoustics-drawer-overlay .acoustics-song-row.is-current .song-sub {
+            color: var(--ac-accent-fg) !important;
+            opacity: 0.78;
+        }
+
+        #netease-login-modal {
+            --ink: var(--ac-text);
+            --ink-muted: var(--ac-text-muted);
+        }
+        #netease-login-modal .memory-modal-sheet {
+            background: var(--ac-sheet-bg) !important;
+            border: 1px solid var(--ac-sheet-border) !important;
+            color: var(--ac-text) !important;
+        }
+        #netease-login-modal .memory-modal-head {
+            border-bottom-color: var(--ac-row-border) !important;
+        }
+        #netease-login-modal .memory-modal-close,
+        #netease-login-modal .editor-label {
+            color: var(--ac-text-muted) !important;
+        }
+        #netease-login-modal .editor-input {
+            background: var(--ac-input-bg) !important;
+            border: 1px solid var(--ac-pill-border) !important;
+            color: var(--ac-text) !important;
+        }
+        #netease-login-modal .setting-btn,
+        #netease-login-modal .editor-primary-btn,
+        #netease-login-modal .primary-glass-btn {
+            background: var(--ac-accent) !important;
+            border: 1px solid var(--ac-accent-border) !important;
+            color: var(--ac-accent-fg) !important;
+        }
+        #netease-login-modal #netease-logged-in-box {
+            background: var(--ac-row-bg) !important;
+            border: 1px solid var(--ac-row-border) !important;
+        }
+        #netease-login-modal .netease-qr-frame {
+            border-color: var(--ac-accent-border) !important;
+        }
+
+        /* 5. 音乐账号弹窗底部：五色主题切换条 */
+        .acoustics-theme-section {
+            margin-top: 4px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--ac-row-border);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .acoustics-theme-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+        }
+        .acoustics-theme-chip {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            padding: 7px 4px 6px 4px;
+            border-radius: 8px;
+            background: var(--ac-row-bg);
+            border: 1px solid var(--ac-row-border);
+            color: var(--ac-text-muted);
+            font-family: var(--font-sans);
+            font-size: 7.5px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, transform 0.18s ease;
+        }
+        .acoustics-theme-chip:hover {
+            border-color: var(--ac-accent-border);
+            color: var(--ac-text);
+            transform: translateY(-1px);
+        }
+        .acoustics-theme-chip.active {
+            border-color: var(--ac-accent-bright);
+            background: var(--ac-pill-hover);
+            color: var(--ac-text);
+        }
+        .acoustics-swatch-split {
+            width: 24px;
+            height: 12px;
+            border-radius: 3px;
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            overflow: hidden;
+            display: flex;
+        }
+        .acoustics-swatch-split i {
+            flex: 1;
+            display: block;
+            height: 100%;
+        }
     </style>
 </head>
 <body>
@@ -14906,49 +15570,164 @@
                 </div>
                 <button type="button" class="editor-primary-btn" style="width:100%;" id="btn-gen-netease-qr" onclick="startNeteaseQrLogin()">生成 / 刷新扫码二维码</button>
             </div>
+
+            <!-- 音乐厅与悬浮播放器配色切换 -->
+            <div class="acoustics-theme-section">
+                <span class="editor-label">PALETTE / 清响配色（同步音乐主页与悬浮小提琴）</span>
+                <div class="acoustics-theme-grid" id="acoustics-theme-grid">
+                    <button type="button" class="acoustics-theme-chip active" data-ac-theme="blue-black" onclick="setAcousticsTheme('blue-black')">
+                        <span class="acoustics-swatch-split"><i style="background:#002FA7;"></i><i style="background:#0a0c12;"></i></span>
+                        <span>蓝黑</span>
+                    </button>
+                    <button type="button" class="acoustics-theme-chip" data-ac-theme="blue-white" onclick="setAcousticsTheme('blue-white')">
+                        <span class="acoustics-swatch-split"><i style="background:#002FA7;"></i><i style="background:#f5f7fb;"></i></span>
+                        <span>蓝白</span>
+                    </button>
+                    <button type="button" class="acoustics-theme-chip" data-ac-theme="red-black" onclick="setAcousticsTheme('red-black')">
+                        <span class="acoustics-swatch-split"><i style="background:#a81622;"></i><i style="background:#0c0809;"></i></span>
+                        <span>红黑</span>
+                    </button>
+                    <button type="button" class="acoustics-theme-chip" data-ac-theme="red-white" onclick="setAcousticsTheme('red-white')">
+                        <span class="acoustics-swatch-split"><i style="background:#a6222b;"></i><i style="background:#faf6f4;"></i></span>
+                        <span>红白</span>
+                    </button>
+                    <button type="button" class="acoustics-theme-chip" data-ac-theme="mono-black" onclick="setAcousticsTheme('mono-black')">
+                        <span class="acoustics-swatch-split"><i style="background:#e8ecf2;"></i><i style="background:#090b0f;"></i></span>
+                        <span>黑白</span>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- ================= 退出音乐厅后的极简黑白悬浮音符（点击展开完整组件） ================= -->
-    <div id="acoustics-mini-pill" title="轻触展开音乐悬浮条，按住可自由拖动">
-        <!-- 默认态：小小的一枚黑白音符 -->
+    <!-- ================= 退出音乐厅后的克莱因蓝动态小提琴悬浮件 & 暗夜迷你播放器 ================= -->
+    <div id="acoustics-mini-pill" title="轻触展开迷你播放器，按住可自由拖动">
+        <!-- 默认态：零阴影 45° 克莱因蓝纯线条流光动态小提琴 -->
         <div class="mini-note-fab" id="mini-note-fab">
-            <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <svg class="mini-violin-svg" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="miniKleinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#6fa5ff"/>
+                        <stop offset="50%" stop-color="#0f4ef0"/>
+                        <stop offset="100%" stop-color="#002FA7"/>
+                    </linearGradient>
+                    <linearGradient id="miniTraceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="55%" stop-color="#8ab8ff"/>
+                        <stop offset="100%" stop-color="#1b5eff"/>
+                    </linearGradient>
+                </defs>
+
+                <!-- 双侧脉冲扩散声波细弧（播放时向外轻盈漾开） -->
+                <path class="mini-violin-wave" d="M 10 24 Q 15 14 25 11" fill="none" stroke="#4d85ff" stroke-width="1.05" stroke-linecap="round"/>
+                <path class="mini-violin-wave wave-2" d="M 6 20 Q 13 9 24 6" fill="none" stroke="#9ec4ff" stroke-width="0.8" stroke-linecap="round"/>
+                <path class="mini-violin-wave wave-3" d="M 48 61 Q 58 57 62 47" fill="none" stroke="#2f6bff" stroke-width="1.0" stroke-linecap="round"/>
+
+                <!-- 演奏时缓缓飘升的银蓝音符与微芒 -->
+                <text class="mini-violin-note n1" x="14" y="18" font-size="9" fill="#4d85ff">♪</text>
+                <text class="mini-violin-note n2" x="52" y="20" font-size="8" fill="#8bb5ff">✦</text>
+                <text class="mini-violin-note n3" x="48" y="34" font-size="8.5" fill="#1a5cff">♫</text>
+
+                <!-- 45° 斜倾纯线条小提琴本体 -->
+                <g transform="translate(36 36) rotate(45) translate(-32 -32)">
+                    <!-- 琴箱基底细线 -->
+                    <path d="M 32 20 C 26.5 20, 22.8 23.2, 22.8 28 C 22.8 30.8, 24.4 32.3, 23.4 33.4 C 25.8 34.4, 26.4 36.2, 26.4 38 C 26.4 39.8, 25.2 41.4, 22.2 42.3 C 23.2 43.3, 20.2 45.6, 20.2 50.2 C 20.2 56.2, 25.2 60, 32 60 C 38.8 60, 43.8 56.2, 43.8 50.2 C 43.8 45.6, 40.8 43.3, 41.8 42.3 C 38.8 41.4, 37.6 39.8, 37.6 38 C 37.6 36.2, 38.2 34.4, 40.6 33.4 C 39.6 32.3, 41.2 30.8, 41.2 28 C 41.2 23.2, 37.5 20, 32 20 Z"
+                          fill="none" stroke="url(#miniKleinGrad)" stroke-width="1.35" stroke-linejoin="round"/>
+                    <!-- 琴箱环绕流光特效线 -->
+                    <path class="mini-violin-trace" pathLength="100"
+                          d="M 32 20 C 26.5 20, 22.8 23.2, 22.8 28 C 22.8 30.8, 24.4 32.3, 23.4 33.4 C 25.8 34.4, 26.4 36.2, 26.4 38 C 26.4 39.8, 25.2 41.4, 22.2 42.3 C 23.2 43.3, 20.2 45.6, 20.2 50.2 C 20.2 56.2, 25.2 60, 32 60 C 38.8 60, 43.8 56.2, 43.8 50.2 C 43.8 45.6, 40.8 43.3, 41.8 42.3 C 38.8 41.4, 37.6 39.8, 37.6 38 C 37.6 36.2, 38.2 34.4, 40.6 33.4 C 39.6 32.3, 41.2 30.8, 41.2 28 C 41.2 23.2, 37.5 20, 32 20 Z"
+                          fill="none" stroke="url(#miniTraceGrad)" stroke-width="1.85" stroke-linecap="round"/>
+
+                    <!-- 琴颈与蜗牛卷 -->
+                    <path d="M 30.6 20 L 31 9 L 33 9 L 33.4 20" fill="none" stroke="#2f6bff" stroke-width="1.15"/>
+                    <path d="M 31 9 C 30 6.8, 30.6 4.5, 32.2 4.5 C 33.8 4.5, 34.2 6.8, 32.8 8" fill="none" stroke="#6aa0ff" stroke-width="1.15" stroke-linecap="round"/>
+                    <!-- 极细调音弦轴 -->
+                    <line x1="27.8" y1="7.2" x2="31" y2="7.2" stroke="#2f6bff" stroke-width="0.95" stroke-linecap="round"/>
+                    <line x1="33" y1="6.4" x2="36.2" y2="6.4" stroke="#2f6bff" stroke-width="0.95" stroke-linecap="round"/>
+                    <!-- 指板与拉弦板 -->
+                    <path d="M 31.1 10 L 32.9 10 L 33.6 36.5 L 30.4 36.5 Z" fill="none" stroke="#4d85ff" stroke-width="0.85"/>
+                    <path d="M 30.4 47.5 L 33.6 47.5 L 32.8 58 L 31.2 58 Z" fill="none" stroke="#2f6bff" stroke-width="0.9"/>
+                    <!-- 拱桥琴码 -->
+                    <path d="M 28.8 41.5 Q 32 40.2 35.2 41.5" fill="none" stroke="#8ab8ff" stroke-width="1.05"/>
+                    <!-- 对称 F 音孔 -->
+                    <path d="M 28.2 36.2 C 27.2 38.8, 27.6 42.2, 26.2 44.6" fill="none" stroke="#4d85ff" stroke-width="1.0" stroke-linecap="round"/>
+                    <path d="M 35.8 36.2 C 36.8 38.8, 36.4 42.2, 37.8 44.6" fill="none" stroke="#4d85ff" stroke-width="1.0" stroke-linecap="round"/>
+                    <!-- 微颤银蓝琴弦 -->
+                    <line class="mini-violin-string" x1="31.5" y1="10" x2="31.3" y2="47.5" stroke="#a8ccff" stroke-width="0.7"/>
+                    <line class="mini-violin-string" x1="32.5" y1="10" x2="32.7" y2="47.5" stroke="#a8ccff" stroke-width="0.7"/>
+                    <!-- 动态往复拉动琴弓 -->
+                    <g class="mini-violin-bow">
+                        <line x1="5" y1="39.4" x2="59" y2="39.4" stroke="#b8d5ff" stroke-width="0.75" opacity="0.92"/>
+                        <path d="M 4 37.9 Q 32 36.2 60 37.8" fill="none" stroke="#2f6bff" stroke-width="1.25" stroke-linecap="round"/>
+                    </g>
+                    <!-- 弓弦交点星芒微闪（纯菱形四芒星，无圆点） -->
+                    <path class="mini-violin-spark" d="M 32 35.2 L 33.1 38.3 L 36.2 39.4 L 33.1 40.5 L 32 43.6 L 30.9 40.5 L 27.8 39.4 L 30.9 38.3 Z"
+                          fill="#ffffff" stroke="#4d85ff" stroke-width="0.45"/>
+                </g>
+            </svg>
         </div>
 
-        <!-- 展开态：完整极简黑白悬浮组件 -->
+        <!-- 展开态：暗夜曜黑 × 克莱因蓝极简迷你控制台 -->
         <div class="mini-expanded-wrap">
-            <div class="mini-vinyl-disc" id="mini-vinyl-disc">
-                <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                <img id="mini-vinyl-img" src="" alt="Cover">
+            <div class="mini-exp-top">
+                <div class="mini-vinyl-disc" id="mini-vinyl-disc">
+                    <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                        <g transform="translate(32 32) rotate(45) translate(-32 -32)">
+                            <path d="M 32 20 C 26.5 20, 22.8 23.2, 22.8 28 C 22.8 30.8, 24.4 32.3, 23.4 33.4 C 25.8 34.4, 26.4 36.2, 26.4 38 C 26.4 39.8, 25.2 41.4, 22.2 42.3 C 23.2 43.3, 20.2 45.6, 20.2 50.2 C 20.2 56.2, 25.2 60, 32 60 C 38.8 60, 43.8 56.2, 43.8 50.2 C 43.8 45.6, 40.8 43.3, 41.8 42.3 C 38.8 41.4, 37.6 39.8, 37.6 38 C 37.6 36.2, 38.2 34.4, 40.6 33.4 C 39.6 32.3, 41.2 30.8, 41.2 28 C 41.2 23.2, 37.5 20, 32 20 Z"
+                                  fill="none" stroke="#6fa3ff" stroke-width="2.2"/>
+                            <line x1="32" y1="8" x2="32" y2="54" stroke="#b6d2ff" stroke-width="1.6"/>
+                            <line x1="10" y1="39" x2="54" y2="39" stroke="#6fa3ff" stroke-width="1.6"/>
+                        </g>
+                    </svg>
+                    <img id="mini-vinyl-img" src="" alt="Cover">
+                </div>
+
+                <div class="mini-track-body">
+                    <div class="mini-track-name" id="mini-track-name">尚未选取曲目</div>
+                    <div class="mini-lyric-line" id="mini-lyric-line">轻触进入清响舞台</div>
+                </div>
+
+                <div class="mini-top-ops mini-actions" onclick="event.stopPropagation()">
+                    <!-- 折叠回悬浮小提琴 -->
+                    <button type="button" class="mini-ctrl-btn is-ghost" onclick="collapseAcousticsMiniPill()" title="折回动态小提琴">
+                        <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                    <!-- 关闭悬浮并暂停 -->
+                    <button type="button" class="mini-ctrl-btn is-ghost" onclick="dismissAcousticsMiniPill()" title="暂停并关闭">
+                        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
             </div>
 
-            <div class="mini-track-body">
+            <!-- 极细实时播放进度光轨 -->
+            <div class="mini-progress-track">
+                <div class="mini-progress-fill" id="mini-progress-fill"></div>
+            </div>
+
+            <div class="mini-exp-bottom">
                 <div class="mini-status-line">
-                    <span class="mini-wave-bars"><i></i><i></i><i></i></span>
+                    <span class="mini-wave-bars"><i></i><i></i><i></i><i></i></span>
                     <span id="mini-status-text">一起听歌 · 共听中</span>
                 </div>
-                <div class="mini-track-name" id="mini-track-name">尚未选取曲目</div>
-                <div class="mini-lyric-line" id="mini-lyric-line">轻触进入清响舞台</div>
-            </div>
 
-            <div class="mini-actions" onclick="event.stopPropagation()">
-                <!-- 切换是否与对方“一起听歌” -->
-                <button type="button" class="mini-ctrl-btn is-shared" id="mini-together-btn" onclick="toggleListenTogetherMode()" title="切换一起听歌">
-                    <svg viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-                </button>
-                <!-- 播放 / 暂停 -->
-                <button type="button" class="mini-ctrl-btn" id="mini-play-btn" onclick="toggleAcousticsPlay()" title="播放 / 暂停">
-                    <svg id="mini-play-icon" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>
-                </button>
-                <!-- 折叠回小小音符 -->
-                <button type="button" class="mini-ctrl-btn" onclick="collapseAcousticsMiniPill()" title="折回小小音符">
-                    <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                </button>
-                <!-- 关闭悬浮并暂停 -->
-                <button type="button" class="mini-ctrl-btn" onclick="dismissAcousticsMiniPill()" title="暂停并关闭">
-                    <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
+                <div class="mini-actions" onclick="event.stopPropagation()">
+                    <!-- 切换是否与对方“一起听歌” -->
+                    <button type="button" class="mini-ctrl-btn is-shared" id="mini-together-btn" onclick="toggleListenTogetherMode()" title="切换一起听歌">
+                        <svg viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                    </button>
+                    <!-- 上一曲 -->
+                    <button type="button" class="mini-ctrl-btn" onclick="playPrevAcousticsTrack()" title="上一曲">
+                        <svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+                    </button>
+                    <!-- 播放 / 暂停 -->
+                    <button type="button" class="mini-ctrl-btn is-play-main" id="mini-play-btn" onclick="toggleAcousticsPlay()" title="播放 / 暂停">
+                        <svg id="mini-play-icon" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>
+                    </button>
+                    <!-- 下一曲 -->
+                    <button type="button" class="mini-ctrl-btn" onclick="playNextAcousticsTrack()" title="下一曲">
+                        <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -15697,7 +16476,7 @@
             <!-- 1. 酒馆预设导入与启闭管理 -->
             <div class="backdrop-setting-card">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <span class="setting-section-title">TAVERN PRESETS // 酒馆预设管理</span>
+                    <span class="setting-section-title">STORY PRESETS // 剧情预设管理</span>
                     <div class="minimal-switch active" id="story-preset-master-switch" onclick="toggleStoryPresetMaster()" title="总开关：启用或关闭预设注入"></div>
                 </div>
                 <div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted);" id="story-preset-master-tip">
@@ -15714,7 +16493,7 @@
 
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                     <input type="file" id="story-preset-import-file" accept=".json,application/json" style="display:none;" onchange="handleImportTavernPresetFile(event)">
-                    <button type="button" class="primary-glass-btn" style="flex:1;" onclick="document.getElementById('story-preset-import-file').click()">+ 导入酒馆预设 (.JSON)</button>
+                    <button type="button" class="primary-glass-btn" style="flex:1;" onclick="document.getElementById('story-preset-import-file').click()">+ 导入预设 (.JSON)</button>
                     <button type="button" class="glass-btn" onclick="createBlankStoryPreset()">+ 新建空白预设</button>
                     <button type="button" class="glass-btn" onclick="openStoryPresetEntryModal()">+ 新增条目</button>
                 </div>
@@ -15737,7 +16516,7 @@
 
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                     <input type="file" id="story-regex-import-file" accept=".json,application/json" style="display:none;" onchange="handleImportTavernRegexFile(event)">
-                    <button type="button" class="primary-glass-btn" style="flex:1;" onclick="document.getElementById('story-regex-import-file').click()">+ 导入酒馆正则 (.JSON)</button>
+                    <button type="button" class="primary-glass-btn" style="flex:1;" onclick="document.getElementById('story-regex-import-file').click()">+ 导入正则 (.JSON)</button>
                     <button type="button" class="glass-btn" onclick="openStoryRegexModal()">+ 新建正则</button>
                 </div>
 
@@ -16003,7 +16782,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 9px; border-radius:8px; background:rgba(255,255,255,0.58); border:1px solid rgba(0,0,0,0.06);">
                 <div>
                     <div style="font-family:var(--font-sans); font-size:8.5px; font-weight:700;">允许渲染 HTML 美化代码</div>
-                    <div style="font-family:var(--font-typewriter); font-size:6.8px; color:var(--ink-muted);">开启后支持酒馆状态栏 / 折页 / 卡片样式渲染</div>
+                    <div style="font-family:var(--font-typewriter); font-size:6.8px; color:var(--ink-muted);">开启后支持状态栏 / 折页 / 卡片样式渲染</div>
                 </div>
                 <div class="minimal-switch active" id="sr-entry-html" onclick="this.classList.toggle('active')"></div>
             </div>
@@ -16050,7 +16829,7 @@
                 <input type="number" class="editor-input" id="sp-entry-depth" min="0" max="99" value="2">
             </div>
             <div class="editor-field">
-                <label class="editor-label">CONTENT / 提示词正文（支持角色与主角酒馆双花括号宏）</label>
+                <label class="editor-label">CONTENT / 提示词正文（支持角色与主角双花括号宏）</label>
                 <textarea class="editor-textarea" id="sp-entry-content" style="min-height:130px;" placeholder="写入该预设模块的具体指令..."></textarea>
             </div>
             <div style="display:flex; gap:8px;">
@@ -28992,7 +29771,10 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                 document.getElementById('acoustics-time-cur').innerText = formatMusicClock(cur);
                 document.getElementById('acoustics-time-dur').innerText = formatMusicClock(dur);
                 if (dur > 0) {
-                    document.getElementById('acoustics-seek-bar').value = (cur / dur) * 100;
+                    const pct = (cur / dur) * 100;
+                    document.getElementById('acoustics-seek-bar').value = pct;
+                    const miniBar = document.getElementById('mini-progress-fill');
+                    if (miniBar) miniBar.style.width = `${pct}%`;
                 }
 
                 // 同步空灵双行歌词
@@ -29107,9 +29889,10 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                         if (x === 0) ctx.moveTo(x, y);
                         else ctx.lineTo(x, y);
                     }
+                    const acPal = getAcousticsThemePalette();
                     ctx.strokeStyle = lineIdx === 0
-                        ? `rgba(36, 98, 255, ${playing ? 0.52 : 0.34})`
-                        : `rgba(255, 255, 255, ${playing ? 0.14 : 0.08})`;
+                        ? `rgba(${acPal.waveMain}, ${playing ? 0.54 : 0.36})`
+                        : `rgba(${acPal.waveSub}, ${playing ? 0.16 : 0.09})`;
                     ctx.lineWidth = lineIdx === 0 ? 1.25 : 0.65;
                     ctx.stroke();
                 }
@@ -29145,9 +29928,10 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                     ctx.font = `400 ${n.size}px "Playfair Display", Georgia, serif`;
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
+                    const notePal = getAcousticsThemePalette();
                     ctx.fillStyle = n.tone === 'gold'
-                        ? `rgba(64, 126, 255, ${alpha})`
-                        : `rgba(255, 255, 255, ${alpha * 0.92})`;
+                        ? `rgba(${notePal.notePrimary}, ${alpha})`
+                        : `rgba(${notePal.noteSecondary}, ${alpha * 0.92})`;
                     ctx.fillText(n.glyph, 0, 0);
                     ctx.restore();
                 }
@@ -29166,6 +29950,120 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                 acousticsState._resizeHandler = null;
             }
         }
+        // ================= 清响 // 五套主题配色驱动与小提琴渐变同步 =================
+        const ACOUSTICS_THEME_LS_KEY = 'dossier_acoustics_theme';
+        const ACOUSTICS_THEME_PALETTES = {
+            'blue-black': {
+                kleinLine: ['#5a8fff', '#0038d1', '#2a66ff'],
+                kleinSubtle: ['#709eff', '#002FA7', '#3b78ff'],
+                bowStick: ['#4d85ff', '#8bb3ff', '#0038d1'],
+                miniGrad: ['#6fa5ff', '#0f4ef0', '#002FA7'],
+                miniTrace: ['#ffffff', '#8ab8ff', '#1b5eff'],
+                waveMain: '36, 98, 255',
+                waveSub: '255, 255, 255',
+                notePrimary: '64, 126, 255',
+                noteSecondary: '255, 255, 255'
+            },
+            'blue-white': {
+                kleinLine: ['#3b78ff', '#002FA7', '#1a56e8'],
+                kleinSubtle: ['#5a8fff', '#002FA7', '#2f6bff'],
+                bowStick: ['#2f6bff', '#002FA7', '#4d85ff'],
+                miniGrad: ['#6ea4ff', '#1654f0', '#002FA7'],
+                miniTrace: ['#ffffff', '#8ab8ff', '#1b5eff'],
+                waveMain: '0, 47, 167',
+                waveSub: '17, 24, 39',
+                notePrimary: '0, 47, 167',
+                noteSecondary: '30, 58, 138'
+            },
+            'red-black': {
+                kleinLine: ['#f06570', '#a81622', '#d93644'],
+                kleinSubtle: ['#f5848d', '#9e1b24', '#cc3542'],
+                bowStick: ['#d9414d', '#ffa6ad', '#9e1b24'],
+                miniGrad: ['#f06570', '#b81d29', '#7d0e18'],
+                miniTrace: ['#ffffff', '#ff9aa3', '#cc2532'],
+                waveMain: '214, 48, 62',
+                waveSub: '255, 232, 234',
+                notePrimary: '232, 76, 88',
+                noteSecondary: '255, 242, 243'
+            },
+            'red-white': {
+                kleinLine: ['#d43b47', '#9e1b24', '#b82530'],
+                kleinSubtle: ['#e0606a', '#a6222b', '#c73842'],
+                bowStick: ['#c73842', '#8f1720', '#de626b'],
+                miniGrad: ['#f06570', '#c42330', '#8f121d'],
+                miniTrace: ['#ffffff', '#ff9ea6', '#cc2532'],
+                waveMain: '166, 34, 43',
+                waveSub: '34, 20, 22',
+                notePrimary: '166, 34, 43',
+                noteSecondary: '115, 24, 32'
+            },
+            'mono-black': {
+                kleinLine: ['#ffffff', '#aeb7c4', '#dce2ec'],
+                kleinSubtle: ['#e4e9f0', '#8d96a6', '#cfd6e2'],
+                bowStick: ['#aeb7c4', '#ffffff', '#7c8594'],
+                miniGrad: ['#ffffff', '#b8c0ce', '#7b8494'],
+                miniTrace: ['#ffffff', '#dfe5ef', '#9aa3b2'],
+                waveMain: '230, 236, 245',
+                waveSub: '255, 255, 255',
+                notePrimary: '235, 240, 248',
+                noteSecondary: '180, 188, 200'
+            }
+        };
+
+        let currentAcousticsTheme = 'blue-black';
+
+        function getAcousticsThemePalette() {
+            return ACOUSTICS_THEME_PALETTES[currentAcousticsTheme] || ACOUSTICS_THEME_PALETTES['blue-black'];
+        }
+
+        function syncSvgGradientStops(gradId, colors) {
+            const grad = document.getElementById(gradId);
+            if (!grad || !Array.isArray(colors)) return;
+            const stops = grad.querySelectorAll('stop');
+            colors.forEach((hex, idx) => {
+                if (stops[idx]) stops[idx].setAttribute('stop-color', hex);
+            });
+        }
+
+        function setAcousticsTheme(themeKey, persist = true) {
+            const safeKey = ACOUSTICS_THEME_PALETTES[themeKey] ? themeKey : 'blue-black';
+            currentAcousticsTheme = safeKey;
+            document.documentElement.setAttribute('data-acoustics-theme', safeKey);
+
+            const pal = ACOUSTICS_THEME_PALETTES[safeKey];
+            syncSvgGradientStops('kleinLineGrad', pal.kleinLine);
+            syncSvgGradientStops('kleinSubtleGrad', pal.kleinSubtle);
+            syncSvgGradientStops('bowStickGrad', pal.bowStick);
+            syncSvgGradientStops('miniKleinGrad', pal.miniGrad);
+            syncSvgGradientStops('miniTraceGrad', pal.miniTrace);
+
+            document.querySelectorAll('#acoustics-theme-grid .acoustics-theme-chip').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-ac-theme') === safeKey);
+            });
+
+            if (persist) {
+                try { localStorage.setItem(ACOUSTICS_THEME_LS_KEY, safeKey); } catch (e) {}
+                if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                    DossierDB.save(ACOUSTICS_THEME_LS_KEY, safeKey);
+                }
+            }
+        }
+
+        (function initAcousticsThemeOnBoot() {
+            let saved = 'blue-black';
+            try {
+                const raw = localStorage.getItem(ACOUSTICS_THEME_LS_KEY);
+                if (raw && ACOUSTICS_THEME_PALETTES[raw]) saved = raw;
+            } catch (e) {}
+            setAcousticsTheme(saved, false);
+            if (typeof DossierDB !== 'undefined' && DossierDB.init) {
+                DossierDB.init().then(() => DossierDB.get(ACOUSTICS_THEME_LS_KEY)).then(dbVal => {
+                    if (dbVal && ACOUSTICS_THEME_PALETTES[dbVal]) {
+                        setAcousticsTheme(dbVal, false);
+                    }
+                }).catch(() => {});
+            }
+        })();
 
         // ================= 一起听歌 // 悬浮小窗控制、自由拖拽 & AI 实时共听联调 =================
         function syncListenTogetherUI() {
@@ -41450,7 +42348,7 @@ ${lengthRule}
         };
 
         // ================= E. 酒馆预设导入与管理 =================
-        function parseTavernPresetJson(parsed, fallbackName = '导入的酒馆预设') {
+        function parseTavernPresetJson(parsed, fallbackName = '导入的预设') {
             let entries = [];
             const presetName = (parsed && typeof parsed.name === 'string' && parsed.name.trim())
                 ? parsed.name.trim()
@@ -41522,7 +42420,7 @@ ${lengthRule}
                 });
             }
 
-            if (entries.length === 0) throw new Error('未能从该 JSON 中识别出有效的酒馆预设条目。');
+            if (entries.length === 0) throw new Error('未能从该 JSON 中识别出有效的预设条目。');
             return { id: 'preset_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name: presetName, entries };
         }
 
@@ -41532,7 +42430,7 @@ ${lengthRule}
             if (!file) return;
             try {
                 const parsed = JSON.parse(await file.text());
-                const cleanFileName = file.name.replace(/\.json$/i, '').trim() || '酒馆预设';
+                const cleanFileName = file.name.replace(/\.json$/i, '').trim() || '剧情预设';
                 const newPreset = parseTavernPresetJson(parsed, cleanFileName);
                 storyState.presets.unshift(newPreset);
                 storyState.activePresetId = newPreset.id;
@@ -41601,7 +42499,7 @@ ${lengthRule}
                 else if (parsed && typeof parsed === 'object') rawArr = [parsed];
 
                 const imported = rawArr.map((item, idx) => normalizeImportedRegexObj(item, idx)).filter(Boolean);
-                if (imported.length === 0) throw new Error('未能识别到有效的酒馆正则脚本（需包含 findRegex 字段）。');
+                if (imported.length === 0) throw new Error('未能识别到有效的正则脚本（需包含 findRegex 字段）。');
 
                 storyState.regexes = [...imported, ...storyState.regexes];
                 storyState.regexEnabled = true;
@@ -41610,7 +42508,7 @@ ${lengthRule}
                 renderStoryRegexList();
                 renderStoryStream({ preserveScroll: true });
                 refreshStoryHeaderInfo();
-                alert(`已成功导入 ${imported.length} 条酒馆正则规则，可随时逐条开启或关闭。`);
+                alert(`已成功导入 ${imported.length} 条正则规则，可随时逐条开启或关闭。`);
             } catch (err) {
                 alert(`导入正则受阻：${err.message}`);
             }
@@ -41637,7 +42535,7 @@ ${lengthRule}
             if (lbl) lbl.innerText = `正则条目 · 已开启 ${onCnt} / ${list.length} 条（轻触可编辑）`;
 
             if (list.length === 0) {
-                host.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 暂无正则规则，可导入酒馆正则 JSON 或点击新建 //</div>`;
+                host.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 暂无正则规则，可导入正则 JSON 或点击新建 //</div>`;
                 return;
             }
 
@@ -41843,7 +42741,7 @@ ${lengthRule}
             host.innerHTML = '';
             if (!preset || !Array.isArray(preset.entries) || preset.entries.length === 0) {
                 if (lbl) lbl.innerText = '预设条目（0 条）';
-                host.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 当前预设暂无条目，可点击上方新增或导入酒馆 JSON //</div>`;
+                host.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 当前预设暂无条目，可点击上方新增或导入 JSON //</div>`;
                 return;
             }
 
