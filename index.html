@@ -15147,7 +15147,7 @@
                 </div>
             </section>
             <!-- 3. 功能空间：真正 3D WebGL 沉浸式夜室全屏 -->
-            <section class="view-panel" id="view-features">
+            <section class="view-panel is-2d-mode" id="view-features">
                 <!-- 3D 渲染画布容器 -->
                 <canvas id="webgl-chamber-canvas"></canvas>
 
@@ -15643,9 +15643,9 @@
                     <div style="margin-top:4px; padding-top:10px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; justify-content:space-between; align-items:center; gap:10px;">
                         <div>
                             <div class="setting-section-title">3D CHAMBER / 3D 沉浸夜室</div>
-                            <div id="cfg-3d-room-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px; line-height:1.45;">已开启 · 功能页展示 3D 星空夜室；关闭后切换为 ins 磨砂组件页</div>
+                            <div id="cfg-3d-room-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px; line-height:1.45;">已关闭 · 功能页已切换为 ins 磨砂组件页，与主页风格统一</div>
                         </div>
-                        <div class="minimal-switch active" id="cfg-3d-room-switch" onclick="toggle3DRoomMode()"></div>
+                        <div class="minimal-switch" id="cfg-3d-room-switch" onclick="toggle3DRoomMode()"></div>
                     </div>
                     <!-- 组件照片清除管理 -->
                     <div class="widget-clear-section">
@@ -17671,11 +17671,11 @@
             <div class="editor-field">
                 <label class="editor-label">API NODE / 网易云接口服务地址 (NeteaseCloudMusicApi)</label>
                 <div class="input-action-bar">
-                    <input type="text" class="editor-input" id="netease-api-base" style="flex:1;" placeholder="https://你的网易云API节点地址">
+                    <input type="text" class="editor-input" id="netease-api-base" style="flex:1;" placeholder="留空即用默认内置节点，或填自定义地址">
                     <button type="button" class="setting-btn" onclick="saveNeteaseApiBaseAndRefresh()">保存</button>
                 </div>
                 <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); line-height:1.5;">
-                    纯网页端扫码需填入兼容 NeteaseCloudMusicApi 的节点地址；保存后点击下方即可生成扫码登录二维码。
+                    已内置默认连接节点，留空即可直接扫码；如需切换为自己的 NeteaseCloudMusicApi 节点，填写后点保存即可生效。
                 </span>
             </div>
 
@@ -17697,7 +17697,7 @@
             <!-- 二维码扫码区 -->
             <div id="netease-qr-box" style="display:flex; flex-direction:column; align-items:center; gap:8px;">
                 <div class="netease-qr-frame" id="netease-qr-frame">
-                    <span class="qr-placeholder">填写上方接口节点后<br>点击下方获取网易云二维码</span>
+                    <span class="qr-placeholder">留空即用默认节点<br>点击下方获取网易云二维码</span>
                     <img id="netease-qr-img" src="" alt="Netease QR">
                 </div>
                 <div id="netease-qr-status" style="font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted); text-align:center;">
@@ -31354,8 +31354,11 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
         }
 
         // ================= 清响 // ACOUSTICS 音乐厅、网易云扫码登录与音符起舞引擎 =================
+        const BUILTIN_NETEASE_API_BASE = 'https://api-enhanced-ob6b.onrender.com';
         const acousticsState = {
-            apiBase: localStorage.getItem('dossier_netease_api_base') || 'https://api-enhanced-ob6b.onrender.com',
+            apiBase: (localStorage.getItem('dossier_netease_api_base') || '').trim() === BUILTIN_NETEASE_API_BASE
+                ? ''
+                : (localStorage.getItem('dossier_netease_api_base') || ''),
             cookie: localStorage.getItem('dossier_netease_cookie') || '',
             user: null,
             playlists: [],
@@ -31388,7 +31391,8 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
         }
 
         function getCleanNeteaseBase() {
-            return String(acousticsState.apiBase || '').trim().replace(/\/+$/, '');
+            const custom = String(acousticsState.apiBase || '').trim().replace(/\/+$/, '');
+            return custom || BUILTIN_NETEASE_API_BASE;
         }
 
         // 构建网易云 API 请求 URL（自动附带 timestamp 防缓存与 cookie 鉴权）
@@ -31494,11 +31498,11 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
 
         function saveNeteaseApiBaseAndRefresh() {
             const val = (document.getElementById('netease-api-base')?.value || '').trim().replace(/\/+$/, '');
-            acousticsState.apiBase = val;
-            localStorage.setItem('dossier_netease_api_base', val);
-            if (!val) {
-                alert('已清空网易云接口节点地址。');
-                return;
+            acousticsState.apiBase = val === BUILTIN_NETEASE_API_BASE ? '' : val;
+            if (acousticsState.apiBase) {
+                localStorage.setItem('dossier_netease_api_base', acousticsState.apiBase);
+            } else {
+                localStorage.removeItem('dossier_netease_api_base');
             }
             if (acousticsState.user && acousticsState.cookie) {
                 fetchNeteaseUserPlaylists(true);
@@ -31510,12 +31514,14 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
         async function startNeteaseQrLogin() {
             stopNeteaseQrPolling();
             const val = (document.getElementById('netease-api-base')?.value || '').trim().replace(/\/+$/, '');
-            if (val) {
-                acousticsState.apiBase = val;
-                localStorage.setItem('dossier_netease_api_base', val);
+            acousticsState.apiBase = val === BUILTIN_NETEASE_API_BASE ? '' : val;
+            if (acousticsState.apiBase) {
+                localStorage.setItem('dossier_netease_api_base', acousticsState.apiBase);
+            } else {
+                localStorage.removeItem('dossier_netease_api_base');
             }
             if (!getCleanNeteaseBase()) {
-                alert('请先在上方填写您的 NeteaseCloudMusicApi 节点地址（例如 https://xxx.vercel.app）');
+                alert('当前暂无可用音乐接口节点，请在上方填写您的 NeteaseCloudMusicApi 地址。');
                 return;
             }
 
@@ -54198,9 +54204,9 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
 
         function is3DRoomEnabled() {
             try {
-                return localStorage.getItem(ROOM_3D_LS_KEY) !== '0';
+                return localStorage.getItem(ROOM_3D_LS_KEY) === '1';
             } catch (e) {
-                return true;
+                return false;
             }
         }
 
