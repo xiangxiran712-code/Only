@@ -14606,6 +14606,897 @@
             border-color: #f08a80;
             color: #f08a80;
         }
+        /* ================= 集物 // MARKET 纯白极简购物商城 ================= */
+        #view-market {
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            background: #ffffff;
+            color: #14171c;
+            z-index: 1057;
+            flex-direction: column;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+        #view-market.active { display: flex; }
+
+        .mk-shell {
+            width: 100%;
+            max-width: 440px;
+            height: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: #ffffff;
+            box-sizing: border-box;
+        }
+
+        .mk-topbar {
+            height: 50px;
+            padding: 0 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 0.8px solid rgba(20, 23, 28, 0.08);
+            flex-shrink: 0;
+            box-sizing: border-box;
+        }
+        .mk-title-mark {
+            font-family: var(--font-sans);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            color: #14171c;
+        }
+
+        .mk-pane {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: #f8f9fb;
+        }
+
+        /* 分类筛选轴 + 搜索栏（纯白通透） */
+        .mk-filter-header {
+            padding: 9px 12px 8px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+            background: #ffffff;
+            border-bottom: 0.8px solid rgba(20, 23, 28, 0.06);
+        }
+        .mk-cat-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            padding-bottom: 2px;
+        }
+        .mk-cat-bar::-webkit-scrollbar { display: none; }
+        .mk-cat-pill {
+            padding: 5px 12px;
+            border-radius: 16px;
+            background: #f5f6f8;
+            border: 0.8px solid rgba(20, 23, 28, 0.08);
+            color: #5c6370;
+            font-family: var(--font-sans);
+            font-size: 8.5px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: all 0.18s ease;
+        }
+        .mk-cat-pill.active {
+            background: #14171c;
+            border-color: #14171c;
+            color: #ffffff;
+        }
+
+        .mk-search-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .mk-search-wrap {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .mk-search-wrap svg {
+            position: absolute;
+            left: 10px;
+            width: 13px;
+            height: 13px;
+            stroke: #7a8290;
+            fill: none;
+            stroke-width: 1.7;
+            pointer-events: none;
+        }
+        .mk-search-input {
+            width: 100%;
+            box-sizing: border-box;
+            background: #f5f6f8;
+            border: 0.8px solid rgba(20, 23, 28, 0.09);
+            border-radius: 18px;
+            padding: 7px 26px 7px 30px;
+            font-family: var(--font-sans);
+            font-size: 10px;
+            color: #14171c;
+            outline: none;
+        }
+        .mk-search-input:focus {
+            background: #ffffff;
+            border-color: rgba(20, 23, 28, 0.34);
+        }
+        .mk-search-clear {
+            position: absolute;
+            right: 8px;
+            background: none;
+            border: none;
+            color: #8b93a0;
+            font-size: 10px;
+            cursor: pointer;
+            display: none;
+            padding: 2px 4px;
+        }
+        .mk-search-clear.visible { display: inline-block; }
+
+        .mk-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+            padding: 10px 12px 76px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-sizing: border-box;
+        }
+        .mk-scroll::-webkit-scrollbar { display: none; }
+        .mk-scroll > * { flex-shrink: 0; }
+
+        /* 商品双列网格（纯白极简线条风） */
+        .mk-goods-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 9px;
+        }
+        .mk-item-card {
+            background: #ffffff;
+            border: 0.8px solid rgba(20, 23, 28, 0.08);
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            cursor: pointer;
+            transition: border-color 0.18s ease, transform 0.18s ease;
+        }
+        .mk-item-card:hover {
+            border-color: rgba(20, 23, 28, 0.28);
+            transform: translateY(-1px);
+        }
+
+        /* 纯净白灰系商品展示框 */
+        .mk-item-visual {
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            border-radius: 8px;
+            background: #f6f7f9;
+            border: 0.6px solid rgba(20, 23, 28, 0.06);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 10px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        .mk-item-visual::before {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border: 0.5px solid rgba(20, 23, 28, 0.08);
+            border-radius: 5px;
+            pointer-events: none;
+        }
+        .mk-item-visual.tone-paper { background: #f8f9fb; }
+        .mk-item-visual.tone-sage  { background: #f4f7f6; }
+        .mk-item-visual.tone-slate { background: #f3f5f8; }
+        .mk-item-visual.tone-mist  { background: #f6f6f7; }
+        .mk-item-visual.tone-tea   { background: #f7f7f8; }
+        .mk-item-visual svg {
+            width: 24px;
+            height: 24px;
+            stroke: #22262e;
+            stroke-width: 1.25;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            opacity: 0.82;
+        }
+        .mk-visual-cat {
+            font-family: var(--font-typewriter);
+            font-size: 6.5px;
+            letter-spacing: 0.8px;
+            color: #7a8290;
+        }
+        .mk-fav-btn {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 0.6px solid rgba(20, 23, 28, 0.12);
+            background: rgba(255, 255, 255, 0.92);
+            color: #7a8290;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 2;
+            padding: 0;
+        }
+        .mk-fav-btn svg {
+            width: 12px !important;
+            height: 12px !important;
+            opacity: 1 !important;
+            stroke: currentColor !important;
+            fill: none;
+        }
+        .mk-fav-btn.is-fav {
+            color: #a64b41;
+            border-color: rgba(166, 75, 65, 0.32);
+        }
+        .mk-fav-btn.is-fav svg { fill: #a64b41; }
+
+        .mk-item-name {
+            font-family: var(--font-sans);
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #14171c;
+            line-height: 1.38;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            min-height: 28px;
+        }
+        .mk-item-desc {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: #7a8290;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mk-item-price-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 4px;
+            margin-top: auto;
+            padding-top: 4px;
+            border-top: 0.6px dashed rgba(20, 23, 28, 0.09);
+        }
+        .mk-price {
+            font-family: var(--font-typewriter);
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #14171c;
+        }
+        .mk-item-ops {
+            display: flex;
+            gap: 4px;
+        }
+        .mk-mini-btn {
+            padding: 3px 7px;
+            border-radius: 6px;
+            border: 0.8px solid rgba(20, 23, 28, 0.16);
+            background: #ffffff;
+            color: #14171c;
+            font-family: var(--font-sans);
+            font-size: 7px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .mk-mini-btn.primary {
+            background: #14171c;
+            border-color: #14171c;
+            color: #ffffff;
+        }
+
+        /* 购物车 */
+        .mk-cart-row {
+            background: #ffffff;
+            border: 0.8px solid rgba(20, 23, 28, 0.08);
+            border-radius: 12px;
+            padding: 10px 11px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .mk-check-circle {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 1.2px solid rgba(20, 23, 28, 0.28);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .mk-check-circle.checked {
+            background: #14171c;
+            border-color: #14171c;
+        }
+        .mk-check-circle.checked::after {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #ffffff;
+        }
+        .mk-qty-stepper {
+            display: inline-flex;
+            align-items: center;
+            border: 0.8px solid rgba(20, 23, 28, 0.14);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .mk-qty-stepper button {
+            width: 22px;
+            height: 22px;
+            border: none;
+            background: #f5f6f8;
+            color: #14171c;
+            font-size: 11px;
+            cursor: pointer;
+        }
+        .mk-qty-stepper span {
+            min-width: 22px;
+            text-align: center;
+            font-family: var(--font-typewriter);
+            font-size: 9px;
+            font-weight: 700;
+        }
+        .mk-cart-checkout-bar {
+            position: absolute;
+            left: 12px;
+            right: 12px;
+            bottom: 62px;
+            padding: 9px 12px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 0.8px solid rgba(20, 23, 28, 0.12);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            z-index: 15;
+            box-sizing: border-box;
+        }
+
+        /* 商城个人中心 + 订单右滑删除容器 */
+        .mk-wallet-card {
+            background: #ffffff;
+            border: 0.8px solid rgba(20, 23, 28, 0.08);
+            border-radius: 13px;
+            padding: 13px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .mk-wallet-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding-bottom: 9px;
+            border-bottom: 0.8px dashed rgba(20, 23, 28, 0.08);
+        }
+        .mk-balance-num {
+            font-family: var(--font-typewriter);
+            font-size: 21px;
+            font-weight: 700;
+            color: #14171c;
+            line-height: 1.1;
+        }
+        .mk-addr-strip {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: #6b7280;
+        }
+
+        /* 右滑删除外层轨道（静止时零红底渗色，仅在右滑时显现红色删除层） */
+        .mk-order-swipe-wrap {
+            position: relative;
+            width: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            background: transparent;
+            touch-action: pan-y;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .mk-order-swipe-wrap.is-swiping {
+            background: #b54a3f;
+        }
+        .mk-swipe-del-bg {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 112px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            background: #b54a3f;
+            color: #ffffff;
+            font-family: var(--font-sans);
+            font-size: 9px;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            cursor: pointer;
+            z-index: 1;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.14s ease;
+        }
+        .mk-order-swipe-wrap.is-swiping .mk-swipe-del-bg {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .mk-swipe-del-bg svg {
+            width: 13px;
+            height: 13px;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            fill: none;
+        }
+        .mk-order-card {
+            position: relative;
+            z-index: 2;
+            background: #ffffff;
+            border: 0.8px solid rgba(20, 23, 28, 0.08);
+            border-radius: 12px;
+            padding: 11px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            box-sizing: border-box;
+            will-change: transform;
+            transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .mk-order-card.is-dragging {
+            transition: none;
+        }
+        .mk-order-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            padding-bottom: 6px;
+            border-bottom: 0.6px dashed rgba(20, 23, 28, 0.08);
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: #6b7280;
+        }
+        .mk-order-badge {
+            font-family: var(--font-sans);
+            font-size: 7px;
+            font-weight: 700;
+            padding: 1.5px 7px;
+            border-radius: 10px;
+            border: 0.8px solid rgba(20, 23, 28, 0.16);
+            color: #14171c;
+            flex-shrink: 0;
+        }
+        .mk-order-badge.is-gift {
+            border-color: rgba(166, 75, 65, 0.42);
+            color: #9e443b;
+        }
+        .mk-order-badge.is-done {
+            background: #f3f5f8;
+            border-color: rgba(20, 23, 28, 0.10);
+            color: #5c6370;
+        }
+
+        /* 商城底部三键导航栏 */
+        .mk-bottom-nav {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 54px;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-top: 0.8px solid rgba(20, 23, 28, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            z-index: 20;
+            box-sizing: border-box;
+        }
+        .mk-nav-btn {
+            position: relative;
+            background: none;
+            border: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            color: #8b93a0;
+            cursor: pointer;
+            padding: 4px 18px;
+            transition: color 0.18s ease;
+        }
+        .mk-nav-btn.active { color: #14171c; }
+        .mk-nav-btn svg {
+            width: 19px;
+            height: 19px;
+            stroke: currentColor;
+            stroke-width: 1.5;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .mk-nav-btn.active svg { stroke-width: 2; }
+        .mk-nav-btn span {
+            font-family: var(--font-sans);
+            font-size: 7.5px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .mk-cart-dot {
+            display: none;
+            position: absolute;
+            top: 2px;
+            right: 12px;
+            min-width: 14px;
+            height: 14px;
+            padding: 0 3px;
+            border-radius: 10px;
+            background: #14171c;
+            color: #ffffff;
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            font-weight: 700;
+            line-height: 14px;
+            text-align: center;
+            box-sizing: border-box;
+        }
+        .mk-cart-dot.visible { display: inline-block; }
+
+        /* ================= 精修：单聊内「集物礼匣」高定极简卡片 ================= */
+        #view-chat-chamber .chat-bubble-row.is-market-gift {
+            align-items: flex-start;
+        }
+        #view-chat-chamber .chat-bubble-row.is-market-gift .chat-bubble-body {
+            background: transparent !important;
+            border: none !important;
+            padding: 0 !important;
+            border-radius: 0 !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            box-shadow: none !important;
+            max-width: min(246px, calc(100% - 56px));
+            line-height: 1.4;
+        }
+        #view-chat-chamber .chat-bubble-row.is-market-gift .msg-text-payload {
+            white-space: normal !important;
+        }
+        .mk-chat-gift-card {
+            position: relative;
+            width: min(242px, 66vw);
+            max-width: 100%;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(20px) saturate(145%);
+            -webkit-backdrop-filter: blur(20px) saturate(145%);
+            color: #14171c;
+            border: 0.9px solid rgba(20, 23, 28, 0.14);
+            border-radius: 13px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+        .mk-chat-gift-card:hover {
+            border-color: rgba(20, 23, 28, 0.34);
+            transform: translateY(-1px);
+        }
+        /* 内框极细礼盒双线装帧 */
+        .mk-chat-gift-card::before {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            border: 0.5px solid rgba(20, 23, 28, 0.08);
+            border-radius: 9px;
+            pointer-events: none;
+            z-index: 1;
+        }
+        /* 顶部纯白缎带封口条 */
+        .mk-gift-ribbon-bar {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px 7px 12px;
+            background: #f6f7f9;
+            border-bottom: 0.6px solid rgba(20, 23, 28, 0.08);
+        }
+        .mk-gift-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-family: var(--font-sans);
+            font-size: 7.5px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: #14171c;
+        }
+        .mk-gift-brand-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #14171c;
+        }
+        .mk-gift-tag-pill {
+            font-family: var(--font-sans);
+            font-size: 6.8px;
+            font-weight: 600;
+            padding: 1.5px 6px;
+            border-radius: 10px;
+            background: #ffffff;
+            border: 0.6px solid rgba(20, 23, 28, 0.16);
+            color: #14171c;
+        }
+        /* 中段：礼盒图示徽章 + 品名与价格 */
+        .mk-gift-hero {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 12px 9px 12px;
+        }
+        .mk-gift-emblem {
+            width: 44px;
+            height: 44px;
+            border-radius: 9px;
+            background: #f5f6f8;
+            border: 0.7px solid rgba(20, 23, 28, 0.10);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            position: relative;
+        }
+        .mk-gift-emblem::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border: 0.5px dashed rgba(20, 23, 28, 0.14);
+            border-radius: 6px;
+        }
+        .mk-gift-emblem svg {
+            width: 19px;
+            height: 19px;
+            stroke: #14171c;
+            stroke-width: 1.35;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .mk-gift-main-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .mk-chat-gift-title {
+            font-family: var(--font-serif);
+            font-size: 12px;
+            font-weight: 700;
+            color: #14171c;
+            line-height: 1.35;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .mk-gift-price-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+            color: #5c6370;
+        }
+        .mk-gift-price-strong {
+            font-weight: 700;
+            color: #14171c;
+            font-size: 9.5px;
+        }
+        /* 手写风内夹礼笺 */
+        .mk-gift-slip-note {
+            position: relative;
+            z-index: 2;
+            margin: 0 12px 9px 12px;
+            padding: 6px 9px;
+            border-radius: 6px;
+            background: #f8f9fb;
+            border-left: 1.8px solid #14171c;
+            font-family: var(--font-sans);
+            font-size: 8.8px;
+            line-height: 1.5;
+            color: #363c46;
+        }
+        /* 底部细线物流栏 */
+        .mk-chat-gift-foot {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px 8px 12px;
+            border-top: 0.6px dashed rgba(20, 23, 28, 0.12);
+            font-family: var(--font-typewriter);
+            font-size: 7.2px;
+            color: #5c6370;
+        }
+        .mk-gift-status-live {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            color: #14171c;
+            font-weight: 600;
+        }
+        .mk-gift-status-dot {
+            width: 4.5px;
+            height: 4.5px;
+            border-radius: 50%;
+            background: #3d7a5a;
+        }
+
+        /* 机能暗夜模式无缝适配 */
+        html[data-ui-theme="night"] #view-market {
+            --ink: var(--tech-ink);
+            --ink-muted: var(--tech-ink-muted);
+            background-color: var(--tech-wall-base) !important;
+            background-image: var(--tech-wall-bg) !important;
+            background-size: cover !important;
+            color: var(--tech-ink) !important;
+        }
+        html[data-ui-theme="night"] .mk-shell,
+        html[data-ui-theme="night"] .mk-pane { background: transparent !important; }
+        html[data-ui-theme="night"] .mk-topbar,
+        html[data-ui-theme="night"] .mk-bottom-nav,
+        html[data-ui-theme="night"] .mk-cart-checkout-bar {
+            background: var(--tech-wall-surface-strong) !important;
+            border-color: var(--tech-line-soft) !important;
+            color: var(--tech-ink) !important;
+        }
+        html[data-ui-theme="night"] .mk-title-mark { color: var(--tech-ink) !important; }
+        html[data-ui-theme="night"] .mk-filter-header {
+            background: var(--tech-wall-surface) !important;
+            border-bottom-color: var(--tech-line-soft) !important;
+        }
+        html[data-ui-theme="night"] .mk-cat-pill,
+        html[data-ui-theme="night"] .mk-item-card,
+        html[data-ui-theme="night"] .mk-cart-row,
+        html[data-ui-theme="night"] .mk-wallet-card,
+        html[data-ui-theme="night"] .mk-mini-btn {
+            background: var(--tech-wall-surface) !important;
+            border-color: var(--tech-line-soft) !important;
+            color: var(--tech-ink) !important;
+        }
+        html[data-ui-theme="night"] .mk-order-card {
+            background: #13171f !important;
+            border-color: var(--tech-line-soft) !important;
+            color: var(--tech-ink) !important;
+        }
+        html[data-ui-theme="night"] .mk-cat-pill.active,
+        html[data-ui-theme="night"] .mk-mini-btn.primary,
+        html[data-ui-theme="night"] .mk-cart-dot,
+        html[data-ui-theme="night"] .mk-check-circle.checked {
+            background: var(--tech-accent-bg) !important;
+            border-color: var(--tech-accent-bg) !important;
+            color: var(--tech-accent-fg) !important;
+        }
+        html[data-ui-theme="night"] .mk-check-circle.checked::after { background: var(--tech-accent-fg) !important; }
+        html[data-ui-theme="night"] .mk-search-input {
+            background: var(--tech-input-bg) !important;
+            border-color: var(--tech-line-soft) !important;
+            color: var(--tech-ink) !important;
+        }
+        html[data-ui-theme="night"] .mk-item-visual {
+            background: rgba(255, 255, 255, 0.05) !important;
+            border-color: var(--tech-line-soft) !important;
+        }
+        html[data-ui-theme="night"] .mk-item-visual svg { stroke: var(--tech-ink) !important; }
+        html[data-ui-theme="night"] .mk-item-name,
+        html[data-ui-theme="night"] .mk-price,
+        html[data-ui-theme="night"] .mk-balance-num,
+        html[data-ui-theme="night"] .mk-nav-btn.active { color: var(--tech-ink) !important; }
+        html[data-ui-theme="night"] .mk-order-badge {
+            background: rgba(255, 255, 255, 0.08) !important;
+            border-color: rgba(255, 255, 255, 0.22) !important;
+            color: #eef1f5 !important;
+        }
+        html[data-ui-theme="night"] .mk-order-badge.is-done {
+            background: rgba(255, 255, 255, 0.10) !important;
+            border-color: rgba(255, 255, 255, 0.20) !important;
+            color: #d6dce6 !important;
+        }
+        html[data-ui-theme="night"] .mk-order-badge.is-gift {
+            background: rgba(240, 138, 128, 0.12) !important;
+            border-color: rgba(240, 138, 128, 0.45) !important;
+            color: #f3a49b !important;
+        }
+        html[data-ui-theme="night"] .mk-item-desc,
+        html[data-ui-theme="night"] .mk-visual-cat,
+        html[data-ui-theme="night"] .mk-addr-strip,
+        html[data-ui-theme="night"] .mk-order-head,
+        html[data-ui-theme="night"] .mk-nav-btn { color: var(--tech-ink-muted) !important; }
+        html[data-ui-theme="night"] .mk-qty-stepper button {
+            background: rgba(255, 255, 255, 0.08) !important;
+            color: var(--tech-ink) !important;
+        }
+        html[data-ui-theme="night"] .mk-fav-btn {
+            background: rgba(16, 19, 25, 0.85) !important;
+            border-color: var(--tech-line-strong) !important;
+        }
+        html[data-ui-theme="night"] #mk-co-items-box,
+        html[data-ui-theme="night"] .mk-order-reply-box {
+            background: rgba(255, 255, 255, 0.06) !important;
+            border-color: rgba(255, 255, 255, 0.12) !important;
+            color: var(--tech-ink) !important;
+        }
+        #view-chat-chamber .chat-bubble-row.is-market-gift .chat-bubble-avatar {
+            margin-top: 2px;
+        }
+        #view-chat-chamber .chat-bubble-row.is-market-gift .chat-bubble-time-stamp.pos-inside {
+            color: rgba(26, 26, 26, 0.52);
+            margin: 4px 2px 0 0;
+        }
+        #view-chat-chamber.is-dark-mid .chat-bubble-row.is-market-gift .chat-bubble-time-stamp.pos-inside {
+            color: rgba(243, 241, 236, 0.72);
+        }
     </style>
 </head>
 <body>
@@ -14939,12 +15830,12 @@
                             <span class="app-tile-label">世界书</span>
                         </div>
 
-                        <!-- 2. 待开发 (花朵图标) -->
-                        <div class="app-tile pending" onclick="alert('该功能还在精心筹备中...')">
+                        <!-- 2. 集物 // 购物商城 -->
+                        <div class="app-tile" onclick="openJiwuMarket()">
                             <div class="app-tile-icon">
-                                <svg viewBox="0 0 24 24"><path d="M12 7.5a4.5 4.5 0 1 1 4.5 4.5M12 7.5A4.5 4.5 0 1 0 7.5 12M12 7.5V3m4.5 9a4.5 4.5 0 1 1-4.5 4.5m4.5-4.5H21m-9 4.5a4.5 4.5 0 1 1-4.5-4.5m4.5 4.5V21m-4.5-9a4.5 4.5 0 1 1 4.5-4.5m-4.5 4.5H3"/><circle cx="12" cy="12" r="2"/></svg>
+                                <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                             </div>
-                            <span class="app-tile-label">待开发</span>
+                            <span class="app-tile-label">集物</span>
                         </div>
 
                         <!-- 3. 待开发 (心形图标) -->
@@ -19622,6 +20513,211 @@
             <div id="cf-viewer-meta" style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted);"></div>
             <div id="cf-viewer-body" style="display:flex; flex-direction:column; gap:8px; overflow-y:auto; max-height:62dvh; padding-right:2px;"></div>
             <button type="button" class="glass-btn" onclick="closeForwardedChatViewer()">合上记录</button>
+        </div>
+    </div>
+    <!-- ================= 集物 // MARKET 极简购物商城全屏界面 ================= -->
+    <div id="view-market">
+        <div class="mk-shell">
+            <!-- 顶栏 -->
+            <header class="mk-topbar">
+                <button type="button" class="qt-icon-btn" onclick="closeJiwuMarket()" title="返回主页">
+                    <svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                </button>
+                <span class="mk-title-mark" id="mk-topbar-title">集物 // MARKET</span>
+                <button type="button" class="qt-text-btn" id="mk-top-right-btn" onclick="refreshMarketGoodsBatch()">↻ 逛新货</button>
+            </header>
+
+            <!-- 1. 主页：分类筛选 + 搜索 + 商品双列 -->
+            <section class="mk-pane" id="mk-pane-home">
+                <div class="mk-filter-header">
+                    <div class="mk-cat-bar" id="mk-cat-bar"></div>
+                    <div class="mk-search-row">
+                        <div class="mk-search-wrap">
+                            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text" class="mk-search-input" id="mk-search-input" placeholder="搜你想买的好物，如：大衣、口红、耳机、盲盒..." oninput="onMarketSearchInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault(); searchOrFetchMarketGoods();}">
+                            <button type="button" class="mk-search-clear" id="mk-search-clear" onclick="clearMarketSearch()">✕</button>
+                        </div>
+                        <button type="button" class="qt-text-btn primary" id="mk-ai-search-btn" onclick="searchOrFetchMarketGoods()">找好物</button>
+                    </div>
+                </div>
+                <div class="mk-scroll" id="mk-home-scroll">
+                    <div class="qt-action-strip">
+                        <span class="qt-action-hint" id="mk-home-hint">精选好物 · 可收藏、加购、自己买或请 TA 代付</span>
+                    </div>
+                    <div class="mk-goods-grid" id="mk-goods-grid"></div>
+                </div>
+            </section>
+
+            <!-- 2. 购物车 -->
+            <section class="mk-pane" id="mk-pane-cart" style="display:none;">
+                <div class="mk-scroll" id="mk-cart-list-host" style="padding-bottom:130px;"></div>
+                <div class="mk-cart-checkout-bar" id="mk-cart-checkout-bar">
+                    <div style="display:flex; align-items:center; gap:7px; cursor:pointer;" onclick="toggleMarketCartSelectAll()">
+                        <span class="mk-check-circle" id="mk-cart-select-all-dot"></span>
+                        <span style="font-family:var(--font-sans); font-size:9px; font-weight:600;">全选</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <div style="text-align:right;">
+                            <div style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);">合计</div>
+                            <div class="mk-price" id="mk-cart-total-price">¥0.00</div>
+                        </div>
+                        <button type="button" class="qt-text-btn primary" style="padding:7px 14px; font-size:9px;" onclick="openCheckoutFromCart()">去结算</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 个人中心 -->
+            <section class="mk-pane" id="mk-pane-mine" style="display:none;">
+                <div class="mk-scroll">
+                    <!-- 钱包与收货地址卡 -->
+                    <div class="mk-wallet-card">
+                        <div class="mk-wallet-top">
+                            <div>
+                                <div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted); margin-bottom:2px;">BALANCE // 集物账户余额</div>
+                                <div class="mk-balance-num" id="mk-wallet-balance">¥ 0.00</div>
+                            </div>
+                            <button type="button" class="qt-text-btn primary" onclick="promptRechargeMarketWallet()">+ 充值</button>
+                        </div>
+                        <div class="mk-addr-strip">
+                            <span id="mk-address-display" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">收货地址：未填写</span>
+                            <button type="button" class="qt-text-btn" style="padding:2px 8px; font-size:7.5px;" onclick="promptEditMarketAddress()">编辑地址</button>
+                        </div>
+                        <div class="qt-stats-grid" style="margin-top:2px;">
+                            <div class="qt-stat-cell" onclick="switchMarketMineTab('orders')">
+                                <span class="qt-stat-num" id="mk-stat-orders">0</span>
+                                <span class="qt-stat-lbl">全部订单</span>
+                            </div>
+                            <div class="qt-stat-cell" onclick="switchMarketMineTab('received')">
+                                <span class="qt-stat-num" id="mk-stat-received">0</span>
+                                <span class="qt-stat-lbl">收到赠礼</span>
+                            </div>
+                            <div class="qt-stat-cell" onclick="switchMarketMineTab('sent')">
+                                <span class="qt-stat-num" id="mk-stat-sent">0</span>
+                                <span class="qt-stat-lbl">送出心意</span>
+                            </div>
+                            <div class="qt-stat-cell" onclick="switchMarketMineTab('favs')">
+                                <span class="qt-stat-num" id="mk-stat-favs">0</span>
+                                <span class="qt-stat-lbl">我的收藏</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 个人中心四段细分标签 -->
+                    <div class="qt-profile-subtabs" id="mk-mine-subtabs">
+                        <button type="button" class="qt-profile-subtab active" data-mtab="orders" onclick="switchMarketMineTab('orders')">全部订单</button>
+                        <button type="button" class="qt-profile-subtab" data-mtab="received" onclick="switchMarketMineTab('received')">收到赠礼</button>
+                        <button type="button" class="qt-profile-subtab" data-mtab="sent" onclick="switchMarketMineTab('sent')">送出心意</button>
+                        <button type="button" class="qt-profile-subtab" data-mtab="favs" onclick="switchMarketMineTab('favs')">我的收藏</button>
+                    </div>
+
+                    <div id="mk-mine-extra-bar" style="display:none;"></div>
+                    <div id="mk-mine-content-host" style="display:flex; flex-direction:column; gap:9px;"></div>
+                </div>
+            </section>
+
+            <!-- 底部功能栏：主页 – 购物车 – 个人中心 -->
+            <nav class="mk-bottom-nav">
+                <button type="button" class="mk-nav-btn active" data-mktab="home" onclick="switchJiwuMainTab('home')">
+                    <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+                    <span>主页</span>
+                </button>
+                <button type="button" class="mk-nav-btn" data-mktab="cart" onclick="switchJiwuMainTab('cart')">
+                    <svg viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                    <span>购物车</span>
+                    <i class="mk-cart-dot" id="mk-cart-badge">0</i>
+                </button>
+                <button type="button" class="mk-nav-btn" data-mktab="mine" onclick="switchJiwuMainTab('mine')">
+                    <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <span>个人中心</span>
+                </button>
+            </nav>
+        </div>
+    </div>
+
+    <!-- ================= 集物浮窗：商品详情 ================= -->
+    <div class="memory-modal-overlay" id="mk-detail-modal" style="z-index:1440;" onclick="if(event.target===this) closeMarketDetailModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;" id="mk-det-cat">好物详情 // ITEM</span>
+                <button type="button" class="memory-modal-close" onclick="closeMarketDetailModal()">✕</button>
+            </div>
+            <div id="mk-det-visual-host"></div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+                <div style="font-family:var(--font-serif); font-size:15px; font-weight:700; line-height:1.4;" id="mk-det-name">--</div>
+                <div style="font-family:var(--font-typewriter); font-size:16px; font-weight:700; flex-shrink:0;" id="mk-det-price">¥0</div>
+            </div>
+            <div style="font-family:var(--font-sans); font-size:10.5px; line-height:1.68; color:var(--ink-muted);" id="mk-det-desc">--</div>
+            <div style="display:flex; gap:7px; margin-top:4px;">
+                <button type="button" class="glass-btn" id="mk-det-fav-btn" onclick="toggleFavoriteFromDetail()">收藏</button>
+                <button type="button" class="glass-btn" style="flex:1;" onclick="addDetailItemToCart()">加入购物车</button>
+                <button type="button" class="primary-glass-btn" style="flex:1;" onclick="buyDetailItemDirect()">立即购买</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 集物浮窗：结算支付（自己付 / 他付 + 选择送给谁） ================= -->
+    <div class="memory-modal-overlay" id="mk-checkout-modal" style="z-index:1445;" onclick="if(event.target===this) closeMarketCheckoutModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">确认订单 // CHECKOUT</span>
+                <button type="button" class="memory-modal-close" onclick="closeMarketCheckoutModal()">✕</button>
+            </div>
+
+            <!-- 订单商品清单 -->
+            <div id="mk-co-items-box" style="display:flex; flex-direction:column; gap:5px; max-height:130px; overflow-y:auto; padding:8px 10px; border-radius:8px; background:rgba(0,0,0,0.03); border:0.8px solid rgba(0,0,0,0.06);"></div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:2px 2px;">
+                <span class="editor-label">应付总额</span>
+                <span style="font-family:var(--font-typewriter); font-size:16px; font-weight:700;" id="mk-co-total">¥0.00</span>
+            </div>
+
+            <!-- 1. 支付方式：自己付 / 他付 -->
+            <div class="editor-field">
+                <label class="editor-label">PAYMENT // 支付方式</label>
+                <div class="memory-mode-segment">
+                    <button type="button" class="memory-mode-btn active" id="mk-pay-self" onclick="setMarketPayMode('self')">自己付</button>
+                    <button type="button" class="memory-mode-btn" id="mk-pay-other" onclick="setMarketPayMode('other')">他付（请角色代付）</button>
+                </div>
+            </div>
+
+            <!-- 选择代付角色（仅他付时展开） -->
+            <div class="editor-field" id="mk-co-payer-wrap" style="display:none;">
+                <label class="editor-label">ASK TO PAY // 选择请哪位角色代付</label>
+                <select class="api-select-box" id="mk-co-payer-select"></select>
+                <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);">对方将依人设与当前关系决定是否同意代付，并同步留痕至单聊</span>
+            </div>
+
+            <!-- 2. 收礼对象：留给自己 / 送给指定角色 -->
+            <div class="editor-field">
+                <label class="editor-label">RECIPIENT // 这份物品送给谁</label>
+                <select class="api-select-box" id="mk-co-recipient-select"></select>
+            </div>
+
+            <!-- 3. 附言卡片 -->
+            <div class="editor-field">
+                <label class="editor-label">NOTE // 赠礼卡片或代付附言（选填）</label>
+                <input type="text" class="editor-input" id="mk-co-note-input" placeholder="例如：挑了好久觉得很衬你 / 帮我付一下嘛...">
+            </div>
+
+            <div style="display:flex; gap:8px; margin-top:4px;">
+                <button type="button" class="glass-btn" onclick="closeMarketCheckoutModal()">取消</button>
+                <button type="button" class="primary-glass-btn" style="flex:1;" id="mk-co-submit-btn" onclick="submitMarketCheckout()">确认支付</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 集物浮窗：让指定角色挑选礼物送给你 ================= -->
+    <div class="memory-modal-overlay" id="mk-char-gift-modal" style="z-index:1446;" onclick="if(event.target===this) closeCharGiftPickerModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">查收心意 // RECEIVE GIFT</span>
+                <button type="button" class="memory-modal-close" onclick="closeCharGiftPickerModal()">✕</button>
+            </div>
+            <div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted); line-height:1.55;">
+                选择一位角色，对方会结合近期对谈、记忆与人设，自主斟酌为你挑一件礼物下单寄出（并同步送至你们的单聊窗口）。
+            </div>
+            <div class="grp-member-list" id="mk-char-gift-list" style="max-height:240px; overflow-y:auto;"></div>
+            <button type="button" class="glass-btn" onclick="closeCharGiftPickerModal()">关闭</button>
         </div>
     </div>
 
@@ -35314,6 +36410,17 @@ ${blockedNote}
                     bookmarkedPostIds: Array.from(new Set([...(cur.bookmarkedPostIds || []), ...(inc.bookmarkedPostIds || [])])),
                     posts: mergeArrayById(cur.posts, inc.posts),
                     dms: mergeArrayById(cur.dms, inc.dms)
+                };
+            }
+
+            // 5.6 集物商城深度合并（保留当前余额与地址，按 ID 合并商品、收藏、购物车与全部订单）
+            if (key === 'dossier_jiwu_market' && typeof cur === 'object' && typeof inc === 'object') {
+                return {
+                    ...inc,
+                    ...cur,
+                    goods: mergeArrayById(cur.goods, inc.goods),
+                    favorites: Array.from(new Set([...(cur.favorites || []), ...(inc.favorites || [])])),
+                    orders: mergeArrayById(cur.orders, inc.orders)
                 };
             }
 
@@ -54795,6 +55902,1435 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 navigator.mediaSession.setActionHandler('nexttrack', () => playNextAcousticsTrack());
             } catch (e) {}
         };
+    })();
+    </script>
+    <!-- ================= 集物 // MARKET 完整商城与角色双向买单/赠礼引擎 ================= -->
+    <script>
+    (function installJiwuMarketEngine() {
+        const MK_DB_KEY = 'dossier_jiwu_market';
+        const MK_CATEGORIES = ['推荐', '服装搭配', '彩妆护肤', '零食玩具', '家用商品', '电子数码', '香氛文创'];
+        const MK_TONES = ['paper', 'sage', 'slate', 'mist', 'tea'];
+
+        const SEED_GOODS = [
+            { id: 'g_01', category: '服装搭配', name: '双面羊绒宽松中长风衣', price: 1680, desc: '燕麦浅米色，落肩微廓版型，初秋挡风利落。', tone: 'paper', featured: true },
+            { id: 'g_02', category: '彩妆护肤', name: '山茶花沁润修护精华油', price: 420, desc: '清透冷压植萃，换季干纹一抹润泽不黏腻。', tone: 'sage', featured: true },
+            { id: 'g_03', category: '零食玩具', name: '京都宇治抹茶生巧礼盒', price: 128, desc: '入口即化微苦回甘，附冰袋冷链直达。', tone: 'sage', featured: true },
+            { id: 'g_04', category: '家用商品', name: '素瓷手冲细口滴滤壶', price: 298, desc: '哑光白瓷配胡桃木柄，水流绵长稳当。', tone: 'paper', featured: true },
+            { id: 'g_05', category: '电子数码', name: '极简降噪头戴式无线耳机', price: 1899, desc: '霜银磨砂金属头梁，通透模式听感清润。', tone: 'slate', featured: true },
+            { id: 'g_06', category: '香氛文创', name: '雨后青苔无火藤条香薰', price: 238, desc: '柑橘前调落入冷杉与白茶，留香克制清冷。', tone: 'mist', featured: true },
+            { id: 'g_07', category: '服装搭配', name: '真丝缎面法式低领吊带裙', price: 780, desc: '珍珠象牙白，垂坠微光，单穿叠搭皆宜。', tone: 'mist', featured: false },
+            { id: 'g_08', category: '服装搭配', name: '925 纯银细圈素面手镯', price: 360, desc: '手工微锤纹理，衬腕骨纤细，久戴温润。', tone: 'slate', featured: true },
+            { id: 'g_09', category: '彩妆护肤', name: '低饱和干枯玫瑰丝绒唇釉', price: 265, desc: '轻雾哑光不拔干，薄涂清淡，厚涂显气色。', tone: 'tea', featured: false },
+            { id: 'g_10', category: '零食玩具', name: '垂耳安哥拉绒面小兔挂件', price: 89, desc: '手掌大小软糯长毛，挂在包侧刚刚好。', tone: 'paper', featured: true },
+            { id: 'g_11', category: '零食玩具', name: '酸甜鲜切冻干草莓脆桶', price: 68, desc: '整颗丹东草莓锁鲜冻干，酸甜酥脆不腻口。', tone: 'tea', featured: false },
+            { id: 'g_12', category: '家用商品', name: '轻盈全棉水洗四件套', price: 540, desc: '浅灰白裸睡亲肤棉，自带柔皱松弛感。', tone: 'mist', featured: false },
+            { id: 'g_13', category: '家用商品', name: '护腰慢回弹记忆棉靠垫', price: 198, desc: '贴合腰椎曲线，晨起或久坐承托温和舒适。', tone: 'sage', featured: false },
+            { id: 'g_14', category: '电子数码', name: '复古银黑袖珍胶片感CCD相机', price: 960, desc: '内置清冷青绿滤镜，随手一拍即成画册。', tone: 'slate', featured: false },
+            { id: 'g_15', category: '电子数码', name: '磁吸折叠桌面三合一充电座', price: 329, desc: '铝合金阳极氧化素银机身，理线极简整洁。', tone: 'paper', featured: false },
+            { id: 'g_16', category: '香氛文创', name: '手工线装留白布面手账本', price: 96, desc: '道林纸顺滑不洇墨，180度平摊好写。', tone: 'tea', featured: false }
+        ];
+
+        const mk = {
+            hydrated: false,
+            mainTab: 'home',       // 'home' | 'cart' | 'mine'
+            mineTab: 'orders',     // 'orders' | 'received' | 'sent' | 'favs'
+            activeCat: '推荐',
+            searchQuery: '',
+            busy: false,
+            detailItemId: null,
+            checkoutItems: [],     // [{ item, qty }]
+            checkoutFromCart: false,
+            payMode: 'self',       // 'self' | 'other'
+            data: {
+                balance: 52000,
+                address: '青石巷 09 号 · 门房代收',
+                goods: JSON.parse(JSON.stringify(SEED_GOODS)),
+                cart: [],          // [{ itemId, qty, checked }]
+                favorites: [],     // [itemId]
+                orders: []         // [{ id, items, total, payMode, payerId, payerName, recipientId, recipientName, note, status, replyText, direction, createdAt }]
+            }
+        };
+
+        let mkSaveQueue = Promise.resolve();
+
+        function escMk(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function fmtMoney(n) {
+            const num = Number(n) || 0;
+            return num % 1 === 0 ? `¥${num.toLocaleString()}` : `¥${num.toFixed(2)}`;
+        }
+
+        function getCharName(cid) {
+            if (cid === 'self') {
+                const p = typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(null) : null;
+                return (p && p.name) ? p.name.split('//')[0].trim() : '自己';
+            }
+            const c = (characterList || []).find(x => x.id === cid);
+            if (!c) return '神秘好友';
+            return (c.chatConfig && c.chatConfig.alias && c.chatConfig.alias.trim()) ? c.chatConfig.alias.trim() : c.name;
+        }
+
+        function getCategoryIconSvg(cat) {
+            if (cat === '服装搭配') return '<path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>';
+            if (cat === '彩妆护肤') return '<path d="M9 3h6l1 7H8l1-7z"/><rect x="7" y="10" width="10" height="11" rx="2"/><line x1="10" y1="14" x2="14" y2="14"/>';
+            if (cat === '零食玩具') return '<path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><rect x="2" y="7" width="20" height="5" rx="1"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>';
+            if (cat === '家用商品') return '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5z"/><path d="M9 21v-6h6v6"/>';
+            if (cat === '电子数码') return '<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>';
+            return '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>';
+        }
+
+        // ================= 1. 持久化（IndexedDB 15GB，自动纳入溯影备份） =================
+        async function hydrateMarketData() {
+            if (mk.hydrated) return;
+            await DossierDB.init();
+            try {
+                let raw = await DossierDB.get(MK_DB_KEY);
+                if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) {} }
+                if (raw && typeof raw === 'object') {
+                    if (Number.isFinite(Number(raw.balance))) mk.data.balance = Number(raw.balance);
+                    if (typeof raw.address === 'string') mk.data.address = raw.address;
+                    if (Array.isArray(raw.goods) && raw.goods.length > 0) mk.data.goods = raw.goods;
+                    if (Array.isArray(raw.cart)) mk.data.cart = raw.cart;
+                    if (Array.isArray(raw.favorites)) mk.data.favorites = raw.favorites;
+                    if (Array.isArray(raw.orders)) mk.data.orders = raw.orders;
+                }
+            } catch (e) {}
+            mk.hydrated = true;
+            updateCartBadge();
+        }
+
+        function saveMarketData() {
+            mkSaveQueue = mkSaveQueue.then(async () => {
+                await DossierDB.save(MK_DB_KEY, mk.data);
+            }).catch(err => console.warn('集物商城保存异常:', err));
+            return mkSaveQueue;
+        }
+
+        async function callMarketLlm(sysPrompt, userPrompt, minTok = 1600) {
+            const apiUrl = (appApiConfig.llm.baseUrl || 'https://api.openai.com/v1').trim();
+            const apiKey = (appApiConfig.llm.apiKey || '').trim();
+            const chosenModel = (appApiConfig.llm.model || 'gpt-4o').trim();
+            if (!apiKey) throw new Error('请先在「个人中心 → 接口枢纽」填写 API KEY。');
+
+            const lowerModel = chosenModel.toLowerCase();
+            const isClaude = lowerModel.includes('claude');
+            const isGemini = lowerModel.includes('gemini');
+            const isReasoning = /(^|[\/\-_])(o1|o3|o4|gpt-5)|reasoner|deepseek-r1|thinking|qwq/.test(lowerModel);
+            const rawMaxCfg = appApiConfig.llm.max_tokens;
+            const isUnlimitedMax = rawMaxCfg === 0 || rawMaxCfg === '0';
+            const configuredMax = isUnlimitedMax ? 0 : (parseInt(rawMaxCfg, 10) || 4096);
+
+            const messages = [
+                { role: 'system', content: sysPrompt },
+                { role: 'user', content: userPrompt }
+            ];
+            const body = { model: chosenModel, messages };
+            if (!isUnlimitedMax) {
+                body.max_tokens = (isGemini || isReasoning || isClaude)
+                    ? Math.max(4096, minTok, configuredMax)
+                    : Math.max(minTok, configuredMax);
+            }
+            if (isClaude) body.temperature = Math.min(1.0, appApiConfig.llm.temperature ?? 0.85);
+            else if (isGemini || !isReasoning) {
+                body.temperature = appApiConfig.llm.temperature ?? 0.85;
+                body.top_p = appApiConfig.llm.top_p ?? 0.95;
+            }
+
+            const endpoint = apiUrl.replace(/\/+$/, '') + '/chat/completions';
+            window.__storyModeInternalReq = (window.__storyModeInternalReq || 0) + 1;
+            try {
+                const post = (b) => fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                    body: JSON.stringify(b)
+                });
+                let resp = await post(body);
+                if (resp.status === 400) resp = await post({ model: chosenModel, messages });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                let data = await resp.json();
+                let meta = extractLlmResponseMeta(data);
+                if (!meta.text && (meta.finishReason === 'length' || meta.hasReasoning)) {
+                    const retry = await post({ model: chosenModel, messages, max_tokens: 16384 });
+                    if (retry.ok) {
+                        data = await retry.json();
+                        meta = extractLlmResponseMeta(data);
+                    }
+                }
+                if (!meta.text) throw new Error('模型未返回有效内容');
+                return meta.text;
+            } finally {
+                window.__storyModeInternalReq = Math.max(0, (window.__storyModeInternalReq || 1) - 1);
+            }
+        }
+
+        function safeParseMkJson(raw, isArr = true) {
+            const clean = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```json|```/gi, '').trim();
+            const m = isArr ? clean.match(/\[[\s\S]*\]/) : clean.match(/\{[\s\S]*\}/);
+            if (!m) return null;
+            try { return JSON.parse(m[0]); }
+            catch (e) {
+                try { return JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1')); } catch (e2) { return null; }
+            }
+        }
+
+        // ================= 2. 入口进出与底部三栏切换 =================
+        window.openJiwuMarket = async function() {
+            await hydrateMarketData();
+            document.getElementById('view-market')?.classList.add('active');
+            const dock = document.querySelector('.bottom-line-dock');
+            if (dock) dock.style.display = 'none';
+            switchJiwuMainTab(mk.mainTab || 'home');
+        };
+
+        window.closeJiwuMarket = function() {
+            document.getElementById('view-market')?.classList.remove('active');
+            const anyChamberOpen = [
+                'view-chat-chamber',
+                'view-group-chamber',
+                'view-story-chamber',
+                'view-reading',
+                'yw-reader-view',
+                'view-forum',
+                'view-acoustics'
+            ].some(id => document.getElementById(id)?.classList.contains('active'));
+            const dock = document.querySelector('.bottom-line-dock');
+            if (dock && !anyChamberOpen) dock.style.display = 'flex';
+        };
+
+        window.switchJiwuMainTab = function(tab) {
+            mk.mainTab = ['home', 'cart', 'mine'].includes(tab) ? tab : 'home';
+            document.querySelectorAll('#view-market .mk-nav-btn').forEach(b => {
+                b.classList.toggle('active', b.getAttribute('data-mktab') === mk.mainTab);
+            });
+            ['home', 'cart', 'mine'].forEach(k => {
+                const el = document.getElementById(`mk-pane-${k}`);
+                if (el) el.style.display = k === mk.mainTab ? 'flex' : 'none';
+            });
+
+            const titleEl = document.getElementById('mk-topbar-title');
+            const rightBtn = document.getElementById('mk-top-right-btn');
+            if (mk.mainTab === 'home') {
+                if (titleEl) titleEl.innerText = '集物 // MARKET';
+                if (rightBtn) { rightBtn.style.display = 'inline-block'; rightBtn.innerText = '↻ 逛新货'; rightBtn.onclick = refreshMarketGoodsBatch; }
+                renderMarketCategories();
+                renderMarketGoodsGrid();
+            } else if (mk.mainTab === 'cart') {
+                if (titleEl) titleEl.innerText = '购物车 // CART';
+                if (rightBtn) { rightBtn.style.display = 'inline-block'; rightBtn.innerText = '清空'; rightBtn.onclick = clearMarketCart; }
+                renderMarketCart();
+            } else {
+                if (titleEl) titleEl.innerText = '个人中心 // ACCOUNT';
+                if (rightBtn) { rightBtn.style.display = 'inline-block'; rightBtn.innerText = '✦ 收包裹'; rightBtn.onclick = openCharGiftPickerModal; }
+                renderMarketMineView();
+            }
+            updateCartBadge();
+        };
+
+        // ================= 3. 主页分类筛选、搜索与 AI 实时上新 =================
+        function renderMarketCategories() {
+            const bar = document.getElementById('mk-cat-bar');
+            if (!bar) return;
+            bar.innerHTML = MK_CATEGORIES.map(c =>
+                `<button type="button" class="mk-cat-pill ${mk.activeCat === c ? 'active' : ''}" onclick="selectMarketCategory('${c}')">${c}</button>`
+            ).join('');
+        }
+
+        window.selectMarketCategory = function(cat) {
+            mk.activeCat = cat;
+            renderMarketCategories();
+            renderMarketGoodsGrid();
+        };
+
+        window.onMarketSearchInput = function(val) {
+            mk.searchQuery = String(val || '').trim();
+            document.getElementById('mk-search-clear')?.classList.toggle('visible', Boolean(mk.searchQuery));
+            renderMarketGoodsGrid();
+        };
+
+        window.clearMarketSearch = function() {
+            mk.searchQuery = '';
+            const inp = document.getElementById('mk-search-input');
+            if (inp) inp.value = '';
+            document.getElementById('mk-search-clear')?.classList.remove('visible');
+            renderMarketGoodsGrid();
+        };
+
+        function getFilteredGoods() {
+            let list = [...(mk.data.goods || [])];
+            if (mk.searchQuery) {
+                const kw = mk.searchQuery.toLowerCase();
+                return list.filter(g =>
+                    (g.name && g.name.toLowerCase().includes(kw)) ||
+                    (g.desc && g.desc.toLowerCase().includes(kw)) ||
+                    (g.category && g.category.toLowerCase().includes(kw)) ||
+                    (g.searchTag && g.searchTag.toLowerCase().includes(kw))
+                );
+            }
+            if (mk.activeCat === '推荐') {
+                const feat = list.filter(g => g.featured);
+                return feat.length > 0 ? feat : list;
+            }
+            return list.filter(g => g.category === mk.activeCat);
+        }
+
+        function buildGoodsCardEl(item) {
+            const isFav = mk.data.favorites.includes(item.id);
+            const safeId = escMk(item.id);
+            const tone = MK_TONES.includes(item.tone) ? item.tone : 'paper';
+
+            const card = document.createElement('article');
+            card.className = 'mk-item-card';
+            card.onclick = () => openMarketDetailModal(item.id);
+            card.innerHTML = `
+                <div class="mk-item-visual tone-${tone}">
+                    <button type="button" class="mk-fav-btn ${isFav ? 'is-fav' : ''}" onclick="toggleMarketFavorite('${safeId}', event)" title="${isFav ? '取消收藏' : '收藏'}">
+                        <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                    </button>
+                    <svg viewBox="0 0 24 24">${getCategoryIconSvg(item.category)}</svg>
+                    <span class="mk-visual-cat">${escMk(item.category || '精选')}</span>
+                </div>
+                <div class="mk-item-name">${escMk(item.name)}</div>
+                <div class="mk-item-desc">${escMk(item.desc || '素雅精选好物')}</div>
+                <div class="mk-item-price-row" onclick="event.stopPropagation()">
+                    <span class="mk-price">${fmtMoney(item.price)}</span>
+                    <div class="mk-item-ops">
+                        <button type="button" class="mk-mini-btn" onclick="addMarketItemToCart('${safeId}')">加购</button>
+                        <button type="button" class="mk-mini-btn primary" onclick="buyMarketItemNow('${safeId}')">购买</button>
+                    </div>
+                </div>
+            `;
+            return card;
+        }
+
+        function renderMarketGoodsGrid() {
+            const grid = document.getElementById('mk-goods-grid');
+            const hint = document.getElementById('mk-home-hint');
+            if (!grid) return;
+            const list = getFilteredGoods();
+
+            if (hint && !mk.busy) {
+                hint.innerText = mk.searchQuery
+                    ? `搜索「${mk.searchQuery}」命中 ${list.length} 件 · 点右侧「找好物」可实时上架更多同款`
+                    : `${mk.activeCat}专区 · 共 ${list.length} 件精选好物`;
+            }
+
+            grid.innerHTML = '';
+            if (list.length === 0) {
+                grid.innerHTML = `
+                    <div style="grid-column:span 2; text-align:center; padding:38px 14px; font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted); line-height:1.9;">
+                        暂未在当前货架找到「${escMk(mk.searchQuery || mk.activeCat)}」<br>
+                        <button type="button" class="qt-text-btn primary" style="margin-top:10px;" onclick="searchOrFetchMarketGoods()">✦ 立即帮我找这款好物</button>
+                    </div>`;
+                return;
+            }
+            list.forEach(item => grid.appendChild(buildGoodsCardEl(item)));
+        }
+
+        async function fetchAiMarketGoods(keyword, catLabel) {
+            if (mk.busy) return;
+            mk.busy = true;
+            const hint = document.getElementById('mk-home-hint');
+            const topBtn = document.getElementById('mk-top-right-btn');
+            const sBtn = document.getElementById('mk-ai-search-btn');
+            if (hint) hint.innerText = keyword ? `正在为您寻觅「${keyword}」相关好物...` : `正在为「${catLabel}」挑选新一季上架商品...`;
+            if (topBtn) topBtn.disabled = true;
+            if (sBtn) sBtn.disabled = true;
+
+            const sys = '你是极简高审美买手店「集物」的选品编辑。严格只输出合法 JSON 数组，不要输出任何额外说明或 Markdown 代码块。';
+            const scopeDesc = keyword
+                ? `围绕用户搜索关键词「${keyword}」，上架 4 款不同价位与细节卖点的精准商品。`
+                : `为「${catLabel === '推荐' ? '全品类精选（服装搭配/彩妆护肤/零食玩具/家用商品/电子数码/香氛文创）' : catLabel}」上架 4 款高审美、价格真实的商品。`;
+            const user = `${scopeDesc}
+要求：商品名具体真实不中二，价格符合现实区间（几十元到几千元不等），描述简练有质感（16~32字）。
+严格输出 JSON 数组：
+[{"name":"商品名","category":"从 服装搭配/彩妆护肤/零食玩具/家用商品/电子数码/香氛文创 选一个","price":299,"desc":"卖点简述"}]`;
+
+            try {
+                const raw = await callMarketLlm(sys, user, 1400);
+                const arr = safeParseMkJson(raw, true);
+                if (!arr || arr.length === 0) throw new Error('货架更新解析受阻，请重试');
+
+                const now = Date.now();
+                const validCats = MK_CATEGORIES.slice(1);
+                const fresh = arr.map((it, idx) => {
+                    const c = validCats.includes(it.category)
+                        ? it.category
+                        : (catLabel !== '推荐' && validCats.includes(catLabel) ? catLabel : validCats[idx % validCats.length]);
+                    return {
+                        id: `g_ai_${now}_${idx}`,
+                        category: c,
+                        name: String(it.name || '精选好物').trim(),
+                        price: Math.max(1, Math.round(Number(it.price) || 199)),
+                        desc: String(it.desc || '买手店当季精选。').trim(),
+                        tone: MK_TONES[(now + idx) % MK_TONES.length],
+                        featured: catLabel === '推荐',
+                        searchTag: keyword || ''
+                    };
+                }).filter(x => x.name);
+
+                // 保留收藏与购物车内商品，防止货架无限增长
+                const keepIds = new Set([...mk.data.favorites, ...mk.data.cart.map(c => c.itemId)]);
+                const trimmedOld = mk.data.goods.filter((g, i) => i < 42 || keepIds.has(g.id));
+                mk.data.goods = [...fresh, ...trimmedOld];
+                await saveMarketData();
+                renderMarketGoodsGrid();
+            } catch (err) {
+                alert(`找货受阻：${err.message}`);
+            } finally {
+                mk.busy = false;
+                if (topBtn) topBtn.disabled = false;
+                if (sBtn) sBtn.disabled = false;
+                renderMarketGoodsGrid();
+            }
+        }
+
+        window.refreshMarketGoodsBatch = function() {
+            fetchAiMarketGoods('', mk.activeCat);
+        };
+
+        window.searchOrFetchMarketGoods = function() {
+            const kw = (document.getElementById('mk-search-input')?.value || '').trim();
+            mk.searchQuery = kw;
+            if (!kw) {
+                refreshMarketGoodsBatch();
+                return;
+            }
+            fetchAiMarketGoods(kw, mk.activeCat);
+        };
+
+        // ================= 4. 商品详情、收藏与购物车 =================
+        window.openMarketDetailModal = function(itemId) {
+            const item = mk.data.goods.find(g => g.id === itemId);
+            if (!item) return;
+            mk.detailItemId = itemId;
+
+            const tone = MK_TONES.includes(item.tone) ? item.tone : 'paper';
+            document.getElementById('mk-det-cat').innerText = `${item.category || '精选'} // ITEM`;
+            document.getElementById('mk-det-name').innerText = item.name;
+            document.getElementById('mk-det-price').innerText = fmtMoney(item.price);
+            document.getElementById('mk-det-desc').innerText = item.desc || '买手精选好物。';
+
+            const visHost = document.getElementById('mk-det-visual-host');
+            if (visHost) {
+                visHost.innerHTML = `
+                    <div class="mk-item-visual tone-${tone}" style="aspect-ratio:16/9;">
+                        <svg viewBox="0 0 24 24" style="width:32px; height:32px;">${getCategoryIconSvg(item.category)}</svg>
+                        <span class="mk-visual-cat">${escMk(item.category || '精选')} // SELECTED</span>
+                    </div>`;
+            }
+
+            const favBtn = document.getElementById('mk-det-fav-btn');
+            if (favBtn) favBtn.innerText = mk.data.favorites.includes(itemId) ? '已收藏 ♥' : '收藏';
+
+            document.getElementById('mk-detail-modal')?.classList.add('active');
+        };
+
+        window.closeMarketDetailModal = function() {
+            document.getElementById('mk-detail-modal')?.classList.remove('active');
+            mk.detailItemId = null;
+        };
+
+        window.toggleFavoriteFromDetail = function() {
+            if (!mk.detailItemId) return;
+            toggleMarketFavorite(mk.detailItemId);
+            const favBtn = document.getElementById('mk-det-fav-btn');
+            if (favBtn) favBtn.innerText = mk.data.favorites.includes(mk.detailItemId) ? '已收藏 ♥' : '收藏';
+        };
+
+        window.addDetailItemToCart = function() {
+            if (!mk.detailItemId) return;
+            addMarketItemToCart(mk.detailItemId);
+            closeMarketDetailModal();
+        };
+
+        window.buyDetailItemDirect = function() {
+            const id = mk.detailItemId;
+            if (!id) return;
+            closeMarketDetailModal();
+            buyMarketItemNow(id);
+        };
+
+        window.toggleMarketFavorite = function(itemId, e) {
+            if (e) e.stopPropagation();
+            const idx = mk.data.favorites.indexOf(itemId);
+            if (idx > -1) mk.data.favorites.splice(idx, 1);
+            else mk.data.favorites.unshift(itemId);
+            saveMarketData();
+            if (mk.mainTab === 'home') renderMarketGoodsGrid();
+            if (mk.mainTab === 'mine') renderMarketMineView();
+        };
+
+        function updateCartBadge() {
+            const badge = document.getElementById('mk-cart-badge');
+            if (!badge) return;
+            const totalQty = (mk.data.cart || []).reduce((acc, c) => acc + (parseInt(c.qty, 10) || 1), 0);
+            badge.innerText = totalQty > 99 ? '99+' : String(totalQty);
+            badge.classList.toggle('visible', totalQty > 0);
+        }
+
+        window.addMarketItemToCart = function(itemId) {
+            const item = mk.data.goods.find(g => g.id === itemId);
+            if (!item) return;
+            const existing = mk.data.cart.find(c => c.itemId === itemId);
+            if (existing) {
+                existing.qty = (parseInt(existing.qty, 10) || 1) + 1;
+                existing.checked = true;
+            } else {
+                mk.data.cart.unshift({ itemId, qty: 1, checked: true });
+            }
+            saveMarketData();
+            updateCartBadge();
+            const hint = document.getElementById('mk-home-hint');
+            if (hint) hint.innerText = `已将「${item.name}」加入购物车`;
+        };
+
+        function renderMarketCart() {
+            const host = document.getElementById('mk-cart-list-host');
+            const bar = document.getElementById('mk-cart-checkout-bar');
+            if (!host) return;
+
+            mk.data.cart = (mk.data.cart || []).filter(c => mk.data.goods.some(g => g.id === c.itemId));
+            host.innerHTML = '';
+
+            if (mk.data.cart.length === 0) {
+                if (bar) bar.style.display = 'none';
+                host.innerHTML = `<div style="text-align:center; padding:54px 14px; font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted); line-height:1.9;">// 购物车空空如也 //<br>回「主页」挑几件称心好物吧</div>`;
+                return;
+            }
+            if (bar) bar.style.display = 'flex';
+
+            let total = 0;
+            let allChecked = true;
+
+            mk.data.cart.forEach(entry => {
+                const item = mk.data.goods.find(g => g.id === entry.itemId);
+                if (!item) return;
+                const qty = Math.max(1, parseInt(entry.qty, 10) || 1);
+                if (entry.checked) total += item.price * qty;
+                else allChecked = false;
+
+                const safeId = escMk(item.id);
+                const row = document.createElement('div');
+                row.className = 'mk-cart-row';
+                row.innerHTML = `
+                    <span class="mk-check-circle ${entry.checked ? 'checked' : ''}" onclick="toggleMarketCartItem('${safeId}')"></span>
+                    <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:3px;" onclick="openMarketDetailModal('${safeId}')">
+                        <div style="font-family:var(--font-sans); font-size:10.5px; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escMk(item.name)}</div>
+                        <div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted);">${escMk(item.category)} · 单价 ${fmtMoney(item.price)}</div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0;">
+                        <div class="mk-qty-stepper">
+                            <button type="button" onclick="adjustMarketCartQty('${safeId}', -1)">−</button>
+                            <span>${qty}</span>
+                            <button type="button" onclick="adjustMarketCartQty('${safeId}', 1)">+</button>
+                        </div>
+                        <button type="button" class="entry-del-btn" onclick="removeMarketCartItem('${safeId}')">[ 移除 ]</button>
+                    </div>
+                `;
+                host.appendChild(row);
+            });
+
+            document.getElementById('mk-cart-total-price').innerText = fmtMoney(total);
+            document.getElementById('mk-cart-select-all-dot')?.classList.toggle('checked', allChecked);
+        }
+
+        window.toggleMarketCartItem = function(itemId) {
+            const c = mk.data.cart.find(x => x.itemId === itemId);
+            if (!c) return;
+            c.checked = !c.checked;
+            saveMarketData();
+            renderMarketCart();
+        };
+
+        window.toggleMarketCartSelectAll = function() {
+            const allOn = mk.data.cart.every(c => c.checked);
+            mk.data.cart.forEach(c => { c.checked = !allOn; });
+            saveMarketData();
+            renderMarketCart();
+        };
+
+        window.adjustMarketCartQty = function(itemId, delta) {
+            const c = mk.data.cart.find(x => x.itemId === itemId);
+            if (!c) return;
+            const next = (parseInt(c.qty, 10) || 1) + delta;
+            if (next < 1) {
+                removeMarketCartItem(itemId);
+                return;
+            }
+            c.qty = next;
+            saveMarketData();
+            updateCartBadge();
+            renderMarketCart();
+        };
+
+        window.removeMarketCartItem = function(itemId) {
+            mk.data.cart = mk.data.cart.filter(x => x.itemId !== itemId);
+            saveMarketData();
+            updateCartBadge();
+            renderMarketCart();
+        };
+
+        window.clearMarketCart = function() {
+            if (mk.data.cart.length === 0) return;
+            if (!confirm('确认清空购物车内所有商品？')) return;
+            mk.data.cart = [];
+            saveMarketData();
+            updateCartBadge();
+            renderMarketCart();
+        };
+
+        // ================= 5. 结算流程：自己付 / 他付 + 选择送给谁 =================
+        window.buyMarketItemNow = function(itemId) {
+            const item = mk.data.goods.find(g => g.id === itemId);
+            if (!item) return;
+            openMarketCheckoutModal([{ item, qty: 1 }], false);
+        };
+
+        window.openCheckoutFromCart = function() {
+            const picked = mk.data.cart
+                .filter(c => c.checked)
+                .map(c => {
+                    const item = mk.data.goods.find(g => g.id === c.itemId);
+                    return item ? { item, qty: Math.max(1, parseInt(c.qty, 10) || 1) } : null;
+                })
+                .filter(Boolean);
+            if (picked.length === 0) {
+                alert('请先勾选至少一件要结算的商品。');
+                return;
+            }
+            openMarketCheckoutModal(picked, true);
+        };
+
+        function openMarketCheckoutModal(itemsList, fromCart) {
+            mk.checkoutItems = itemsList;
+            mk.checkoutFromCart = Boolean(fromCart);
+
+            const total = itemsList.reduce((acc, x) => acc + x.item.price * x.qty, 0);
+            document.getElementById('mk-co-total').innerText = fmtMoney(total);
+
+            const box = document.getElementById('mk-co-items-box');
+            if (box) {
+                box.innerHTML = itemsList.map(x => `
+                    <div style="display:flex; justify-content:space-between; gap:8px; font-family:var(--font-sans); font-size:9.5px;">
+                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escMk(x.item.name)} × ${x.qty}</span>
+                        <span style="font-family:var(--font-typewriter); font-weight:700; flex-shrink:0;">${fmtMoney(x.item.price * x.qty)}</span>
+                    </div>`).join('');
+            }
+
+            const chars = Array.isArray(characterList) ? characterList : [];
+            const payerSel = document.getElementById('mk-co-payer-select');
+            if (payerSel) {
+                payerSel.innerHTML = chars.length > 0
+                    ? chars.map(c => `<option value="${escMk(c.id)}">${escMk(getCharName(c.id))}</option>`).join('')
+                    : `<option value="">暂无可选角色</option>`;
+            }
+
+            const recSel = document.getElementById('mk-co-recipient-select');
+            if (recSel) {
+                recSel.innerHTML = `<option value="self">寄给自己（${escMk(mk.data.address || '默认地址')}）</option>` +
+                    chars.map(c => `<option value="${escMk(c.id)}">送给：${escMk(getCharName(c.id))}</option>`).join('');
+            }
+
+            const noteInp = document.getElementById('mk-co-note-input');
+            if (noteInp) noteInp.value = '';
+
+            setMarketPayMode('self');
+            document.getElementById('mk-checkout-modal')?.classList.add('active');
+        }
+
+        window.closeMarketCheckoutModal = function() {
+            document.getElementById('mk-checkout-modal')?.classList.remove('active');
+        };
+
+        window.setMarketPayMode = function(mode) {
+            mk.payMode = mode === 'other' ? 'other' : 'self';
+            document.getElementById('mk-pay-self')?.classList.toggle('active', mk.payMode === 'self');
+            document.getElementById('mk-pay-other')?.classList.toggle('active', mk.payMode === 'other');
+            const wrap = document.getElementById('mk-co-payer-wrap');
+            if (wrap) wrap.style.display = mk.payMode === 'other' ? 'flex' : 'none';
+            const btn = document.getElementById('mk-co-submit-btn');
+            if (btn) btn.innerText = mk.payMode === 'other' ? '发送代付请求' : '确认余额支付';
+        };
+
+        // ================= 5.5 真实时间流转物流状态机 & 订单右滑删除 =================
+        function getDynamicOrderLogistics(ord) {
+            if (!ord) return { text: '状态未知', isDone: false, canConfirm: false };
+            if (ord.direction === 'declined') {
+                return { text: `${ord.payerName || '对方'} 已婉拒`, isDone: true, canConfirm: false };
+            }
+            if (ord.deliveredManually) {
+                return { text: '已签收 · 已送达', isDone: true, canConfirm: false };
+            }
+            const elapsedMin = (Date.now() - (Number(ord.createdAt) || Date.now())) / 60000;
+            if (elapsedMin < 1) {
+                return { text: '已下单 · 拣货打包中', isDone: false, canConfirm: true };
+            }
+            if (elapsedMin < 5) {
+                return { text: '已发货 · 物流揽收中', isDone: false, canConfirm: true };
+            }
+            if (elapsedMin < 15) {
+                return { text: '配送中 · 派件途中', isDone: false, canConfirm: true };
+            }
+            return { text: '已签收 · 已送达', isDone: true, canConfirm: false };
+        }
+
+        window.confirmMarketOrderReceipt = async function(orderId, e) {
+            if (e) e.stopPropagation();
+            const ord = (mk.data.orders || []).find(o => o.id === orderId);
+            if (!ord) return;
+            ord.deliveredManually = true;
+            await saveMarketData();
+            renderMarketMineView();
+        };
+
+        window.deleteMarketOrder = async function(orderId, e) {
+            if (e) e.stopPropagation();
+            const target = (mk.data.orders || []).find(o => o.id === orderId);
+            if (!target) return false;
+
+            const summary = (target.items || []).map(x => `${x.name}×${x.qty || 1}`).join('、') || '该笔订单';
+            if (!confirm(`确认删除这条记录？\n\n商品：${summary}\n金额：${fmtMoney(target.total)}\n删除后不可恢复。`)) {
+                return false;
+            }
+
+            mk.data.orders = (mk.data.orders || []).filter(o => o.id !== orderId);
+            await saveMarketData();
+            renderMarketMineView();
+            return true;
+        };
+
+        // 订单卡片手势：右滑露出删除按钮（零内存泄漏 + 静止态零红底渗色），取消自动弹回
+        function bindOrderSwipeRightToDelete(wrapEl, cardEl, orderId) {
+            let startX = 0, startY = 0, curDx = 0;
+            let lockedAxis = null; // 'h' | 'v' | null
+            let isOpen = false;
+            const OPEN_OFFSET = 98;
+            const QUICK_DEL_THRESHOLD = 165;
+
+            const resetCard = () => {
+                isOpen = false;
+                curDx = 0;
+                cardEl.style.transform = 'translateX(0px)';
+                setTimeout(() => {
+                    if (!isOpen && curDx === 0) wrapEl.classList.remove('is-swiping');
+                }, 220);
+            };
+
+            const delBg = wrapEl.querySelector('.mk-swipe-del-bg');
+            if (delBg) {
+                delBg.onclick = async (e) => {
+                    const deleted = await deleteMarketOrder(orderId, e);
+                    if (!deleted) resetCard();
+                };
+            }
+
+            const onStart = (x, y) => {
+                startX = x;
+                startY = y;
+                lockedAxis = null;
+                cardEl.classList.add('is-dragging');
+            };
+
+            const onMove = (x, y, evt) => {
+                const dx = x - startX;
+                const dy = y - startY;
+                if (!lockedAxis) {
+                    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                    lockedAxis = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+                }
+                if (lockedAxis !== 'h') return;
+                if (evt && evt.cancelable) evt.preventDefault();
+
+                const base = isOpen ? OPEN_OFFSET : 0;
+                curDx = Math.max(0, Math.min(220, base + dx));
+                if (curDx > 2) wrapEl.classList.add('is-swiping');
+                cardEl.style.transform = `translateX(${curDx}px)`;
+            };
+
+            const onEnd = async () => {
+                cardEl.classList.remove('is-dragging');
+                if (lockedAxis !== 'h') return;
+                lockedAxis = null;
+
+                if (curDx >= QUICK_DEL_THRESHOLD) {
+                    const deleted = await deleteMarketOrder(orderId);
+                    if (!deleted) resetCard();
+                } else if (curDx >= 56) {
+                    isOpen = true;
+                    curDx = OPEN_OFFSET;
+                    wrapEl.classList.add('is-swiping');
+                    cardEl.style.transform = `translateX(${OPEN_OFFSET}px)`;
+                } else {
+                    resetCard();
+                }
+            };
+
+            // 移动端触屏监听
+            wrapEl.addEventListener('touchstart', (e) => {
+                if (e.target.closest('.mk-swipe-del-bg') || e.target.closest('button')) return;
+                onStart(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            wrapEl.addEventListener('touchmove', (e) => {
+                if (!e.touches[0]) return;
+                onMove(e.touches[0].clientX, e.touches[0].clientY, e);
+            }, { passive: false });
+            wrapEl.addEventListener('touchend', onEnd);
+            wrapEl.addEventListener('touchcancel', onEnd);
+
+            // 桌面端鼠标右拖：仅拖拽期间临时挂载监听，松手立刻销毁防泄漏
+            wrapEl.addEventListener('mousedown', (e) => {
+                if (e.button !== 0 || e.target.closest('.mk-swipe-del-bg') || e.target.closest('button')) return;
+                onStart(e.clientX, e.clientY);
+                const onWinMove = (ev) => onMove(ev.clientX, ev.clientY, ev);
+                const onWinUp = () => {
+                    window.removeEventListener('mousemove', onWinMove);
+                    window.removeEventListener('mouseup', onWinUp);
+                    onEnd();
+                };
+                window.addEventListener('mousemove', onWinMove);
+                window.addEventListener('mouseup', onWinUp);
+            });
+        }
+
+        function pushMarketGiftCardToSingleChat(charId, role, orderObj, extraText = '') {
+            if (!charId || !orderObj) return;
+            if (!chatHistories[charId]) chatHistories[charId] = [];
+            const firstItem = (orderObj.items || [])[0] || {};
+            const itemsSummary = (orderObj.items || []).map(x => `${x.name}×${x.qty}`).join('、');
+            const totalQty = (orderObj.items || []).reduce((a, b) => a + (b.qty || 1), 0);
+            const headerTag = role === 'self'
+                ? '寄出心意'
+                : (orderObj.isCharInitiative ? '心意赠礼' : '已替你买单');
+            const llmDigest = [
+                `[集物商城 · ${headerTag}]`,
+                `商品：${itemsSummary}`,
+                `总价：${fmtMoney(orderObj.total)}`,
+                orderObj.note ? `附言：${orderObj.note}` : '',
+                extraText ? `对话：${extraText}` : ''
+            ].filter(Boolean).join('\n');
+
+            const newMsg = {
+                id: 'mkgift_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                role: role === 'self' ? 'self' : 'target',
+                type: 'market_gift',
+                text: llmDigest,
+                giftSnapshot: {
+                    orderId: orderObj.id,
+                    badge: headerTag,
+                    category: firstItem.category || '香氛文创',
+                    itemsText: itemsSummary,
+                    totalQty,
+                    total: orderObj.total,
+                    note: orderObj.note || extraText || '',
+                    recipientName: orderObj.recipientName,
+                    payerName: orderObj.payerName
+                },
+                timestamp: Date.now()
+            };
+            chatHistories[charId].push(newMsg);
+            if (typeof markCharInteraction === 'function') markCharInteraction(charId);
+            saveChatToStorage();
+
+            const chamberOpen = document.getElementById('view-chat-chamber')?.classList.contains('active');
+            if (chamberOpen && currentChatCharId === charId) {
+                renderChatStream();
+            } else if (role === 'target' && typeof showGlobalMessageToast === 'function') {
+                showGlobalMessageToast(charId, newMsg, false);
+            }
+        }
+
+        window.submitMarketCheckout = async function() {
+            if (mk.busy || !Array.isArray(mk.checkoutItems) || mk.checkoutItems.length === 0) return;
+            const total = mk.checkoutItems.reduce((acc, x) => acc + x.item.price * x.qty, 0);
+            const recipientId = document.getElementById('mk-co-recipient-select')?.value || 'self';
+            const note = (document.getElementById('mk-co-note-input')?.value || '').trim();
+            const itemsCompact = mk.checkoutItems.map(x => ({
+                itemId: x.item.id, name: x.item.name, category: x.item.category, price: x.item.price, qty: x.qty
+            }));
+            const itemsSummary = itemsCompact.map(x => `${x.name}×${x.qty}`).join('、');
+
+            // 方式 A：自己付
+            if (mk.payMode === 'self') {
+                if (mk.data.balance < total) {
+                    if (confirm(`账户余额不足（当前 ${fmtMoney(mk.data.balance)}，需 ${fmtMoney(total)}）。\n是否前往个人中心充值？`)) {
+                        closeMarketCheckoutModal();
+                        switchJiwuMainTab('mine');
+                    }
+                    return;
+                }
+                mk.data.balance = Number((mk.data.balance - total).toFixed(2));
+                const order = {
+                    id: 'ord_' + Date.now(),
+                    items: itemsCompact,
+                    total,
+                    payMode: 'self',
+                    payerId: 'self',
+                    payerName: getCharName('self'),
+                    recipientId,
+                    recipientName: getCharName(recipientId),
+                    note,
+                    deliveredManually: false,
+                    replyText: '',
+                    direction: recipientId === 'self' ? 'self' : 'sent',
+                    createdAt: Date.now()
+                };
+                mk.data.orders.unshift(order);
+                if (mk.checkoutFromCart) {
+                    const boughtSet = new Set(itemsCompact.map(x => x.itemId));
+                    mk.data.cart = mk.data.cart.filter(c => !(c.checked && boughtSet.has(c.itemId)));
+                }
+                await saveMarketData();
+                updateCartBadge();
+                closeMarketCheckoutModal();
+
+                if (recipientId !== 'self') {
+                    pushMarketGiftCardToSingleChat(recipientId, 'self', order);
+                    alert(`支付成功！已将「${itemsSummary}」寄给「${order.recipientName}」，礼匣已同步至单聊窗口。`);
+                } else {
+                    alert(`支付成功！订单「${itemsSummary}」已开始打包，将发往：${mk.data.address || '默认地址'}。`);
+                }
+                if (mk.mainTab === 'cart') renderMarketCart();
+                if (mk.mainTab === 'mine') renderMarketMineView();
+                return;
+            }
+
+            // 方式 B：他付（请角色代付）
+            const payerId = document.getElementById('mk-co-payer-select')?.value;
+            if (!payerId) return alert('请先选择一位代付角色。');
+            const payerChar = (characterList || []).find(c => c.id === payerId);
+            if (!payerChar) return alert('未找到该角色档案。');
+            if (typeof isCharBlocked === 'function' && isCharBlocked(payerId)) {
+                return alert('您当前已将该角色拉黑，暂不可向其发起代付。');
+            }
+
+            const submitBtn = document.getElementById('mk-co-submit-btn');
+            const oldTxt = submitBtn ? submitBtn.innerText : '';
+            mk.busy = true;
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = '等待对方回应...'; }
+
+            const payerName = getCharName(payerId);
+            const activePersona = typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(payerId) : null;
+            const selfName = activePersona ? activePersona.name : '对方';
+            const recLabel = recipientId === 'self'
+                ? `${selfName} 自己用`
+                : (recipientId === payerId ? `买来送给你（${payerName}）` : `买来送给另一个人「${getCharName(recipientId)}」`);
+
+            const recentHist = (chatHistories[payerId] || []).filter(m => m && m.type !== 'typing').slice(-8)
+                .map(m => `${m.role === 'self' ? selfName : payerName}：${m.text || '[非文本]'}`).join('\n');
+
+            const sys = `[你正在扮演角色：${payerChar.name}]
+【角色设定】：${payerChar.desc || payerChar.brief || '保持自身性格。'}
+【对方身份面具】：${selfName}（${activePersona?.desc || '无额外设定'}）
+严格只输出单个 JSON 对象，不要输出任何额外说明。`;
+
+            const user = `${recentHist ? `【你们最近的聊天】:\n${recentHist}\n\n` : ''}现在【${selfName}】在「集物」购物软件挑了东西，向你发来一笔代付请求：
+- 商品清单：${itemsSummary}
+- 应付总价：${fmtMoney(total)}
+- 这批东西的收件人：${recLabel}
+- 对方附言：${note || '（无附言）'}
+
+请完全根据你的人设、财力、你们的关系以及收件人是谁，自主决定【同意代付】还是【拒绝代付】，并说一句符合你性格的回复（15~60字）。
+严格输出 JSON 对象：
+{"agree": true, "reply": "你的口语回复"}`;
+
+            try {
+                const raw = await callMarketLlm(sys, user, 500);
+                const parsed = safeParseMkJson(raw, false);
+                const agreed = parsed ? Boolean(parsed.agree) : true;
+                const replyMsg = (parsed && parsed.reply) ? String(parsed.reply).trim() : (agreed ? '付好了，收货记得告诉我。' : '这次先不帮你付。');
+
+                const order = {
+                    id: 'ord_' + Date.now(),
+                    items: itemsCompact,
+                    total,
+                    payMode: 'other',
+                    payerId,
+                    payerName,
+                    recipientId,
+                    recipientName: getCharName(recipientId),
+                    note,
+                    deliveredManually: false,
+                    replyText: replyMsg,
+                    direction: !agreed ? 'declined' : (recipientId === 'self' ? 'received' : 'sent'),
+                    createdAt: Date.now()
+                };
+
+                mk.data.orders.unshift(order);
+                if (agreed && mk.checkoutFromCart) {
+                    const boughtSet = new Set(itemsCompact.map(x => x.itemId));
+                    mk.data.cart = mk.data.cart.filter(c => !(c.checked && boughtSet.has(c.itemId)));
+                }
+                await saveMarketData();
+                updateCartBadge();
+                closeMarketCheckoutModal();
+
+                if (agreed) {
+                    pushMarketGiftCardToSingleChat(payerId, 'target', order, replyMsg);
+                    if (recipientId !== 'self' && recipientId !== payerId) {
+                        pushMarketGiftCardToSingleChat(recipientId, 'self', order);
+                    }
+                    alert(`「${payerName}」已替您完成付款！\n\nTA 说：“${replyMsg}”`);
+                } else {
+                    alert(`「${payerName}」婉拒了此次代付：\n\n“${replyMsg}”`);
+                }
+
+                if (mk.mainTab === 'cart') renderMarketCart();
+                if (mk.mainTab === 'mine') renderMarketMineView();
+            } catch (err) {
+                alert(`代付请求受阻：${err.message}`);
+            } finally {
+                mk.busy = false;
+                if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = oldTxt || '发送代付请求'; }
+            }
+        };
+
+        // ================= 6. 个人中心（余额 / 地址 / 右滑删订单 / 动态物流 / 收藏） =================
+        function renderMarketMineView() {
+            document.getElementById('mk-wallet-balance').innerText = fmtMoney(mk.data.balance);
+            document.getElementById('mk-address-display').innerText = `收货地址：${mk.data.address || '未填写'}`;
+
+            const orders = mk.data.orders || [];
+            document.getElementById('mk-stat-orders').innerText = orders.length;
+            document.getElementById('mk-stat-received').innerText = orders.filter(o => o.direction === 'received').length;
+            document.getElementById('mk-stat-sent').innerText = orders.filter(o => o.direction === 'sent').length;
+            document.getElementById('mk-stat-favs').innerText = (mk.data.favorites || []).filter(id => mk.data.goods.some(g => g.id === id)).length;
+
+            document.querySelectorAll('#mk-mine-subtabs .qt-profile-subtab').forEach(b => {
+                b.classList.toggle('active', b.getAttribute('data-mtab') === mk.mineTab);
+            });
+
+            const extraBar = document.getElementById('mk-mine-extra-bar');
+            const host = document.getElementById('mk-mine-content-host');
+            if (!host) return;
+            host.innerHTML = '';
+
+            if (extraBar) {
+                if (mk.mineTab === 'received') {
+                    extraBar.style.display = 'flex';
+                    extraBar.innerHTML = `
+                        <div class="qt-action-strip" style="width:100%;">
+                            <span class="qt-action-hint">向右滑动任意卡片可删除记录</span>
+                            <button type="button" class="qt-text-btn primary" onclick="openCharGiftPickerModal()">✦ 查收新包裹</button>
+                        </div>`;
+                } else if (mk.mineTab !== 'favs') {
+                    extraBar.style.display = 'flex';
+                    extraBar.innerHTML = `
+                        <div class="qt-action-strip" style="width:100%;">
+                            <span class="qt-action-hint">物流按时间自动更新 · 向右滑动卡片可删除</span>
+                        </div>`;
+                } else {
+                    extraBar.style.display = 'none';
+                    extraBar.innerHTML = '';
+                }
+            }
+
+            if (mk.mineTab === 'favs') {
+                const favGoods = (mk.data.favorites || [])
+                    .map(id => mk.data.goods.find(g => g.id === id))
+                    .filter(Boolean);
+                if (favGoods.length === 0) {
+                    host.innerHTML = `<div style="text-align:center; padding:32px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 暂无收藏商品 //</div>`;
+                    return;
+                }
+                const grid = document.createElement('div');
+                grid.className = 'mk-goods-grid';
+                favGoods.forEach(g => grid.appendChild(buildGoodsCardEl(g)));
+                host.appendChild(grid);
+                return;
+            }
+
+            let list = [...orders].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+            if (mk.mineTab === 'received') list = list.filter(o => o.direction === 'received');
+            else if (mk.mineTab === 'sent') list = list.filter(o => o.direction === 'sent');
+
+            if (list.length === 0) {
+                host.innerHTML = `<div style="text-align:center; padding:34px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">// 暂无相关记录 //</div>`;
+                return;
+            }
+
+            list.forEach(ord => {
+                const d = new Date(ord.createdAt || Date.now());
+                const timeStr = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                const logi = getDynamicOrderLogistics(ord);
+                const isGift = ord.direction === 'received' || ord.direction === 'sent';
+                const safeOrdId = escMk(ord.id);
+
+                const wrap = document.createElement('div');
+                wrap.className = 'mk-order-swipe-wrap';
+
+                const delBg = document.createElement('div');
+                delBg.className = 'mk-swipe-del-bg';
+                delBg.onclick = (e) => deleteMarketOrder(ord.id, e);
+                delBg.innerHTML = `
+                    <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                    <span>删除</span>`;
+
+                const card = document.createElement('div');
+                card.className = 'mk-order-card';
+                const itemsHtml = (ord.items || []).map(x => `
+                    <div style="display:flex; justify-content:space-between; font-family:var(--font-sans); font-size:10px;">
+                        <span>${escMk(x.name)} × ${x.qty || 1}</span>
+                        <span style="font-family:var(--font-typewriter);">${fmtMoney((x.price || 0) * (x.qty || 1))}</span>
+                    </div>`).join('');
+
+                const confirmBtnHtml = logi.canConfirm
+                    ? `<button type="button" class="mk-mini-btn" onclick="confirmMarketOrderReceipt('${safeOrdId}', event)">确认收货</button>`
+                    : '';
+
+                card.innerHTML = `
+                    <div class="mk-order-head">
+                        <span>${timeStr} · ${ord.payMode === 'other' ? `付款：${escMk(ord.payerName)}` : '自付'} → ${escMk(ord.recipientName)}</span>
+                        <span class="mk-order-badge ${logi.isDone ? 'is-done' : (isGift ? 'is-gift' : '')}">${escMk(logi.text)}</span>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:4px;">${itemsHtml}</div>
+                    ${ord.note ? `<div style="font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">附言：${escMk(ord.note)}</div>` : ''}
+                    ${ord.replyText ? `<div class="mk-order-reply-box" style="font-family:var(--font-sans); font-size:9px; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.035); border:0.6px solid rgba(0,0,0,0.06); color:var(--ink);">${escMk(ord.payerName)}：“${escMk(ord.replyText)}”</div>` : ''}
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:5px; border-top:0.6px dashed rgba(20,23,28,0.08);">
+                        <span style="font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">共 ${(ord.items || []).reduce((a, b) => a + (b.qty || 1), 0)} 件</span>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            ${confirmBtnHtml}
+                            <span style="font-family:var(--font-typewriter); font-size:11.5px; font-weight:700;">合计 ${fmtMoney(ord.total)}</span>
+                        </div>
+                    </div>
+                `;
+
+                wrap.append(delBg, card);
+                bindOrderSwipeRightToDelete(wrap, card, ord.id);
+                host.appendChild(wrap);
+            });
+        }
+
+        window.switchMarketMineTab = function(tab) {
+            mk.mineTab = tab;
+            renderMarketMineView();
+        };
+
+        window.promptRechargeMarketWallet = async function() {
+            const val = prompt('请输入要充值的金额（元）：', '10000');
+            if (!val) return;
+            const num = parseFloat(val);
+            if (!Number.isFinite(num) || num <= 0) return alert('请输入大于 0 的有效金额。');
+            mk.data.balance = Number((mk.data.balance + num).toFixed(2));
+            await saveMarketData();
+            renderMarketMineView();
+        };
+
+        window.promptEditMarketAddress = async function() {
+            const val = prompt('请输入默认收货地址：', mk.data.address || '');
+            if (val === null) return;
+            mk.data.address = val.trim() || '未填写';
+            await saveMarketData();
+            renderMarketMineView();
+        };
+
+        // ================= 7. 角色主动给你买东西（手动查收包裹 + 单聊对话自动触发） =================
+        window.openCharGiftPickerModal = function() {
+            const host = document.getElementById('mk-char-gift-list');
+            if (!host) return;
+            host.innerHTML = '';
+            const chars = Array.isArray(characterList) ? characterList : [];
+            if (chars.length === 0) {
+                host.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">暂无角色档案</div>`;
+            } else {
+                chars.forEach(c => {
+                    const cName = getCharName(c.id);
+                    const avHtml = (c.avatar && c.avatar.trim())
+                        ? `<img src="${c.avatar}" alt="">`
+                        : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`;
+                    const row = document.createElement('div');
+                    row.className = 'grp-member-row';
+                    row.style.cursor = 'pointer';
+                    row.innerHTML = `
+                        <div class="grp-member-left">
+                            <div class="grp-member-avatar">${avHtml}</div>
+                            <span style="font-family:var(--font-sans); font-size:10px; font-weight:700;">${escMk(cName)}</span>
+                        </div>
+                        <button type="button" class="qt-text-btn primary">让 TA 挑礼物</button>
+                    `;
+                    row.onclick = () => triggerCharacterBuyGiftForUser(c.id);
+                    host.appendChild(row);
+                });
+            }
+            document.getElementById('mk-char-gift-modal')?.classList.add('active');
+        };
+
+        window.closeCharGiftPickerModal = function() {
+            document.getElementById('mk-char-gift-modal')?.classList.remove('active');
+        };
+
+        async function recordCharacterGiftOrder(charId, itemName, price, category, note) {
+            await hydrateMarketData();
+            const payerName = getCharName(charId);
+            const cleanPrice = Math.max(1, Math.round(Number(price) || 199));
+            const cleanCat = MK_CATEGORIES.slice(1).includes(category) ? category : '香氛文创';
+            const order = {
+                id: 'ord_gift_' + Date.now() + '_' + Math.random().toString(36).slice(2, 4),
+                items: [{ itemId: 'gift_' + Date.now(), name: itemName, category: cleanCat, price: cleanPrice, qty: 1 }],
+                total: cleanPrice,
+                payMode: 'other',
+                isCharInitiative: true,
+                payerId: charId,
+                payerName,
+                recipientId: 'self',
+                recipientName: getCharName('self'),
+                note: note || '',
+                deliveredManually: false,
+                replyText: note || '',
+                direction: 'received',
+                createdAt: Date.now()
+            };
+            mk.data.orders.unshift(order);
+            await saveMarketData();
+            if (mk.mainTab === 'mine') renderMarketMineView();
+            return order;
+        }
+
+        async function triggerCharacterBuyGiftForUser(charId) {
+            if (mk.busy) {
+                alert('当前正在处理其他商城请求，请稍候片刻。');
+                return;
+            }
+            const ch = (characterList || []).find(c => c.id === charId);
+            if (!ch) return;
+            closeCharGiftPickerModal();
+            mk.busy = true;
+            const topRightBtn = document.getElementById('mk-top-right-btn');
+            const oldBtnTxt = topRightBtn ? topRightBtn.innerText : '';
+            if (topRightBtn && mk.mainTab === 'mine') {
+                topRightBtn.disabled = true;
+                topRightBtn.innerText = '挑选中...';
+            }
+
+            const cName = getCharName(charId);
+            const activePersona = typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(charId) : null;
+            const selfName = activePersona ? activePersona.name : '你';
+            const recentChat = (chatHistories[charId] || []).filter(m => m && m.type !== 'typing').slice(-10)
+                .map(m => `${m.role === 'self' ? selfName : cName}：${m.text || ''}`).join('\n');
+            const memBlock = typeof buildActiveMemoryPrompt === 'function' ? buildActiveMemoryPrompt(charId, []) : '';
+
+            const sys = `[你正在扮演角色：${ch.name}]
+【角色设定】：${ch.desc || ch.brief || '保持自然鲜明性格。'}
+【对方身份面具】：${selfName}（${activePersona?.desc || '无额外设定'}）
+${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
+严格只输出单个 JSON 对象。`;
+
+            const user = `${recentChat ? `【近期聊天】:\n${recentChat}\n\n` : ''}你此刻逛到「集物」商城，想给【${selfName}】买一件合心意的东西寄过去。请完全贴合你的品味、财力、你们的关系以及对方喜好，挑选一件具体商品并写一句简短附言。
+严格输出 JSON 对象：
+{"name":"具体商品名","category":"从 服装搭配/彩妆护肤/零食玩具/家用商品/电子数码/香氛文创 中选一个","price":299,"note":"随包裹附上的简短一句话"}`;
+
+            try {
+                const raw = await callMarketLlm(sys, user, 600);
+                const obj = safeParseMkJson(raw, false);
+                if (!obj || !obj.name) throw new Error('未能选定商品，请重试');
+                const ord = await recordCharacterGiftOrder(charId, String(obj.name).trim(), obj.price, obj.category, String(obj.note || '').trim());
+                pushMarketGiftCardToSingleChat(charId, 'target', ord, ord.note);
+                alert(`收到来自「${cName}」的新包裹！\n\n礼物：${ord.items[0].name}（${fmtMoney(ord.total)}）\n附言：“${ord.note || '希望你喜欢。'}”`);
+                switchJiwuMainTab('mine');
+                switchMarketMineTab('received');
+            } catch (err) {
+                alert(`查收包裹受阻：${err.message}`);
+            } finally {
+                mk.busy = false;
+                if (topRightBtn) {
+                    topRightBtn.disabled = false;
+                    if (mk.mainTab === 'mine') {
+                        topRightBtn.innerText = oldBtnTxt || '✦ 收包裹';
+                    }
+                }
+            }
+        }
+
+        // ================= 8. 无侵入挂钩单聊：精致礼匣卡片 + [GIFT:...] =================
+        if (typeof parseSingleChatBursts === 'function' && !parseSingleChatBursts.__withMarketGift) {
+            const _prevParse = parseSingleChatBursts;
+            parseSingleChatBursts = function(rawReply, options = {}) {
+                const giftsFound = [];
+                const cleanedText = String(rawReply || '').replace(
+                    /[\[【]\s*(?:GIFT|送礼|买礼物)\s*[:：]\s*([\s\S]*?)\s*[\]】]/gi,
+                    (_, inner) => {
+                        const parts = inner.split(/[|｜]/).map(s => s.trim());
+                        const name = parts[0] || '';
+                        const price = parseFloat((parts[1] || '199').replace(/[^\d.]/g, '')) || 199;
+                        const category = parts[2] || '香氛文创';
+                        const note = parts.slice(3).join(' ') || '';
+                        if (name) giftsFound.push({ name, price, category, note });
+                        return '';
+                    }
+                );
+                const res = _prevParse(cleanedText, options);
+                giftsFound.forEach(g => {
+                    res.parsedBursts.push({
+                        type: 'market_gift',
+                        _pendingCharGift: g,
+                        text: `[给你买了礼物] ${g.name}（${fmtMoney(g.price)}）${g.note ? ' · ' + g.note : ''}`
+                    });
+                });
+                return res;
+            };
+            parseSingleChatBursts.__withMarketGift = true;
+        }
+
+        if (typeof playBurstMessageStream === 'function' && !playBurstMessageStream.__withMarketGift) {
+            const _prevPlayBurst = playBurstMessageStream;
+            playBurstMessageStream = async function(bursts, targetCharId, options = {}) {
+                const cid = targetCharId || currentChatCharId;
+                for (const b of (bursts || [])) {
+                    if (b && b.type === 'market_gift' && b._pendingCharGift) {
+                        const g = b._pendingCharGift;
+                        const ord = await recordCharacterGiftOrder(cid, g.name, g.price, g.category, g.note);
+                        b.giftSnapshot = {
+                            orderId: ord.id,
+                            badge: '心意赠礼',
+                            category: g.category || '香氛文创',
+                            itemsText: `${g.name}×1`,
+                            totalQty: 1,
+                            total: ord.total,
+                            note: g.note || '',
+                            recipientName: ord.recipientName,
+                            payerName: ord.payerName
+                        };
+                        delete b._pendingCharGift;
+                    }
+                }
+                return _prevPlayBurst.call(this, bursts, targetCharId, options);
+            };
+            playBurstMessageStream.__withMarketGift = true;
+        }
+
+        if (!window.__marketGiftFetchBridgeInstalled) {
+            window.__marketGiftFetchBridgeInstalled = true;
+            const _prevFetch = window.fetch.bind(window);
+            window.fetch = function(input, init) {
+                try {
+                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                    const method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
+                    if (
+                        method === 'POST' &&
+                        urlStr.includes('/chat/completions') &&
+                        init && typeof init.body === 'string' &&
+                        init.body.includes('【发信模式与特殊交互指令】') &&
+                        !init.body.includes('你已被对方拉黑')
+                    ) {
+                        const payload = JSON.parse(init.body);
+                        if (payload && Array.isArray(payload.messages) && payload.messages[0]?.role === 'system') {
+                            payload.messages[0].content += '\n9. 【商城买礼物能力】：当你真心想在「集物」商城给对方买一件实物礼物寄过去时，可单独占一段输出：[GIFT:商品名|价格|分类|简短附言]（分类从 服装搭配/彩妆护肤/零食玩具/家用商品/电子数码/香氛文创 中选，例如：[GIFT:垂耳安哥拉绒面小兔挂件|89|零食玩具|路过看到很像你，顺手买下了]），系统会自动下单并存入对方的个人中心包裹。';
+                            return _prevFetch(input, { ...init, body: JSON.stringify(payload) });
+                        }
+                    }
+                } catch (e) {}
+                return _prevFetch(input, init);
+            };
+        }
+
+        // 单聊中将 type === 'market_gift' 渲染为精致礼匣卡片（带品徽图标、礼笺附言与实时物流状态）
+        if (typeof renderChatStream === 'function' && !renderChatStream.__withMarketGiftCard) {
+            const _prevRenderChat = renderChatStream;
+            renderChatStream = function(...args) {
+                const res = _prevRenderChat.apply(this, args);
+                if (!currentChatCharId) return res;
+                const list = chatHistories[currentChatCharId] || [];
+                list.forEach(msg => {
+                    if (!msg || msg.type !== 'market_gift' || !msg.giftSnapshot) return;
+                    const rowEl = document.getElementById(`chat-row-${msg.id}`);
+                    const payloadEl = document.getElementById(`payload-${msg.id}`);
+                    if (!payloadEl) return;
+                    if (rowEl) rowEl.classList.add('is-market-gift');
+
+                    const gs = msg.giftSnapshot;
+                    const liveOrder = (mk.data.orders || []).find(o => o.id === gs.orderId);
+                    const fallbackTs = msg.timestamp
+                        || (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(msg) : null)
+                        || Date.now();
+                    const liveLogi = liveOrder
+                        ? getDynamicOrderLogistics(liveOrder)
+                        : getDynamicOrderLogistics({ createdAt: fallbackTs });
+                    const iconSvg = getCategoryIconSvg(gs.category || '香氛文创');
+
+                    payloadEl.innerHTML = `
+                        <div class="mk-chat-gift-card" onclick="openMarketOrderFromChatCard(event)">
+                            <div class="mk-gift-ribbon-bar">
+                                <span class="mk-gift-brand"><i class="mk-gift-brand-dot"></i>集物 · 礼匣</span>
+                                <span class="mk-gift-tag-pill">${escMk(gs.badge || '心意赠礼')}</span>
+                            </div>
+                            <div class="mk-gift-hero">
+                                <div class="mk-gift-emblem">
+                                    <svg viewBox="0 0 24 24">${iconSvg}</svg>
+                                </div>
+                                <div class="mk-gift-main-info">
+                                    <div class="mk-chat-gift-title">${escMk(gs.itemsText || '精选好物')}</div>
+                                    <div class="mk-gift-price-meta">
+                                        <span class="mk-gift-price-strong">${fmtMoney(gs.total)}</span>
+                                        <span>·</span>
+                                        <span>共 ${gs.totalQty || 1} 件</span>
+                                    </div>
+                                </div>
+                            </div>
+                            ${gs.note ? `<div class="mk-gift-slip-note">“${escMk(gs.note)}”</div>` : ''}
+                            <div class="mk-chat-gift-foot">
+                                <span class="mk-gift-status-live"><i class="mk-gift-status-dot"></i>${escMk(liveLogi.text)}</span>
+                                <span>查看包裹 ↗</span>
+                            </div>
+                        </div>`;
+                });
+                return res;
+            };
+            renderChatStream.__withMarketGiftCard = true;
+        }
+
+        // 多选模式下放行勾选，普通模式下按序水合并直达商城个人中心
+        window.openMarketOrderFromChatCard = async function(e) {
+            if (typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode) return;
+            if (e) e.stopPropagation();
+            mk.mainTab = 'mine';
+            await openJiwuMarket();
+        };
+
+        // 顶部弹条与名录列表单行摘要优化（清晰展露具体礼物商品名）
+        if (typeof summarizeMsgForToast === 'function' && !summarizeMsgForToast.__withMarketGift) {
+            const _prevToastSum = summarizeMsgForToast;
+            summarizeMsgForToast = function(msg) {
+                if (msg && msg.type === 'market_gift' && msg.giftSnapshot) {
+                    return `[集物 · ${msg.giftSnapshot.badge || '礼匣'}] ${msg.giftSnapshot.itemsText || '精选好物'}`;
+                }
+                return _prevToastSum(msg);
+            };
+            summarizeMsgForToast.__withMarketGift = true;
+        }
+
+        if (typeof getCharacterCardLiveMeta === 'function' && !getCharacterCardLiveMeta.__withMarketGift) {
+            const _prevLiveMeta = getCharacterCardLiveMeta;
+            getCharacterCardLiveMeta = function(char) {
+                const res = _prevLiveMeta(char);
+                const hist = (typeof chatHistories === 'object' && Array.isArray(chatHistories[char.id]))
+                    ? chatHistories[char.id].filter(m => m && m.type !== 'typing')
+                    : [];
+                const last = hist[hist.length - 1];
+                if (last && last.type === 'market_gift' && last.giftSnapshot) {
+                    res.latestPreview = `[集物礼匣] ${last.giftSnapshot.itemsText || '精选好物'}`;
+                }
+                return res;
+            };
+            getCharacterCardLiveMeta.__withMarketGift = true;
+        }
+
+        if (typeof openChatFromToast === 'function' && !openChatFromToast.__withMarketClose) {
+            const _prevToast = openChatFromToast;
+            openChatFromToast = function(...args) {
+                document.getElementById('view-market')?.classList.remove('active');
+                return _prevToast.apply(this, args);
+            };
+            openChatFromToast.__withMarketClose = true;
+        }
+
+        // 同时注册进「溯影」深度合并白名单
+        hydrateMarketData();
     })();
     </script>
 </body>
