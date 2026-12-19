@@ -10,7 +10,7 @@
     <meta name="theme-color" content="#e9e7e1">
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./icon.png">
-    <title>Classified Dossier Collage</title>
+    <title>素笺 · Dossier</title>
     <!-- 引入高级排印字体库：打字机体 / 古雅衬线 / 极简无衬线 / 手写批注体 -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14537,6 +14537,75 @@
         #conclave-list-host > * {
             flex-shrink: 0;
         }
+        /* ================= 见素 · 组件照片清除胶囊矩阵 ================= */
+        .widget-clear-section {
+            margin-top: 4px;
+            padding-top: 10px;
+            border-top: 1px dashed rgba(0, 0, 0, 0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .widget-clear-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .widget-clear-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+        }
+        .widget-clear-chip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 6px 9px;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.42);
+            border: 1px dashed rgba(0, 0, 0, 0.12);
+            color: var(--ink-muted);
+            font-family: var(--font-sans);
+            font-size: 8px;
+            font-weight: 600;
+            cursor: default;
+            transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+        }
+        .widget-clear-chip.has-photo {
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(26, 26, 26, 0.20);
+            color: var(--ink);
+            cursor: pointer;
+        }
+        .widget-clear-chip.has-photo:hover {
+            border-color: #b54a3f;
+            color: #b54a3f;
+        }
+        .widget-clear-chip-tag {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            opacity: 0.72;
+            flex-shrink: 0;
+        }
+        html[data-ui-theme="night"] .widget-clear-section {
+            border-top-color: rgba(255, 255, 255, 0.12);
+        }
+        html[data-ui-theme="night"] .widget-clear-chip {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.14);
+            color: var(--tech-ink-muted);
+        }
+        html[data-ui-theme="night"] .widget-clear-chip.has-photo {
+            background: rgba(255, 255, 255, 0.11);
+            border-color: rgba(255, 255, 255, 0.34);
+            color: var(--tech-ink);
+        }
+        html[data-ui-theme="night"] .widget-clear-chip.has-photo:hover {
+            border-color: #f08a80;
+            color: #f08a80;
+        }
     </style>
 </head>
 <body>
@@ -15577,6 +15646,17 @@
                             <div id="cfg-3d-room-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px; line-height:1.45;">已开启 · 功能页展示 3D 星空夜室；关闭后切换为 ins 磨砂组件页</div>
                         </div>
                         <div class="minimal-switch active" id="cfg-3d-room-switch" onclick="toggle3DRoomMode()"></div>
+                    </div>
+                    <!-- 组件照片清除管理 -->
+                    <div class="widget-clear-section">
+                        <div class="widget-clear-head">
+                            <div>
+                                <div class="setting-section-title">WIDGET PHOTOS / 组件照片清除</div>
+                                <div id="widget-clear-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;">轻触已置图项可单张清除，或点右侧一键清空</div>
+                            </div>
+                            <button type="button" class="setting-btn outline" style="padding:4px 9px; font-size:7.5px; flex-shrink:0;" onclick="clearAllWidgetPhotos()">一键清空</button>
+                        </div>
+                        <div class="widget-clear-grid" id="widget-clear-grid"></div>
                     </div>
                 </div>
 
@@ -31275,7 +31355,7 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
 
         // ================= 清响 // ACOUSTICS 音乐厅、网易云扫码登录与音符起舞引擎 =================
         const acousticsState = {
-            apiBase: localStorage.getItem('dossier_netease_api_base') || '',
+            apiBase: localStorage.getItem('dossier_netease_api_base') || 'https://api-enhanced-ob6b.onrender.com',
             cookie: localStorage.getItem('dossier_netease_cookie') || '',
             user: null,
             playlists: [],
@@ -31726,10 +31806,16 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                         }).catch(() => {});
                 }
 
+                if (typeof playUrl === 'string' && playUrl.startsWith('http://')) {
+                    playUrl = playUrl.replace(/^http:\/\//i, 'https://');
+                }
                 const audio = document.getElementById('acoustics-audio-el');
                 audio.src = playUrl;
                 await audio.play();
                 setAcousticsPlayingState(true);
+                if (typeof syncAcousticsMediaSession === 'function') {
+                    syncAcousticsMediaSession(track);
+                }
             } catch (err) {
                 setAcousticsPlayingState(false);
                 document.getElementById('acoustics-lyric-next').innerText = `播放受阻：${err.message}`;
@@ -54575,6 +54661,134 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 } catch (e) {}
             }
         })();
+    })();
+    </script>
+    <!-- ================= 见素 · 组件照片清除 & 音乐系统媒体栏适配 ================= -->
+    <script>
+    (function installWidgetPhotoCleanerAndMediaSession() {
+        const WIDGET_PHOTO_SLOTS = [
+            { key: 'home_portrait', label: '主页 · 档案立绘',   dbKey: 'dossier_home_portrait',          boxId: 'portrait-box',          imgId: 'portrait-view' },
+            { key: 'home_photo',    label: '主页 · 方形留影',   dbKey: 'dossier_extra_img_home_photo',   boxId: 'extra-slot-home_photo', imgId: 'extra-img-home_photo' },
+            { key: 'f2d_photo',     label: '雅室 · 拍立得卡',   dbKey: 'dossier_f2d_img_photo_card',     boxId: 'f2d-slot-photo_card',   imgId: 'f2d-img-photo_card' },
+            { key: 'f2d_wall_1',    label: '雅室 · 照片墙 01',  dbKey: 'dossier_f2d_img_wall_1',         boxId: 'f2d-slot-wall_1',       imgId: 'f2d-img-wall_1' },
+            { key: 'f2d_wall_2',    label: '雅室 · 照片墙 02',  dbKey: 'dossier_f2d_img_wall_2',         boxId: 'f2d-slot-wall_2',       imgId: 'f2d-img-wall_2' },
+            { key: 'f2d_wall_3',    label: '雅室 · 照片墙 03',  dbKey: 'dossier_f2d_img_wall_3',         boxId: 'f2d-slot-wall_3',       imgId: 'f2d-img-wall_3' },
+            { key: 'prof_gallery',  label: '个人 · 寸景画框',   dbKey: 'dossier_profile_gallery_img',    boxId: 'gallery-viewport-box',  imgId: 'gallery-active-image' },
+            { key: 'prof_film_1',   label: '个人 · 胶片条 01',  dbKey: 'dossier_extra_img_prof_film_1',  boxId: 'extra-slot-prof_film_1', imgId: 'extra-img-prof_film_1' },
+            { key: 'prof_film_2',   label: '个人 · 胶片条 02',  dbKey: 'dossier_extra_img_prof_film_2',  boxId: 'extra-slot-prof_film_2', imgId: 'extra-img-prof_film_2' },
+            { key: 'prof_film_3',   label: '个人 · 胶片条 03',  dbKey: 'dossier_extra_img_prof_film_3',  boxId: 'extra-slot-prof_film_3', imgId: 'extra-img-prof_film_3' }
+        ];
+
+        function clearSlotDom(slot) {
+            const box = document.getElementById(slot.boxId);
+            const img = document.getElementById(slot.imgId);
+            if (img) img.src = '';
+            if (box) box.classList.remove('has-img');
+        }
+
+        window.refreshWidgetPhotoClearUI = async function() {
+            const grid = document.getElementById('widget-clear-grid');
+            const tip = document.getElementById('widget-clear-tip');
+            if (!grid) return;
+
+            let filledCount = 0;
+            const states = [];
+            for (const slot of WIDGET_PHOTO_SLOTS) {
+                let hasImg = false;
+                try {
+                    const saved = await DossierDB.get(slot.dbKey);
+                    hasImg = Boolean(saved);
+                } catch (e) {}
+                if (!hasImg) {
+                    const box = document.getElementById(slot.boxId);
+                    if (box && box.classList.contains('has-img')) hasImg = true;
+                }
+                if (hasImg) filledCount++;
+                states.push({ slot, hasImg });
+            }
+
+            if (tip) {
+                tip.innerText = filledCount > 0
+                    ? `当前已置入 ${filledCount} 张组件照片 · 轻触单张清除或右侧一键清空`
+                    : '当前所有组件画框均为留白状态';
+            }
+
+            grid.innerHTML = '';
+            states.forEach(({ slot, hasImg }) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `widget-clear-chip ${hasImg ? 'has-photo' : ''}`;
+                btn.innerHTML = `<span>${slot.label}</span><span class="widget-clear-chip-tag">${hasImg ? '清除 ×' : '留白'}</span>`;
+                if (hasImg) {
+                    btn.onclick = () => clearSingleWidgetPhoto(slot.key);
+                }
+                grid.appendChild(btn);
+            });
+        };
+
+        window.clearSingleWidgetPhoto = async function(slotKey) {
+            const slot = WIDGET_PHOTO_SLOTS.find(s => s.key === slotKey);
+            if (!slot) return;
+            if (!confirm(`确认清除「${slot.label}」的照片并恢复留白？`)) return;
+            await DossierDB.delete(slot.dbKey);
+            clearSlotDom(slot);
+            await refreshWidgetPhotoClearUI();
+        };
+
+        window.clearAllWidgetPhotos = async function() {
+            if (!confirm('确认一键清除所有主页、2D 雅室与个人中心组件里添加的照片？\n（不会影响聊天图片、角色立绘与背景壁纸）')) return;
+            for (const slot of WIDGET_PHOTO_SLOTS) {
+                await DossierDB.delete(slot.dbKey);
+                clearSlotDom(slot);
+            }
+            await refreshWidgetPhotoClearUI();
+        };
+
+        // 挂载到「见素」打开与切换页签时实时刷新状态
+        if (typeof openAestheticsSubpage === 'function' && !openAestheticsSubpage.__withWidgetClear) {
+            const _prevOpen = openAestheticsSubpage;
+            openAestheticsSubpage = function(...args) {
+                const res = _prevOpen.apply(this, args);
+                refreshWidgetPhotoClearUI();
+                return res;
+            };
+            openAestheticsSubpage.__withWidgetClear = true;
+        }
+        if (typeof switchAestheticsTab === 'function' && !switchAestheticsTab.__withWidgetClear) {
+            const _prevTab = switchAestheticsTab;
+            switchAestheticsTab = function(tabKey, btnEl) {
+                const res = _prevTab.call(this, tabKey, btnEl);
+                if (tabKey === 'backdrop') refreshWidgetPhotoClearUI();
+                return res;
+            };
+            switchAestheticsTab.__withWidgetClear = true;
+        }
+
+        // ================= 音乐系统通知栏 MediaSession 适配 =================
+        window.syncAcousticsMediaSession = function(track) {
+            if (!('mediaSession' in navigator) || !track) return;
+            try {
+                const safeCover = track.cover
+                    ? String(track.cover).replace(/^http:\/\//i, 'https://')
+                    : '';
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: track.name || '清响乐曲',
+                    artist: track.artist || '清响',
+                    album: '清响 // ACOUSTICS',
+                    artwork: safeCover ? [{ src: safeCover, sizes: '512x512', type: 'image/jpeg' }] : []
+                });
+                navigator.mediaSession.setActionHandler('play', () => {
+                    const a = document.getElementById('acoustics-audio-el');
+                    if (a && a.paused) toggleAcousticsPlay();
+                });
+                navigator.mediaSession.setActionHandler('pause', () => {
+                    const a = document.getElementById('acoustics-audio-el');
+                    if (a && !a.paused) toggleAcousticsPlay();
+                });
+                navigator.mediaSession.setActionHandler('previoustrack', () => playPrevAcousticsTrack());
+                navigator.mediaSession.setActionHandler('nexttrack', () => playNextAcousticsTrack());
+            } catch (e) {}
+        };
     })();
     </script>
 </body>
