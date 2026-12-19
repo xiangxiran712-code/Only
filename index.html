@@ -13603,6 +13603,940 @@
             border-color: var(--sp-accent-bright);
             color: #ffffff;
         }
+        /* ================= 2D 雅室 // ins 极简磨砂美化组件页 ================= */
+        #view-features.is-2d-mode {
+            position: relative !important;
+            top: auto !important;
+            left: auto !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 100% !important;
+            z-index: 1 !important;
+            background: transparent !important;
+            overflow: visible !important;
+            user-select: auto !important;
+            touch-action: pan-y !important;
+        }
+        #view-features.is-2d-mode #webgl-chamber-canvas,
+        #view-features.is-2d-mode #gladiolus-labels-hud,
+        #view-features.is-2d-mode #chamber-return-hud,
+        #view-features.is-2d-mode #chamber-light-toast {
+            display: none !important;
+        }
+
+        #features-2d-board {
+            display: none;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            padding-bottom: 14px;
+            box-sizing: border-box;
+        }
+        #view-features.is-2d-mode #features-2d-board {
+            display: flex;
+        }
+
+        /* 顶栏极简刊头 */
+        .f2d-masthead {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 2px 4px 6px 4px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+        }
+        .f2d-masthead-title {
+            font-family: var(--font-sans);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            color: var(--ink);
+        }
+        .f2d-masthead-date {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            letter-spacing: 0.8px;
+            color: var(--ink-muted);
+        }
+
+        /* 通用清透磨砂卡片（与主页保持完全一致质感） */
+        .f2d-glass-card {
+            background: rgba(255, 255, 255, 0.30);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            border: 1px solid rgba(255, 255, 255, 0.62);
+            border-radius: 12px;
+            padding: 11px;
+            box-sizing: border-box;
+            position: relative;
+            transition: background 0.22s ease, border-color 0.22s ease;
+        }
+
+        /* 1. 第一排：黑胶唱片音乐入口 + 2x2 功能应用矩阵 */
+        .f2d-top-deck {
+            display: flex;
+            gap: 11px;
+            align-items: stretch;
+        }
+        .f2d-vinyl-card {
+            flex: 1.08;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+        }
+        .f2d-vinyl-card:hover {
+            background: rgba(255, 255, 255, 0.46);
+            border-color: rgba(255, 255, 255, 0.88);
+        }
+        .f2d-vinyl-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .f2d-mini-tag {
+            font-family: var(--font-typewriter);
+            font-size: 6.8px;
+            letter-spacing: 0.9px;
+            color: var(--ink-muted);
+            text-transform: uppercase;
+        }
+        .f2d-vinyl-stage {
+            position: relative;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 0;
+        }
+        .f2d-vinyl-disc {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background:
+                repeating-radial-gradient(circle at center, #1a1b1f 0px, #1a1b1f 2px, #292b33 2.5px, #15161a 4px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            animation: f2dVinylSpin 16s linear infinite;
+            animation-play-state: paused;
+        }
+        .f2d-vinyl-card.is-playing .f2d-vinyl-disc {
+            animation-play-state: running;
+        }
+        @keyframes f2dVinylSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .f2d-vinyl-label {
+            width: 66px;
+            height: 66px;
+            border-radius: 50%;
+            background: #ebe7df;
+            border: 1.5px solid rgba(255, 255, 255, 0.82);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .f2d-vinyl-label img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+        .f2d-vinyl-label.has-img img { display: block; }
+        .f2d-vinyl-label.has-img svg { display: none; }
+        .f2d-vinyl-label svg {
+            width: 14px;
+            height: 14px;
+            stroke: #4c4a45;
+            stroke-width: 1.5;
+            fill: none;
+        }
+        .f2d-vinyl-spindle {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #f5f3ee;
+            border: 1px solid rgba(26, 26, 26, 0.35);
+            z-index: 2;
+        }
+        /* 极简金属唱臂 */
+        .f2d-tonearm {
+            position: absolute;
+            top: 0px;
+            right: 2px;
+            width: 24px;
+            height: 54px;
+            transform-origin: 17px 7px;
+            transform: rotate(-26deg);
+            transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none;
+        }
+        .f2d-vinyl-card.is-playing .f2d-tonearm {
+            transform: rotate(-3deg);
+        }
+        .f2d-vinyl-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding-top: 6px;
+            border-top: 1px dashed rgba(0, 0, 0, 0.08);
+        }
+        .f2d-vinyl-meta {
+            min-width: 0;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        .f2d-vinyl-title {
+            font-family: var(--font-sans);
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .f2d-vinyl-artist {
+            font-family: var(--font-typewriter);
+            font-size: 6.8px;
+            color: var(--ink-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .f2d-vinyl-play-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 1px solid rgba(26, 26, 26, 0.18);
+            background: rgba(255, 255, 255, 0.52);
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.18s ease;
+        }
+        .f2d-vinyl-play-btn:hover {
+            background: var(--ink);
+            color: #ffffff;
+            border-color: var(--ink);
+        }
+        .f2d-vinyl-play-btn svg {
+            width: 10px;
+            height: 10px;
+            fill: currentColor;
+            stroke: none;
+        }
+
+        /* 右侧 2x2 功能应用矩阵（上下两排 + 中间爱心细条） */
+        .f2d-apps-grid {
+            flex: 0.92;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 7px;
+        }
+        .f2d-apps-row {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+        .f2d-heart-divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 2px 4px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .f2d-heart-line {
+            flex: 1;
+            height: 1px;
+            background: rgba(26, 26, 26, 0.12);
+        }
+        .f2d-heart-icons {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--ink-muted);
+        }
+        .f2d-heart-icons svg {
+            width: 10px;
+            height: 10px;
+            stroke: currentColor;
+            stroke-width: 1.5;
+            fill: none;
+            transition: transform 0.2s ease, fill 0.2s ease, color 0.2s ease;
+        }
+        .f2d-heart-icons svg.mid {
+            width: 12px;
+            height: 12px;
+        }
+        .f2d-heart-divider.is-filled .f2d-heart-icons {
+            color: #b56565;
+        }
+        .f2d-heart-divider.is-filled .f2d-heart-icons svg {
+            fill: currentColor;
+        }
+        .f2d-heart-divider:active .f2d-heart-icons svg {
+            transform: scale(1.18);
+        }
+
+        /* 2. 第二排：拍立得照片小卡 + ins 文字小卡 */
+        .f2d-mid-deck {
+            display: flex;
+            gap: 11px;
+            align-items: stretch;
+        }
+        .f2d-photo-card {
+            width: 44%;
+            flex-shrink: 0;
+            padding: 8px 8px 9px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+        .f2d-photo-frame {
+            width: 100%;
+            aspect-ratio: 4 / 5;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px dashed rgba(0, 0, 0, 0.12);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+        }
+        .f2d-photo-frame img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+        .f2d-photo-frame.has-img {
+            border-style: solid;
+            border-color: rgba(255, 255, 255, 0.55);
+        }
+        .f2d-photo-frame.has-img img { display: block; }
+        .f2d-photo-frame.has-img .f2d-empty-hint { display: none; }
+        .f2d-empty-hint {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: var(--ink-muted);
+            opacity: 0.72;
+        }
+        .f2d-empty-hint svg {
+            width: 15px;
+            height: 15px;
+            stroke: currentColor;
+            stroke-width: 1.3;
+            fill: none;
+        }
+        .f2d-empty-hint span {
+            font-family: var(--font-typewriter);
+            font-size: 6.5px;
+            letter-spacing: 0.6px;
+        }
+        .f2d-photo-caption-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 4px;
+            padding: 0 2px;
+        }
+        .f2d-photo-caption {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            color: var(--ink);
+            outline: none;
+            min-width: 0;
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* ins 拾句文字小卡 */
+        .f2d-quote-card {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .f2d-quote-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 6px;
+            border-bottom: 1px dashed rgba(0, 0, 0, 0.08);
+        }
+        .f2d-mood-pill {
+            font-family: var(--font-typewriter);
+            font-size: 6.8px;
+            padding: 2px 7px;
+            border-radius: 10px;
+            border: 1px solid rgba(26, 26, 26, 0.14);
+            background: rgba(255, 255, 255, 0.42);
+            color: var(--ink);
+            cursor: pointer;
+            transition: background 0.18s ease;
+        }
+        .f2d-mood-pill:hover {
+            background: rgba(255, 255, 255, 0.75);
+        }
+        .f2d-quote-title {
+            font-family: var(--font-serif);
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.35;
+            letter-spacing: 0.4px;
+            color: var(--ink);
+            outline: none;
+        }
+        .f2d-quote-body {
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+            line-height: 1.7;
+            color: var(--ink-muted);
+            outline: none;
+            flex: 1;
+            word-break: break-word;
+        }
+        .f2d-quote-foot {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 6px;
+            border-top: 1px dashed rgba(0, 0, 0, 0.08);
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            color: var(--ink-muted);
+        }
+        .f2d-quote-sign {
+            outline: none;
+            max-width: 70%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 3. 第三排：三格不对称 ins 照片墙 */
+        .f2d-wall-card {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .f2d-wall-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .f2d-wall-grid {
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            grid-template-rows: 92px 92px;
+            gap: 7px;
+        }
+        .f2d-wall-slot {
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px dashed rgba(0, 0, 0, 0.12);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+        .f2d-wall-slot:hover {
+            border-color: rgba(255, 255, 255, 0.85);
+            background: rgba(255, 255, 255, 0.28);
+        }
+        .f2d-wall-slot.is-tall {
+            grid-row: span 2;
+        }
+        .f2d-wall-slot img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+            transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .f2d-wall-slot:hover img {
+            transform: scale(1.03);
+        }
+        .f2d-wall-slot.has-img {
+            border-style: solid;
+            border-color: rgba(255, 255, 255, 0.55);
+        }
+        .f2d-wall-slot.has-img img { display: block; }
+        .f2d-wall-slot.has-img .f2d-empty-hint { display: none; }
+
+        /* 4. 第四排：极简日常仪式轻打卡条 */
+        .f2d-ritual-card {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .f2d-daily-motto {
+            font-family: var(--font-typewriter);
+            font-size: 8.2px;
+            color: var(--ink);
+            outline: none;
+            line-height: 1.5;
+        }
+        .f2d-ritual-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .f2d-ritual-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 14px;
+            border: 1px solid rgba(26, 26, 26, 0.14);
+            background: rgba(255, 255, 255, 0.36);
+            color: var(--ink-muted);
+            font-family: var(--font-sans);
+            font-size: 7.5px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .f2d-ritual-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            border: 1px solid currentColor;
+            background: transparent;
+        }
+        .f2d-ritual-chip.done {
+            background: rgba(26, 26, 26, 0.84);
+            border-color: rgba(26, 26, 26, 0.84);
+            color: #ffffff;
+        }
+        .f2d-ritual-chip.done .f2d-ritual-dot {
+            background: #ffffff;
+            border-color: #ffffff;
+        }
+
+        /* -------- 深色全局壁纸自动联动（与主页暗透磨砂一致） -------- */
+        body.is-dark-backdrop #view-features.is-2d-mode {
+            --ink: #f3f1ec;
+            --ink-muted: rgba(243, 241, 236, 0.64);
+            color: var(--ink);
+        }
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-masthead {
+            border-bottom-color: rgba(255, 255, 255, 0.14);
+        }
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-glass-card,
+        body.is-dark-backdrop #view-features.is-2d-mode .app-tile {
+            background: rgba(20, 22, 28, 0.42) !important;
+            border-color: rgba(255, 255, 255, 0.18) !important;
+        }
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-vinyl-card:hover,
+        body.is-dark-backdrop #view-features.is-2d-mode .app-tile:hover {
+            background: rgba(34, 37, 46, 0.56) !important;
+            border-color: rgba(255, 255, 255, 0.34) !important;
+        }
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-photo-frame,
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-wall-slot {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.22);
+        }
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-vinyl-foot,
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-quote-head,
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-quote-foot {
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-vinyl-play-btn,
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-mood-pill,
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-ritual-chip {
+            background: rgba(255, 255, 255, 0.10);
+            border-color: rgba(255, 255, 255, 0.24);
+            color: var(--ink);
+        }
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-ritual-chip.done {
+            background: rgba(243, 241, 236, 0.90);
+            border-color: rgba(243, 241, 236, 0.90);
+            color: #161618;
+        }
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-ritual-chip.done .f2d-ritual-dot {
+            background: #161618;
+            border-color: #161618;
+        }
+        /* ================= 主页 & 个人中心底部 ins 极简磨砂美化组件 ================= */
+        /* 1. 主页底部：月历小卡 + 方形留影小卡 + 状态贴条 */
+        .home-extra-deck {
+            margin-top: 14px;
+            display: flex;
+            gap: 11px;
+            align-items: stretch;
+            width: 100%;
+        }
+        .home-mini-cal {
+            flex: 1.08;
+            background: rgba(255, 255, 255, 0.30);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            border: 1px solid rgba(255, 255, 255, 0.62);
+            border-radius: 12px;
+            padding: 10px 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-sizing: border-box;
+        }
+        .home-cal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            padding-bottom: 5px;
+            border-bottom: 1px dashed rgba(0, 0, 0, 0.08);
+        }
+        .home-cal-month {
+            font-family: var(--font-serif);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            color: var(--ink);
+        }
+        .home-cal-year {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            color: var(--ink-muted);
+        }
+        .home-cal-weekdays,
+        .home-cal-days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+            gap: 2px 0;
+        }
+        .home-cal-weekdays span {
+            font-family: var(--font-typewriter);
+            font-size: 6.2px;
+            color: var(--ink-muted);
+            opacity: 0.72;
+        }
+        .home-cal-day {
+            font-family: var(--font-typewriter);
+            font-size: 7.5px;
+            height: 17px;
+            line-height: 17px;
+            color: var(--ink);
+            border-radius: 50%;
+            margin: 0 auto;
+            width: 17px;
+        }
+        .home-cal-day.is-today {
+            background: rgba(26, 26, 26, 0.85);
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        .home-polaroid-mini {
+            flex: 0.92;
+            background: rgba(255, 255, 255, 0.30);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            border: 1px solid rgba(255, 255, 255, 0.62);
+            border-radius: 12px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 6px;
+            box-sizing: border-box;
+        }
+        .home-mini-frame {
+            width: 100%;
+            flex: 1;
+            min-height: 112px;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px dashed rgba(0, 0, 0, 0.12);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            cursor: pointer;
+        }
+        .home-mini-frame.has-img {
+            border-style: solid;
+            border-color: rgba(255, 255, 255, 0.55);
+        }
+        .home-mini-frame img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+        .home-mini-frame.has-img img { display: block; }
+        .home-mini-frame.has-img .f2d-empty-hint { display: none; }
+
+        /* 主页底部纤细状态贴条 */
+        .home-status-strip {
+            margin-top: 11px;
+            background: rgba(255, 255, 255, 0.30);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            border: 1px solid rgba(255, 255, 255, 0.62);
+            border-radius: 22px;
+            padding: 7px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-sizing: border-box;
+        }
+        .home-status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--ink);
+            opacity: 0.65;
+            flex-shrink: 0;
+        }
+        .home-status-pill {
+            font-family: var(--font-sans);
+            font-size: 7.5px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid rgba(26, 26, 26, 0.16);
+            background: rgba(255, 255, 255, 0.45);
+            color: var(--ink);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .home-status-text {
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+            color: var(--ink-muted);
+            outline: none;
+            flex: 1;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 2. 个人中心底部：三格胶片照片条 + 极简风物小签卡 */
+        .profile-film-card,
+        .profile-curated-card {
+            background: rgba(255, 255, 255, 0.30);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            border: 1px solid rgba(255, 255, 255, 0.62);
+            border-radius: 12px;
+            padding: 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            box-sizing: border-box;
+        }
+        .profile-film-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+        }
+        .profile-film-slot {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px dashed rgba(0, 0, 0, 0.12);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .profile-film-slot.has-img {
+            border-style: solid;
+            border-color: rgba(255, 255, 255, 0.55);
+        }
+        .profile-film-slot img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+        .profile-film-slot.has-img img { display: block; }
+        .profile-film-slot.has-img .f2d-empty-hint { display: none; }
+
+        .profile-curated-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 5px 2px;
+            border-bottom: 1px dashed rgba(0, 0, 0, 0.08);
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+        }
+        .profile-curated-row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+        .profile-curated-key {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            color: var(--ink-muted);
+            flex-shrink: 0;
+        }
+        .profile-curated-key svg {
+            width: 10px;
+            height: 10px;
+            stroke: currentColor;
+            stroke-width: 1.5;
+            fill: none;
+        }
+        .profile-curated-val {
+            color: var(--ink);
+            outline: none;
+            text-align: right;
+            flex: 1;
+            min-width: 0;
+        }
+
+        /* 深色全局壁纸自动适配（爱心分隔条 + 主页/个人中心新增组件） */
+        body.is-dark-backdrop #view-features.is-2d-mode .f2d-heart-line {
+            background: rgba(255, 255, 255, 0.18);
+        }
+        body.is-dark-backdrop #view-home .home-mini-cal,
+        body.is-dark-backdrop #view-home .home-polaroid-mini,
+        body.is-dark-backdrop #view-home .home-status-strip,
+        body.is-dark-backdrop #view-profile .profile-film-card,
+        body.is-dark-backdrop #view-profile .profile-curated-card {
+            background: rgba(20, 22, 28, 0.42) !important;
+            border-color: rgba(255, 255, 255, 0.18) !important;
+        }
+        body.is-dark-backdrop #view-home .home-cal-head,
+        body.is-dark-backdrop #view-profile .profile-curated-row {
+            border-bottom-color: rgba(255, 255, 255, 0.14);
+        }
+        body.is-dark-backdrop #view-home .home-cal-day.is-today {
+            background: rgba(243, 241, 236, 0.90);
+            color: #161618;
+        }
+        body.is-dark-backdrop #view-home .home-mini-frame,
+        body.is-dark-backdrop #view-profile .profile-film-slot {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.22);
+        }
+        body.is-dark-backdrop #view-home .home-status-pill {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.24);
+            color: var(--ink);
+        }
+        /* ================= 讯息名册 · 固定顶栏与功能选项卡 + 列表独立滚动 ================= */
+        #view-messages.active {
+            display: flex;
+            flex-direction: column;
+            height: calc(100dvh - 99px);
+            min-height: 0;
+            padding-bottom: 0 !important;
+            overflow: hidden !important;
+            box-sizing: border-box;
+        }
+        #view-messages .msg-top-bar,
+        #view-messages .msg-subnav-dock {
+            flex-shrink: 0;
+        }
+
+        /* 1. 角色卡区（画卡保持垂直居中，名录列表独立上下滚动） */
+        #pane-operatives-stage {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+        }
+        #pane-operatives-stage::-webkit-scrollbar {
+            display: none;
+        }
+        #operatives-gallery-view {
+            flex: 1 0 auto;
+            min-height: 100%;
+            margin: 0;
+        }
+        #operatives-list-view {
+            flex-shrink: 0;
+        }
+        #operatives-list-view > * {
+            flex-shrink: 0;
+        }
+
+        /* 2. 分组区 & 3. 群聊区（顶部操作栏固定，仅下方卡片列表独立滚动） */
+        #pane-sectors-stage.active,
+        #pane-conclaves-stage.active {
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            padding-bottom: 0;
+        }
+        #pane-sectors-stage .sector-ctrl-bar,
+        #pane-conclaves-stage .sector-ctrl-bar {
+            flex-shrink: 0;
+        }
+        #sector-items-host,
+        #conclave-list-host {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 18px;
+        }
+        #sector-items-host::-webkit-scrollbar,
+        #conclave-list-host::-webkit-scrollbar {
+            display: none;
+        }
+        #sector-items-host > *,
+        #conclave-list-host > * {
+            flex-shrink: 0;
+        }
     </style>
 </head>
 <body>
@@ -13980,6 +14914,42 @@
                         </div>
                     </div>
                 </div>
+                <!-- 主页底部美化扩展：极简月历 + 方形留影小卡 -->
+                <div class="home-extra-deck">
+                    <!-- 极简 ins 月历小卡 -->
+                    <div class="home-mini-cal">
+                        <div class="home-cal-head">
+                            <span class="home-cal-month" id="home-cal-month">MAY</span>
+                            <span class="home-cal-year" id="home-cal-year">2025 // CAL</span>
+                        </div>
+                        <div class="home-cal-weekdays">
+                            <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+                        </div>
+                        <div class="home-cal-days" id="home-cal-days"></div>
+                    </div>
+
+                    <!-- 方形留影小卡 -->
+                    <div class="home-polaroid-mini">
+                        <div class="home-mini-frame" id="extra-slot-home_photo" onclick="triggerExtraWidgetImgPick('home_photo')">
+                            <div class="f2d-empty-hint">
+                                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                <span>SNAPSHOT</span>
+                            </div>
+                            <img id="extra-img-home_photo" src="" alt="">
+                        </div>
+                        <div class="f2d-photo-caption-row">
+                            <span class="f2d-photo-caption" id="extra-txt-homePhotoCap" contenteditable="true" spellcheck="false" oninput="saveExtraWidgetText('homePhotoCap', this.innerText)">一隅小景</span>
+                            <span class="f2d-mini-tag">♥</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 主页底部纤细状态贴条 -->
+                <div class="home-status-strip">
+                    <span class="home-status-dot"></span>
+                    <button type="button" class="home-status-pill" id="home-status-pill" onclick="cycleHomeStatusPill()">惬意放空</button>
+                    <span class="home-status-text" id="extra-txt-homeStatus" contenteditable="true" spellcheck="false" oninput="saveExtraWidgetText('homeStatus', this.innerText)">此刻清风正好，适合听歌与小憩。</span>
+                </div>
             </section>
 
             <!-- 2. 全局独立纯净世界书页面 (SillyTavern酒馆级结构 · 含卷册目录) -->
@@ -14150,6 +15120,185 @@
 
                 <!-- 落地灯三态环境光切换提示 -->
                 <div class="chamber-light-toast" id="chamber-light-toast">灯境 // 暖色光</div>
+                <!-- 2D ins 风格磨砂组件画板（关闭 3D 房间时自动呈现） -->
+                <div id="features-2d-board">
+                    <input type="file" id="f2d-img-picker" accept="image/*" style="display:none;" onchange="handleF2dImageSelected(event)">
+
+                    <!-- 顶栏极简刊头 -->
+                    <div class="f2d-masthead">
+                        <span class="f2d-masthead-title">ATELIER // 雅室组件</span>
+                        <span class="f2d-masthead-date" id="f2d-date-stamp">ARCHIVE · TODAY</span>
+                    </div>
+
+                    <!-- 1. 上排：黑胶唱片音乐入口 + 2x2 功能应用矩阵 -->
+                    <div class="f2d-top-deck">
+                        <!-- 黑胶唱片入口（点击整卡进入清响音乐厅，右下小键快捷播停） -->
+                        <div class="f2d-glass-card f2d-vinyl-card" id="f2d-vinyl-card" onclick="openAcousticsChamber()">
+                            <div class="f2d-vinyl-top">
+                                <span class="f2d-mini-tag">ACOUSTICS // 唱片</span>
+                                <span class="f2d-mini-tag">OPEN ↗</span>
+                            </div>
+
+                            <div class="f2d-vinyl-stage">
+                                <div class="f2d-vinyl-disc">
+                                    <div class="f2d-vinyl-label" id="f2d-vinyl-label">
+                                        <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                                        <img id="f2d-vinyl-cover" src="" alt="">
+                                    </div>
+                                    <span class="f2d-vinyl-spindle"></span>
+                                </div>
+                                <!-- 极简线条唱臂 -->
+                                <svg class="f2d-tonearm" viewBox="0 0 28 60">
+                                    <circle cx="19" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.65"/>
+                                    <path d="M19 12 L17 42 L10 51" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+                                    <rect x="7" y="49" width="5" height="7" rx="1" transform="rotate(28 9.5 52.5)" fill="currentColor" opacity="0.78"/>
+                                </svg>
+                            </div>
+
+                            <div class="f2d-vinyl-foot">
+                                <div class="f2d-vinyl-meta">
+                                    <span class="f2d-vinyl-title" id="f2d-vinyl-title">清响 // 轻触启音</span>
+                                    <span class="f2d-vinyl-artist" id="f2d-vinyl-artist">点击唱片进入音乐厅</span>
+                                </div>
+                                <button type="button" class="f2d-vinyl-play-btn" onclick="event.stopPropagation(); toggleAcousticsPlay();" title="播放 / 暂停">
+                                    <svg id="f2d-vinyl-play-icon" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 2x2 功能应用按钮矩阵（中间点缀极简小爱心分隔） -->
+                        <div class="f2d-apps-grid">
+                            <div class="f2d-apps-row">
+                                <!-- 1. 阅微 // 阅读 -->
+                                <div class="app-tile" onclick="open2DFeatureApp('reading')">
+                                    <div class="app-tile-icon">
+                                        <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                                    </div>
+                                    <span class="app-tile-label">阅微</span>
+                                </div>
+
+                                <!-- 2. 清谈 // 论坛 -->
+                                <div class="app-tile" onclick="open2DFeatureApp('forum')">
+                                    <div class="app-tile-icon">
+                                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                                    </div>
+                                    <span class="app-tile-label">清谈</span>
+                                </div>
+                            </div>
+
+                            <!-- 中间极简三颗小爱心（轻触可切换点亮） -->
+                            <div class="f2d-heart-divider" id="f2d-heart-divider" onclick="toggleF2dHeartAccent()" title="轻触点亮小爱心">
+                                <span class="f2d-heart-line"></span>
+                                <div class="f2d-heart-icons">
+                                    <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                                    <svg class="mid" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                                    <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                                </div>
+                                <span class="f2d-heart-line"></span>
+                            </div>
+
+                            <div class="f2d-apps-row">
+                                <!-- 3. 连理 // 情侣空间 -->
+                                <div class="app-tile" onclick="open2DFeatureApp('space')">
+                                    <div class="app-tile-icon">
+                                        <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                                    </div>
+                                    <span class="app-tile-label">连理</span>
+                                </div>
+
+                                <!-- 4. 留白 // 待定 -->
+                                <div class="app-tile pending" onclick="open2DFeatureApp('pending')">
+                                    <div class="app-tile-icon">
+                                        <svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>
+                                    </div>
+                                    <span class="app-tile-label">留白</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. 中排：拍立得照片小卡 + ins 拾句文字小卡 -->
+                    <div class="f2d-mid-deck">
+                        <!-- 照片小卡 -->
+                        <div class="f2d-glass-card f2d-photo-card">
+                            <div class="f2d-photo-frame" id="f2d-slot-photo_card" onclick="triggerF2dPhotoPick('photo_card')">
+                                <span class="gallery-corner tl"></span>
+                                <span class="gallery-corner tr"></span>
+                                <span class="gallery-corner bl"></span>
+                                <span class="gallery-corner br"></span>
+                                <div class="f2d-empty-hint">
+                                    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                    <span>PHOTO CARD</span>
+                                </div>
+                                <img id="f2d-img-photo_card" src="" alt="">
+                            </div>
+                            <div class="f2d-photo-caption-row">
+                                <span class="f2d-photo-caption" id="f2d-photo-caption" contenteditable="true" spellcheck="false" oninput="saveF2dText('photoCaption', this.innerText)">风月留影</span>
+                                <span class="f2d-mini-tag">01</span>
+                            </div>
+                        </div>
+
+                        <!-- ins 文字小卡 -->
+                        <div class="f2d-glass-card f2d-quote-card">
+                            <div class="f2d-quote-head">
+                                <span class="f2d-mini-tag">NOTE // 拾句</span>
+                                <button type="button" class="f2d-mood-pill" id="f2d-mood-pill" onclick="cycleF2dMoodTag()">晴朗 · CLEAR</button>
+                            </div>
+                            <div class="f2d-quote-title" id="f2d-note-title" contenteditable="true" spellcheck="false" oninput="saveF2dText('noteTitle', this.innerText)">此刻光景</div>
+                            <div class="f2d-quote-body" id="f2d-note-body" contenteditable="true" spellcheck="false" oninput="saveF2dText('noteBody', this.innerText)">把喜欢的小事收进抽屉，日子慢慢过，风会替你把烦恼吹散。</div>
+                            <div class="f2d-quote-foot">
+                                <span class="f2d-quote-sign" id="f2d-note-sign" contenteditable="true" spellcheck="false" oninput="saveF2dText('noteSign', this.innerText)">— 记于今日</span>
+                                <span>EDIT</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. 下排：三格不对称 ins 照片墙 -->
+                    <div class="f2d-glass-card f2d-wall-card">
+                        <div class="f2d-wall-head">
+                            <span class="f2d-mini-tag">GALLERY WALL // 寸景照片墙</span>
+                            <span class="f2d-mini-tag">TAP TO FRAME ↗</span>
+                        </div>
+                        <div class="f2d-wall-grid">
+                            <div class="f2d-wall-slot is-tall" id="f2d-slot-wall_1" onclick="triggerF2dPhotoPick('wall_1')">
+                                <div class="f2d-empty-hint">
+                                    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                    <span>01</span>
+                                </div>
+                                <img id="f2d-img-wall_1" src="" alt="">
+                            </div>
+                            <div class="f2d-wall-slot" id="f2d-slot-wall_2" onclick="triggerF2dPhotoPick('wall_2')">
+                                <div class="f2d-empty-hint">
+                                    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                    <span>02</span>
+                                </div>
+                                <img id="f2d-img-wall_2" src="" alt="">
+                            </div>
+                            <div class="f2d-wall-slot" id="f2d-slot-wall_3" onclick="triggerF2dPhotoPick('wall_3')">
+                                <div class="f2d-empty-hint">
+                                    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                    <span>03</span>
+                                </div>
+                                <img id="f2d-img-wall_3" src="" alt="">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4. 底部：极简日常仪式轻打卡卡 -->
+                    <div class="f2d-glass-card f2d-ritual-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span class="f2d-mini-tag">DAILY RITUAL // 今日小事</span>
+                            <span class="f2d-mini-tag" id="f2d-ritual-progress">0 / 4</span>
+                        </div>
+                        <div class="f2d-daily-motto" id="f2d-daily-motto" contenteditable="true" spellcheck="false" oninput="saveF2dText('dailyMotto', this.innerText)">记得喝水，早些歇息，今天也要松弛自在。</div>
+                        <div class="f2d-ritual-row" id="f2d-ritual-row">
+                            <button type="button" class="f2d-ritual-chip" data-ritual="water" onclick="toggleF2dRitual('water')"><span class="f2d-ritual-dot"></span><span>记得喝水</span></button>
+                            <button type="button" class="f2d-ritual-chip" data-ritual="music" onclick="toggleF2dRitual('music')"><span class="f2d-ritual-dot"></span><span>听一首歌</span></button>
+                            <button type="button" class="f2d-ritual-chip" data-ritual="read" onclick="toggleF2dRitual('read')"><span class="f2d-ritual-dot"></span><span>翻几页书</span></button>
+                            <button type="button" class="f2d-ritual-chip" data-ritual="rest" onclick="toggleF2dRitual('rest')"><span class="f2d-ritual-dot"></span><span>放空片刻</span></button>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <!-- 4. 识海拾遗 (记忆库) -->
@@ -14282,6 +15431,65 @@
                     </div>
 
                 </div>
+                <!-- 3. 个人中心底部美化：三格胶片照片条 -->
+                <div class="profile-film-card">
+                    <div class="f2d-wall-head">
+                        <span class="f2d-mini-tag">FILM STRIP // 随拍胶片</span>
+                        <span class="f2d-mini-tag" id="extra-txt-filmTag" contenteditable="true" spellcheck="false" oninput="saveExtraWidgetText('filmTag', this.innerText)">35MM · ARCHIVE</span>
+                    </div>
+                    <div class="profile-film-grid">
+                        <div class="profile-film-slot" id="extra-slot-prof_film_1" onclick="triggerExtraWidgetImgPick('prof_film_1')">
+                            <div class="f2d-empty-hint">
+                                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                <span>01</span>
+                            </div>
+                            <img id="extra-img-prof_film_1" src="" alt="">
+                        </div>
+                        <div class="profile-film-slot" id="extra-slot-prof_film_2" onclick="triggerExtraWidgetImgPick('prof_film_2')">
+                            <div class="f2d-empty-hint">
+                                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                <span>02</span>
+                            </div>
+                            <img id="extra-img-prof_film_2" src="" alt="">
+                        </div>
+                        <div class="profile-film-slot" id="extra-slot-prof_film_3" onclick="triggerExtraWidgetImgPick('prof_film_3')">
+                            <div class="f2d-empty-hint">
+                                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                <span>03</span>
+                            </div>
+                            <img id="extra-img-prof_film_3" src="" alt="">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. 个人中心底部美化：极简风物小签卡 -->
+                <div class="profile-curated-card">
+                    <div class="f2d-wall-head">
+                        <span class="f2d-mini-tag">CURATED // 个人风物签</span>
+                        <span class="f2d-mini-tag">EDITABLE</span>
+                    </div>
+                    <div class="profile-curated-row">
+                        <span class="profile-curated-key">
+                            <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                            <span>偏爱</span>
+                        </span>
+                        <span class="profile-curated-val" id="extra-txt-profFav" contenteditable="true" spellcheck="false" oninput="saveExtraWidgetText('profFav', this.innerText)">微风 · 冰饮 · 留白</span>
+                    </div>
+                    <div class="profile-curated-row">
+                        <span class="profile-curated-key">
+                            <svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>
+                            <span>心境</span>
+                        </span>
+                        <span class="profile-curated-val" id="extra-txt-profMood" contenteditable="true" spellcheck="false" oninput="saveExtraWidgetText('profMood', this.innerText)">山色空蒙，自在随心</span>
+                    </div>
+                    <div class="profile-curated-row">
+                        <span class="profile-curated-key">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+                            <span>小愿</span>
+                        </span>
+                        <span class="profile-curated-val" id="extra-txt-profWish" contenteditable="true" spellcheck="false" oninput="saveExtraWidgetText('profWish', this.innerText)">日日清欢，万事顺遂</span>
+                    </div>
+                </div>
 
             </div>
         </section>
@@ -14361,6 +15569,14 @@
                             <div id="cfg-fullscreen-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px; line-height:1.45;">开启后隐藏浏览器导航栏（亦可「添加到主屏幕」永久满屏）</div>
                         </div>
                         <div class="minimal-switch" id="cfg-fullscreen-switch" onclick="toggleAppFullscreenMode()"></div>
+                    </div>
+                    <!-- 3D 沉浸夜室开关 -->
+                    <div style="margin-top:4px; padding-top:10px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                        <div>
+                            <div class="setting-section-title">3D CHAMBER / 3D 沉浸夜室</div>
+                            <div id="cfg-3d-room-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px; line-height:1.45;">已开启 · 功能页展示 3D 星空夜室；关闭后切换为 ins 磨砂组件页</div>
+                        </div>
+                        <div class="minimal-switch active" id="cfg-3d-room-switch" onclick="toggle3DRoomMode()"></div>
                     </div>
                 </div>
 
@@ -19365,8 +20581,8 @@
                 if (panelId === 'view-messages') {
                     triggerReticleLockOn();
                 }
-                // 踏入功能视界时，瞬间唤启全屏 3D WebGL 引擎
-                if (panelId === 'view-features') {
+                // 踏入功能视界时，仅在开启 3D 房间状态下唤启全屏 3D WebGL 引擎
+                if (panelId === 'view-features' && !target.classList.contains('is-2d-mode')) {
                     initWebGLChamber();
                     updateCameraViewportConfig();
                     lastFrameElapsed = clock3D.getElapsedTime();
@@ -26827,7 +28043,7 @@ ${stickerGuidance}
             function animateLoop() {
                 requestAnimationFrame(animateLoop);
                 const featureView = document.getElementById('view-features');
-                if (!featureView || !featureView.classList.contains('active') || document.hidden) return;
+                if (!featureView || !featureView.classList.contains('active') || featureView.classList.contains('is-2d-mode') || document.hidden) return;
                 // 若上方已打开全屏子空间（阅微/清谈/清响/单聊/群聊/线下剧情/通话），立即休眠 3D 渲染防发烫
                 const overlayIds = [
                     'view-reading', 'yw-reader-view', 'view-forum', 'view-acoustics',
@@ -44777,8 +45993,9 @@ ${lengthRule}
             document.body.classList.toggle('is-dark-backdrop', Boolean(isPageDark));
             const dock = document.querySelector('.bottom-line-dock');
             if (dock) {
-                const featuresActive = document.getElementById('view-features')?.classList.contains('active');
-                dock.classList.toggle('is-dark-dock', Boolean(featuresActive || isDockDark));
+                const featEl = document.getElementById('view-features');
+                const features3DActive = Boolean(featEl?.classList.contains('active') && !featEl.classList.contains('is-2d-mode'));
+                dock.classList.toggle('is-dark-dock', Boolean(features3DActive || isDockDark));
             }
         }
 
@@ -48780,7 +49997,8 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             if (customBackdropState === null || syncingGuard) return;
             const { hasCustom, isDarkPresetGrad } = detectLiveBackdropType();
 
-            const featuresActive = document.getElementById('view-features')?.classList.contains('active');
+            const featNode = document.getElementById('view-features');
+            const featuresActive = Boolean(featNode?.classList.contains('active') && !featNode.classList.contains('is-2d-mode'));
             const dock = document.querySelector('.bottom-line-dock');
 
             if (hasCustom) {
@@ -52870,6 +54088,493 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
         }
 
         hydrateAndBootSplashVoice();
+    })();
+    </script>
+    <!-- ================= 见素 · 3D 房间开关 & 2D ins 磨砂组件交互引擎 ================= -->
+    <script>
+    (function install3DRoomToggleAndWidgets() {
+        const ROOM_3D_LS_KEY = 'dossier_3d_room_enabled';
+        const F2D_TEXTS_LS_KEY = 'dossier_f2d_texts';
+        const F2D_RITUALS_LS_KEY = 'dossier_f2d_rituals';
+        const F2D_MOOD_LS_KEY = 'dossier_f2d_mood_idx';
+        const F2D_IMG_SLOTS = ['photo_card', 'wall_1', 'wall_2', 'wall_3'];
+        const MOOD_PRESETS = [
+            '晴朗 · CLEAR',
+            '微风 · BREEZE',
+            '小雨 · RAIN',
+            '晚风 · DUSK',
+            '安眠 · NIGHT'
+        ];
+
+        let pendingImgSlot = null;
+        let moodIndex = 0;
+        let ritualState = {};
+
+        function is3DRoomEnabled() {
+            try {
+                return localStorage.getItem(ROOM_3D_LS_KEY) !== '0';
+            } catch (e) {
+                return true;
+            }
+        }
+
+        function sync3DRoomSwitchUI() {
+            const on = is3DRoomEnabled();
+            const sw = document.getElementById('cfg-3d-room-switch');
+            const tip = document.getElementById('cfg-3d-room-tip');
+            if (sw) sw.classList.toggle('active', on);
+            if (tip) {
+                tip.innerText = on
+                    ? '已开启 · 功能页展示 3D 星空夜室；关闭后切换为 ins 磨砂组件页'
+                    : '已关闭 · 功能页已切换为 ins 磨砂组件页，与主页风格统一';
+            }
+        }
+
+        function apply3DRoomMode(enabled) {
+            const view = document.getElementById('view-features');
+            if (view) {
+                view.classList.toggle('is-2d-mode', !enabled);
+                if (enabled && view.classList.contains('active') && typeof initWebGLChamber === 'function') {
+                    initWebGLChamber();
+                    if (typeof updateCameraViewportConfig === 'function') updateCameraViewportConfig();
+                }
+            }
+
+            // 同步底部导航栏深浅样式
+            const dock = document.querySelector('.bottom-line-dock');
+            if (dock && view && view.classList.contains('active')) {
+                const isDarkPage = document.body.classList.contains('is-dark-backdrop');
+                dock.classList.toggle('is-dark-dock', Boolean(enabled || isDarkPage));
+            }
+            sync3DRoomSwitchUI();
+            if (!enabled) syncF2dVinylWidget();
+        }
+
+        window.toggle3DRoomMode = async function() {
+            const nextOn = !is3DRoomEnabled();
+            const val = nextOn ? '1' : '0';
+            try { localStorage.setItem(ROOM_3D_LS_KEY, val); } catch (e) {}
+            if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                await DossierDB.save(ROOM_3D_LS_KEY, val);
+            }
+            apply3DRoomMode(nextOn);
+        };
+
+        // 2D 功能页应用按钮入口
+        window.open2DFeatureApp = function(type) {
+            if (type === 'reading') {
+                if (typeof openYueweiReadingHub === 'function') openYueweiReadingHub();
+                return;
+            }
+            if (type === 'forum') {
+                if (typeof openQingtanForum === 'function') openQingtanForum();
+                return;
+            }
+            const alerts = {
+                space: '「连理 // SPACE」\n同心结印，两情脉脉。',
+                pending: '「留白 // PENDING」\n万象更新，待赋新章。'
+            };
+            alert(alerts[type] || '该功能正在筹备中...');
+        };
+
+        // 实时同步黑胶唱片小卡状态（曲名、歌手、封面、旋转与播停图标）
+        window.syncF2dVinylWidget = function() {
+            const card = document.getElementById('f2d-vinyl-card');
+            if (!card || typeof acousticsState === 'undefined') return;
+
+            const playing = Boolean(acousticsState.isPlaying);
+            card.classList.toggle('is-playing', playing);
+
+            const track = acousticsState.tracks && acousticsState.tracks[acousticsState.currentIndex];
+            const titleEl = document.getElementById('f2d-vinyl-title');
+            const artistEl = document.getElementById('f2d-vinyl-artist');
+            const labelBox = document.getElementById('f2d-vinyl-label');
+            const coverImg = document.getElementById('f2d-vinyl-cover');
+            const playIcon = document.getElementById('f2d-vinyl-play-icon');
+
+            if (track) {
+                if (titleEl) titleEl.innerText = track.name || '未命名曲目';
+                if (artistEl) artistEl.innerText = track.artist || '清响乐谱';
+                if (labelBox && coverImg) {
+                    if (track.cover) {
+                        coverImg.src = track.cover;
+                        labelBox.classList.add('has-img');
+                    } else {
+                        coverImg.src = '';
+                        labelBox.classList.remove('has-img');
+                    }
+                }
+            } else {
+                if (titleEl) titleEl.innerText = '清响 // 轻触启音';
+                if (artistEl) artistEl.innerText = '点击唱片进入音乐厅';
+                if (labelBox && coverImg) {
+                    coverImg.src = '';
+                    labelBox.classList.remove('has-img');
+                }
+            }
+
+            if (playIcon) {
+                playIcon.innerHTML = playing
+                    ? '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'
+                    : '<polygon points="7 4 20 12 7 20 7 4"/>';
+            }
+        };
+
+        // 挂钩音乐播放状态，确保唱片小卡与清响音乐厅 100% 实时联动
+        if (typeof setAcousticsPlayingState === 'function' && !setAcousticsPlayingState.__withF2dSync) {
+            const _prevSetAcPlay = setAcousticsPlayingState;
+            setAcousticsPlayingState = function(...args) {
+                const res = _prevSetAcPlay.apply(this, args);
+                syncF2dVinylWidget();
+                return res;
+            };
+            setAcousticsPlayingState.__withF2dSync = true;
+        }
+        if (typeof playAcousticsTrackAt === 'function' && !playAcousticsTrackAt.__withF2dSync) {
+            const _prevPlayTrack = playAcousticsTrackAt;
+            playAcousticsTrackAt = async function(...args) {
+                const res = await _prevPlayTrack.apply(this, args);
+                syncF2dVinylWidget();
+                return res;
+            };
+            playAcousticsTrackAt.__withF2dSync = true;
+        }
+
+        // 照片小卡 & 三格照片墙图片上传与持久化
+        window.triggerF2dPhotoPick = function(slotKey) {
+            pendingImgSlot = slotKey;
+            const picker = document.getElementById('f2d-img-picker');
+            if (picker) picker.click();
+        };
+
+        function renderF2dPhotoSlot(slotKey, dataUrl) {
+            const box = document.getElementById(`f2d-slot-${slotKey}`);
+            const img = document.getElementById(`f2d-img-${slotKey}`);
+            if (!box || !img) return;
+            if (dataUrl) {
+                img.src = dataUrl;
+                box.classList.add('has-img');
+            } else {
+                img.src = '';
+                box.classList.remove('has-img');
+            }
+        }
+
+        window.handleF2dImageSelected = async function(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file || !pendingImgSlot) return;
+            const slotKey = pendingImgSlot;
+            pendingImgSlot = null;
+
+            try {
+                let dataUrl = '';
+                if (typeof compressImageToJpeg === 'function') {
+                    dataUrl = await compressImageToJpeg(file, 1080, 0.86);
+                } else {
+                    dataUrl = await new Promise((resolve, reject) => {
+                        const fr = new FileReader();
+                        fr.onload = ev => resolve(ev.target.result);
+                        fr.onerror = reject;
+                        fr.readAsDataURL(file);
+                    });
+                }
+                renderF2dPhotoSlot(slotKey, dataUrl);
+                if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                    await DossierDB.save(`dossier_f2d_img_${slotKey}`, dataUrl);
+                }
+            } catch (err) {
+                alert('图片载入受阻：' + err.message);
+            }
+        };
+
+        // 文本小卡、照片题签、日常标语持久化
+        let cachedTexts = {};
+        try {
+            cachedTexts = JSON.parse(localStorage.getItem(F2D_TEXTS_LS_KEY) || '{}') || {};
+        } catch (e) { cachedTexts = {}; }
+
+        window.saveF2dText = function(fieldKey, val) {
+            cachedTexts[fieldKey] = val;
+            try { localStorage.setItem(F2D_TEXTS_LS_KEY, JSON.stringify(cachedTexts)); } catch (e) {}
+            if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                DossierDB.save(F2D_TEXTS_LS_KEY, cachedTexts);
+            }
+        };
+
+        function applyF2dTextsToDOM() {
+            const map = {
+                photoCaption: 'f2d-photo-caption',
+                noteTitle: 'f2d-note-title',
+                noteBody: 'f2d-note-body',
+                noteSign: 'f2d-note-sign',
+                dailyMotto: 'f2d-daily-motto'
+            };
+            Object.entries(map).forEach(([k, id]) => {
+                const el = document.getElementById(id);
+                if (el && typeof cachedTexts[k] === 'string') {
+                    el.innerText = cachedTexts[k];
+                }
+            });
+        }
+
+        // 心绪/天气胶囊切换
+        window.cycleF2dMoodTag = function() {
+            moodIndex = (moodIndex + 1) % MOOD_PRESETS.length;
+            const pill = document.getElementById('f2d-mood-pill');
+            if (pill) pill.innerText = MOOD_PRESETS[moodIndex];
+            try { localStorage.setItem(F2D_MOOD_LS_KEY, String(moodIndex)); } catch (e) {}
+        };
+
+        // 日常轻打卡状态
+        function renderF2dRituals() {
+            const chips = document.querySelectorAll('#f2d-ritual-row .f2d-ritual-chip');
+            let doneCount = 0;
+            chips.forEach(chip => {
+                const k = chip.getAttribute('data-ritual');
+                const isDone = Boolean(ritualState[k]);
+                chip.classList.toggle('done', isDone);
+                if (isDone) doneCount++;
+            });
+            const prog = document.getElementById('f2d-ritual-progress');
+            if (prog) prog.innerText = `${doneCount} / ${chips.length}`;
+        }
+
+        window.toggleF2dRitual = function(key) {
+            ritualState[key] = !ritualState[key];
+            try { localStorage.setItem(F2D_RITUALS_LS_KEY, JSON.stringify(ritualState)); } catch (e) {}
+            renderF2dRituals();
+        };
+
+        function updateF2dDateStamp() {
+            const el = document.getElementById('f2d-date-stamp');
+            if (!el) return;
+            const d = new Date();
+            const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            el.innerText = `${d.getFullYear()}.${mm}.${dd} · ${days[d.getDay()]}`;
+        }
+
+        // 打开「见素」时自动同步开关状态
+        if (typeof openAestheticsSubpage === 'function' && !openAestheticsSubpage.__with3DRoomSync) {
+            const _prevOpenAes = openAestheticsSubpage;
+            openAestheticsSubpage = function(...args) {
+                const res = _prevOpenAes.apply(this, args);
+                sync3DRoomSwitchUI();
+                return res;
+            };
+            openAestheticsSubpage.__with3DRoomSync = true;
+        }
+
+        // 启动水合：恢复开关、全部组件图片、文本与打卡状态
+        (async function boot3DToggleAndF2dWidgets() {
+            updateF2dDateStamp();
+            try {
+                const savedMood = parseInt(localStorage.getItem(F2D_MOOD_LS_KEY), 10);
+                if (Number.isFinite(savedMood) && savedMood >= 0 && savedMood < MOOD_PRESETS.length) {
+                    moodIndex = savedMood;
+                    const pill = document.getElementById('f2d-mood-pill');
+                    if (pill) pill.innerText = MOOD_PRESETS[moodIndex];
+                }
+                ritualState = JSON.parse(localStorage.getItem(F2D_RITUALS_LS_KEY) || '{}') || {};
+            } catch (e) {}
+
+            applyF2dTextsToDOM();
+            renderF2dRituals();
+            apply3DRoomMode(is3DRoomEnabled());
+
+            if (typeof DossierDB !== 'undefined' && DossierDB.init) {
+                await DossierDB.init();
+                try {
+                    const dbRoomVal = await DossierDB.get(ROOM_3D_LS_KEY);
+                    if ((dbRoomVal === '0' || dbRoomVal === '1') && localStorage.getItem(ROOM_3D_LS_KEY) === null) {
+                        localStorage.setItem(ROOM_3D_LS_KEY, dbRoomVal);
+                        apply3DRoomMode(dbRoomVal !== '0');
+                    }
+                    const dbTexts = await DossierDB.get(F2D_TEXTS_LS_KEY);
+                    if (dbTexts && typeof dbTexts === 'object') {
+                        cachedTexts = { ...dbTexts, ...cachedTexts };
+                        applyF2dTextsToDOM();
+                    }
+                    for (const slotKey of F2D_IMG_SLOTS) {
+                        const savedImg = await DossierDB.get(`dossier_f2d_img_${slotKey}`);
+                        if (savedImg) renderF2dPhotoSlot(slotKey, savedImg);
+                    }
+                } catch (e) {}
+            }
+            syncF2dVinylWidget();
+        })();
+    })();
+    </script>
+    <!-- ================= 主页、个人中心新增组件 & 小爱心交互引擎 ================= -->
+    <script>
+    (function installHomeAndProfileAestheticWidgets() {
+        const EXTRA_TEXTS_KEY = 'dossier_extra_widgets_texts';
+        const HOME_STATUS_IDX_KEY = 'dossier_home_status_idx';
+        const HEART_ACCENT_KEY = 'dossier_f2d_heart_filled';
+        const EXTRA_IMG_SLOTS = ['home_photo', 'prof_film_1', 'prof_film_2', 'prof_film_3'];
+        const HOME_STATUS_PRESETS = ['惬意放空', '听歌中 ♪', '今日小憩', '思绪漫游', '心情不错 ♥'];
+
+        let extraTexts = {};
+        let statusIdx = 0;
+        let pendingExtraSlot = null;
+
+        try {
+            extraTexts = JSON.parse(localStorage.getItem(EXTRA_TEXTS_KEY) || '{}') || {};
+            const sIdx = parseInt(localStorage.getItem(HOME_STATUS_IDX_KEY), 10);
+            if (Number.isFinite(sIdx) && sIdx >= 0 && sIdx < HOME_STATUS_PRESETS.length) statusIdx = sIdx;
+        } catch (e) {}
+
+        // 隐形通用图片上传器（服务主页小画框与个人中心胶片条）
+        let extraFileInput = document.getElementById('dossier-extra-widget-picker');
+        if (!extraFileInput) {
+            extraFileInput = document.createElement('input');
+            extraFileInput.type = 'file';
+            extraFileInput.accept = 'image/*';
+            extraFileInput.id = 'dossier-extra-widget-picker';
+            extraFileInput.style.display = 'none';
+            extraFileInput.addEventListener('change', async (e) => {
+                const file = e.target.files[0];
+                e.target.value = '';
+                if (!file || !pendingExtraSlot) return;
+                const slotKey = pendingExtraSlot;
+                pendingExtraSlot = null;
+
+                try {
+                    let dataUrl = '';
+                    if (typeof compressImageToJpeg === 'function') {
+                        dataUrl = await compressImageToJpeg(file, 1080, 0.86);
+                    } else {
+                        dataUrl = await new Promise((resolve, reject) => {
+                            const fr = new FileReader();
+                            fr.onload = ev => resolve(ev.target.result);
+                            fr.onerror = reject;
+                            fr.readAsDataURL(file);
+                        });
+                    }
+                    renderExtraImgSlot(slotKey, dataUrl);
+                    if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                        await DossierDB.save(`dossier_extra_img_${slotKey}`, dataUrl);
+                    }
+                } catch (err) {
+                    alert('图片载入受阻：' + err.message);
+                }
+            });
+            document.body.appendChild(extraFileInput);
+        }
+
+        function renderExtraImgSlot(slotKey, dataUrl) {
+            const box = document.getElementById(`extra-slot-${slotKey}`);
+            const img = document.getElementById(`extra-img-${slotKey}`);
+            if (!box || !img) return;
+            if (dataUrl) {
+                img.src = dataUrl;
+                box.classList.add('has-img');
+            } else {
+                img.src = '';
+                box.classList.remove('has-img');
+            }
+        }
+
+        window.triggerExtraWidgetImgPick = function(slotKey) {
+            pendingExtraSlot = slotKey;
+            extraFileInput.click();
+        };
+
+        window.saveExtraWidgetText = function(key, val) {
+            extraTexts[key] = val;
+            try { localStorage.setItem(EXTRA_TEXTS_KEY, JSON.stringify(extraTexts)); } catch (e) {}
+            if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                DossierDB.save(EXTRA_TEXTS_KEY, extraTexts);
+            }
+        };
+
+        function applyExtraTextsToDOM() {
+            const ids = ['homePhotoCap', 'homeStatus', 'filmTag', 'profFav', 'profMood', 'profWish'];
+            ids.forEach(k => {
+                const el = document.getElementById(`extra-txt-${k}`);
+                if (el && typeof extraTexts[k] === 'string') {
+                    el.innerText = extraTexts[k];
+                }
+            });
+        }
+
+        // 1. 渲染主页极简月历
+        function renderHomeMiniCalendar() {
+            const monthEl = document.getElementById('home-cal-month');
+            const yearEl = document.getElementById('home-cal-year');
+            const daysEl = document.getElementById('home-cal-days');
+            if (!daysEl) return;
+
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            const today = now.getDate();
+            const monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+            if (monthEl) monthEl.innerText = `${monthNames[month]} · ${month + 1}月`;
+            if (yearEl) yearEl.innerText = `${year} // CAL`;
+
+            const firstWeekday = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            let html = '';
+            for (let i = 0; i < firstWeekday; i++) {
+                html += `<span class="home-cal-day"></span>`;
+            }
+            for (let d = 1; d <= daysInMonth; d++) {
+                html += `<span class="home-cal-day ${d === today ? 'is-today' : ''}">${d}</span>`;
+            }
+            daysEl.innerHTML = html;
+        }
+
+        // 2. 主页状态胶囊切换
+        window.cycleHomeStatusPill = function() {
+            statusIdx = (statusIdx + 1) % HOME_STATUS_PRESETS.length;
+            const pill = document.getElementById('home-status-pill');
+            if (pill) pill.innerText = HOME_STATUS_PRESETS[statusIdx];
+            try { localStorage.setItem(HOME_STATUS_IDX_KEY, String(statusIdx)); } catch (e) {}
+        };
+
+        // 3. 2D 雅室应用矩阵中间的小爱心点亮切换
+        window.toggleF2dHeartAccent = function() {
+            const el = document.getElementById('f2d-heart-divider');
+            if (!el) return;
+            const willFill = !el.classList.contains('is-filled');
+            el.classList.toggle('is-filled', willFill);
+            try { localStorage.setItem(HEART_ACCENT_KEY, willFill ? '1' : '0'); } catch (e) {}
+        };
+
+        // 启动渲染与 IndexedDB 图片/文案水合
+        (async function bootExtraAestheticWidgets() {
+            renderHomeMiniCalendar();
+            applyExtraTextsToDOM();
+
+            const statusPill = document.getElementById('home-status-pill');
+            if (statusPill) statusPill.innerText = HOME_STATUS_PRESETS[statusIdx];
+
+            try {
+                if (localStorage.getItem(HEART_ACCENT_KEY) === '1') {
+                    document.getElementById('f2d-heart-divider')?.classList.add('is-filled');
+                }
+            } catch (e) {}
+
+            if (typeof DossierDB !== 'undefined' && DossierDB.init) {
+                await DossierDB.init();
+                try {
+                    const dbTexts = await DossierDB.get(EXTRA_TEXTS_KEY);
+                    if (dbTexts && typeof dbTexts === 'object') {
+                        extraTexts = { ...dbTexts, ...extraTexts };
+                        applyExtraTextsToDOM();
+                    }
+                    for (const slotKey of EXTRA_IMG_SLOTS) {
+                        const savedImg = await DossierDB.get(`dossier_extra_img_${slotKey}`);
+                        if (savedImg) renderExtraImgSlot(slotKey, savedImg);
+                    }
+                } catch (e) {}
+            }
+        })();
     })();
     </script>
 </body>
