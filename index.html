@@ -13625,12 +13625,12 @@
         html[data-splash-style="minimal-dark"] #dossier-launch-splash {
             display: none !important;
         }
-        /* 选用简约开屏时首帧即刻铺底，杜绝先闪现主页 */
-        html:not([data-splash-off="1"])[data-splash-style="minimal-light"] #dossier-minimal-splash:not(.is-dismissed) {
+        /* 仅在首次冷启动瞬间铺底防闪烁，设置页内手动开关与切换绝不触发 */
+        html[data-splash-boot="1"][data-splash-style="minimal-light"] #dossier-minimal-splash {
             display: flex;
             background: #ffffff;
         }
-        html:not([data-splash-off="1"])[data-splash-style="minimal-dark"] #dossier-minimal-splash:not(.is-dismissed) {
+        html[data-splash-boot="1"][data-splash-style="minimal-dark"] #dossier-minimal-splash {
             display: flex;
             background: #07090d;
         }
@@ -15783,9 +15783,12 @@
                     splashOff = true;
                     document.documentElement.setAttribute('data-splash-off', '1');
                 }
-                var spStyle = localStorage.getItem('dossier_splash_style') || 'mecha';
+                var spStyle = localStorage.getItem('dossier_splash_style') || 'minimal-light';
                 if (spStyle === 'minimal-light' || spStyle === 'minimal-dark') {
                     document.documentElement.setAttribute('data-splash-style', spStyle);
+                    if (!splashOff) {
+                        document.documentElement.setAttribute('data-splash-boot', '1');
+                    }
                 }
             } catch(e) {}
 
@@ -17199,13 +17202,13 @@
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                             <div>
                                 <div class="setting-section-title">SPLASH STYLE / 开屏风格款式</div>
-                                <div id="cfg-splash-style-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;">当前：机甲 3D 实验室（含指纹与密钥门）</div>
+                                <div id="cfg-splash-style-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;">当前：纯白英字 · #FFFFFF 纯白底 + 居中极简字标与进度条</div>
                             </div>
                             <button type="button" class="btn-sub-action" style="padding:3px 8px; font-size:7.5px; flex-shrink:0;" onclick="previewMinimalSplashNow()">预览简启</button>
                         </div>
                         <div class="wb-segment-row">
-                            <button type="button" class="wb-seg-btn active" id="cfg-sp-style-mecha" onclick="setSplashStyleMode('mecha')">机甲 3D</button>
-                            <button type="button" class="wb-seg-btn" id="cfg-sp-style-minimal-light" onclick="setSplashStyleMode('minimal-light')">简约白款</button>
+                            <button type="button" class="wb-seg-btn" id="cfg-sp-style-mecha" onclick="setSplashStyleMode('mecha')">机甲 3D</button>
+                            <button type="button" class="wb-seg-btn active" id="cfg-sp-style-minimal-light" onclick="setSplashStyleMode('minimal-light')">简约白款</button>
                             <button type="button" class="wb-seg-btn" id="cfg-sp-style-minimal-dark" onclick="setSplashStyleMode('minimal-dark')">简约黑款</button>
                         </div>
                     </div>
@@ -52669,9 +52672,9 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
         const barrierCanvas = document.getElementById('sp-digital-barrier');
         if (!splashEl || !canvas) return;
 
-        // 若已关闭开屏，或已切换为简约普通开屏，直接移除 3D 实验室以节省性能
+        // 默认及选用简约普通开屏、或已关闭开屏时，直接移除 3D 实验室以节省性能
         try {
-            const spStyle = localStorage.getItem('dossier_splash_style') || 'mecha';
+            const spStyle = localStorage.getItem('dossier_splash_style') || 'minimal-light';
             if (localStorage.getItem(SPLASH_ENABLED_LS_KEY) === '0' || spStyle === 'minimal-light' || spStyle === 'minimal-dark') {
                 splashEl.remove();
                 return;
@@ -55469,7 +55472,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 rebuildPreloadedAudio();
             }
 
-            const curSpStyle = readLs('dossier_splash_style', 'mecha');
+            const curSpStyle = readLs('dossier_splash_style', 'minimal-light');
             const isMinimalSelected = curSpStyle === 'minimal-light' || curSpStyle === 'minimal-dark';
             const hasSplashScreen = readLs(KEYS.enabled, '1') !== '0' && (Boolean(document.getElementById('dossier-launch-splash')) || isMinimalSelected);
             if (voiceCfg.enabled && getActiveVoiceSource() && !hasAlreadyPlayedBootVoice()) {
@@ -57767,9 +57770,10 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
         function getSavedSplashStyle() {
             try {
                 const v = localStorage.getItem(STYLE_KEY);
-                return (v === 'minimal-light' || v === 'minimal-dark') ? v : 'mecha';
+                if (v === 'mecha' || v === 'minimal-light' || v === 'minimal-dark') return v;
+                return 'minimal-light';
             } catch (e) {
-                return 'mecha';
+                return 'minimal-light';
             }
         }
 
@@ -57856,6 +57860,7 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             if (enabled && (style === 'minimal-light' || style === 'minimal-dark')) {
                 launchMinimalSplash(style === 'minimal-dark' ? 'dark' : 'light', false);
             }
+            document.documentElement.removeAttribute('data-splash-boot');
             if (typeof DossierDB !== 'undefined' && DossierDB.init) {
                 DossierDB.init().then(() => DossierDB.get(STYLE_KEY)).then(dbStyle => {
                     if ((dbStyle === 'mecha' || dbStyle === 'minimal-light' || dbStyle === 'minimal-dark') && !localStorage.getItem(STYLE_KEY)) {
