@@ -58827,6 +58827,19 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
     </script>
 
     <!-- ================= 后续所有新功能插件模块统一挂载区 ================= -->
-    <script src="./modules/lianli.js?v=3"></script>
+    <script>
+    (function loadDossierModules() {
+        const list = [
+            './modules/lianli.js'
+        ];
+        const v = Date.now();
+        list.forEach(src => {
+            const s = document.createElement('script');
+            s.src = src + '?v=' + v;
+            s.async = false;
+            document.body.appendChild(s);
+        });
+    })();
+    </script>
 </body>
 </html>
