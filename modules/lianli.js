@@ -259,11 +259,39 @@
         }
     }
 
+    function extractFullPersonaText(obj) {
+        if (!obj || typeof obj !== 'object') return '';
+        const fields = [
+            ['设定', obj.persona],
+            ['简介', obj.description],
+            ['人设', obj.desc],
+            ['性格', obj.personality],
+            ['背景', obj.background],
+            ['场景', obj.scenario],
+            ['补充设定', obj.setting],
+            ['系统提示', obj.systemPrompt],
+            ['内容', obj.content],
+            ['个人资料', obj.bio],
+            ['备注', obj.note],
+            ['提示词', obj.prompt]
+        ];
+        const seen = new Set();
+        const parts = [];
+        for (const [label, val] of fields) {
+            if (typeof val === 'string' && val.trim() && !seen.has(val.trim())) {
+                seen.add(val.trim());
+                parts.push(`${label}：${val.trim()}`);
+            }
+        }
+        return parts.join('\n');
+    }
+
     function getUserInfo() {
         const p = CORE.getPersona(state.partnerId || null) || {};
         return {
             name: (p.name && p.name.trim()) ? p.name.trim() : '我',
-            avatar: p.avatar || ''
+            avatar: p.avatar || '',
+            fullPersona: extractFullPersonaText(p)
         };
     }
 
@@ -276,7 +304,7 @@
             id: c.id,
             name: CORE.getCharName(c.id),
             avatar: c.avatar || '',
-            persona: c.persona || c.description || ''
+            persona: extractFullPersonaText(c)
         };
     }
 
@@ -771,6 +799,8 @@
         .ll-chat-card-title { font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; margin-bottom: 4px; }
         .ll-chat-card-body { font-size: 11.5px; line-height: 1.55; opacity: 0.84; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
         .ll-chat-card-foot { margin-top: 8px; padding-top: 6px; border-top: 0.6px solid rgba(128,128,128,0.16); font-size: 9.5px; opacity: 0.6; display: flex; justify-content: space-between; }
+        .ll-chat-board-img { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 6px; border: 0.6px solid rgba(128,128,128,0.22); margin: 6px 0; object-fit: contain; background: #FFFFFF; }
+        html[data-ui-theme="night"] .ll-chat-board-img { background: #15161A; }
     `;
 
     BUS.mountStyle('dossier-lianli-style', LIANLI_CSS);
@@ -1338,13 +1368,16 @@
                         <canvas id="ll-gomoku-canvas"></canvas>
                     </div>
 
-                    <div class="ll-card" style="margin-top:12px;font-size:12px;line-height:1.62;color:var(--ll-muted);">
-                        ${ui.gomokuThinking
-                            ? `<span>${escHtml(partner.name)} 垂眼盯着棋盘，正在决定下一手落子……</span>`
-                            : ui.gomokuBanter
-                                ? `<strong style="color:var(--ll-ink);font-weight:500;">${escHtml(partner.name)}：</strong>${escHtml(ui.gomokuBanter)}`
-                                : `你执黑先行，每手结束后由 ${escHtml(partner.name)} 亲自落白子回应。`
-                        }
+                    <div class="ll-card" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                        <div style="font-size:12px;line-height:1.62;color:var(--ll-muted);flex:1;">
+                            ${ui.gomokuThinking
+                                ? `<span>${escHtml(partner.name)} 垂眼盯着棋盘，正在决定下一手落子……</span>`
+                                : ui.gomokuBanter
+                                    ? `<strong style="color:var(--ll-ink);font-weight:500;">${escHtml(partner.name)}：</strong>${escHtml(ui.gomokuBanter)}`
+                                    : `你执黑先行，每手结束后由 ${escHtml(partner.name)} 亲自落白子回应。`
+                            }
+                        </div>
+                        <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-share-board" style="flex-shrink:0;">分享棋盘</button>
                     </div>
                 </div>
             `;
@@ -1457,8 +1490,11 @@
                     <strong style="font-weight:500;">${escHtml(partner.name)}：</strong>
                     ${escHtml(ui.gomokuEndComment || '正在收拾棋子……')}
                 </div>
-                <div style="display:flex;gap:8px;justify-content:space-between;">
-                    <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-clear-score">手动清零</button>
+                <div style="display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap;">
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-clear-score">清零</button>
+                        <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-share-board">分享棋盘</button>
+                    </div>
                     <div style="display:flex;gap:6px;">
                         <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-modal-close">看棋盘</button>
                         <button type="button" class="ll-btn ll-btn-primary ll-btn-sm" id="ll-gomoku-next-game">
@@ -1917,17 +1953,21 @@
     // ----------------------------------------------------------------------
     function buildCharacterContextPrompt(partner) {
         const user = getUserInfo();
-        const recent = CORE.getChatHistory(partner.id, 8)
-            .map(m => `${m.role === 'self' ? user.name : partner.name}：${(m.text || '').slice(0, 100)}`)
+        const fullPartner = getPartnerInfo(partner.id) || partner;
+        const recentList = CORE.getChatHistory(fullPartner.id, 20);
+        const recent = recentList
+            .map(m => `${m.role === 'self' ? user.name : fullPartner.name}：${String(m.text || '').trim()}`)
+            .filter(line => !line.endsWith('：'))
             .join('\n');
-        const mem = CORE.getMemories(partner.id, []);
+        const mem = CORE.getMemories(fullPartner.id, recentList);
         return [
-            `你是角色「${partner.name}」，对方是「${user.name}」。`,
-            partner.persona ? `人设：${String(partner.persona).slice(0, 550)}` : '',
-            mem ? `记忆参考：${String(mem).slice(0, 450)}` : '',
-            recent ? `近期对话：\n${recent}` : '',
-            `保持角色原本的性格、口吻与分寸，简练自然。`
-        ].filter(Boolean).join('\n');
+            `你是角色「${fullPartner.name}」，对方是「${user.name}」。`,
+            fullPartner.persona ? `【你的完整人设】\n${fullPartner.persona}` : '',
+            user.fullPersona ? `【对方（${user.name}）的完整人设】\n${user.fullPersona}` : '',
+            mem ? `【双方记忆库】\n${String(mem)}` : '',
+            recent ? `【最近 20 条完整单聊上下文】\n${recent}` : '',
+            `严格贴合双方完整人设与近期相处状态作答，保持角色原本的性格、口吻与分寸。`
+        ].filter(Boolean).join('\n\n');
     }
 
     async function handleConfirmInvite() {
@@ -1964,6 +2004,66 @@
         showMiniToast(`已与 ${charName} 缔结连理`);
     }
 
+    function formatRecentDiariesForPrompt(limit = 5) {
+        const user = getUserInfo();
+        const partner = getPartnerInfo();
+        const list = (state.diaries || [])
+            .filter(p => p && (p.title || p.text || (p.notes && p.notes.length)))
+            .slice(0, limit);
+        if (list.length === 0) return '';
+        return list.map((p, idx) => {
+            const who = p.author === 'partner' ? (partner?.name || '你') : user.name;
+            const noteStr = (p.notes || []).length
+                ? '\n  便签：' + p.notes.map(n => `${n.author === 'partner' ? (partner?.name || '你') : user.name}「${n.text}」`).join('；')
+                : '';
+            return `[第${idx + 1}近页 · ${p.date} · ${who}写] ${p.title ? `《${p.title}》` : ''}${p.text || '（无文字）'}${noteStr}`;
+        }).join('\n');
+    }
+
+    function shareGomokuBoardToChat() {
+        const partner = getPartnerInfo();
+        const user = getUserInfo();
+        const canvas = document.getElementById('ll-gomoku-canvas');
+        if (!partner || !canvas) return;
+        if (ui.gomokuMoves.length === 0) {
+            showMiniToast('棋盘还是空的，先落子再分享吧');
+            return;
+        }
+        const tmp = document.createElement('canvas');
+        tmp.width = canvas.width;
+        tmp.height = canvas.height;
+        const tctx = tmp.getContext('2d');
+        tctx.fillStyle = CORE.getTheme() === 'night' ? '#15161A' : '#FFFFFF';
+        tctx.fillRect(0, 0, tmp.width, tmp.height);
+        tctx.drawImage(canvas, 0, 0);
+        const boardImg = tmp.toDataURL('image/png');
+
+        const rd = state.games.gomokuRound;
+        const resultLabel = ui.gomokuWinner === 1
+            ? `${user.name}（黑子）胜出`
+            : ui.gomokuWinner === 2
+                ? `${partner.name}（白子）胜出`
+                : ui.gomokuWinner === 3
+                    ? '本局和棋'
+                    : '对弈进行中';
+        const last = ui.gomokuMoves[ui.gomokuMoves.length - 1];
+        const lastStr = last ? `${last.p === 1 ? '黑子' : '白子'}落于 ${coordToCode(last.r, last.c)}` : '';
+        const summary = `${resultLabel} · 共 ${ui.gomokuMoves.length} 手 · 本轮比分 ${rd.user}:${rd.partner}${lastStr ? ` · 末手${lastStr}` : ''}`;
+
+        CORE.pushToSingleChat(partner.id, {
+            role: 'self',
+            type: 'lianli_gomoku',
+            text: `[连理五子棋棋盘] ${summary}`,
+            lianliData: {
+                title: `五子棋 · ${resultLabel}`,
+                body: `共 ${ui.gomokuMoves.length} 手 · 本轮比分 ${user.name} ${rd.user} : ${rd.partner} ${partner.name}`,
+                boardImg,
+                date: formatYMD(new Date())
+            }
+        });
+        showMiniToast('棋盘与战果已分享至单聊');
+    }
+
     async function handleAiWriteDiaryPage() {
         const partner = getPartnerInfo();
         if (!partner || ui.diaryAiLoading) return;
@@ -1971,13 +2071,13 @@
         renderAll();
         try {
             const sys = buildCharacterContextPrompt(partner);
-            const cur = state.diaries[ui.pageIndex];
+            const recentDiaries = formatRecentDiariesForPrompt(5);
             const usr = [
                 `你们在连理活页本相守第 ${getTogetherDays()} 天。`,
-                cur && cur.text ? `最近一页写着：“${cur.text.slice(0, 120)}”。` : '',
-                `请以你的口吻新起一页日常活页日记（70~140字）。第一行写短标题（不超过8字），换行后写正文。`
-            ].filter(Boolean).join('\n');
-            const raw = (await CORE.callLLM(sys, usr, { minTokens: 360 })).trim();
+                recentDiaries ? `【活页本近期记录】\n${recentDiaries}` : '',
+                `请结合最近单聊与上面活页本的内容，以你的口吻新起一页日常活页日记（80~160字）。第一行写短标题（不超过8字），换行后写正文。`
+            ].filter(Boolean).join('\n\n');
+            const raw = (await CORE.callLLM(sys, usr, { minTokens: 400 })).trim();
             const lines = raw.split(/\n+/).map(s => s.trim()).filter(Boolean);
             const title = lines.length >= 2 && lines[0].length <= 12 ? lines[0] : '日常小记';
             const body = lines.length >= 2 && lines[0].length <= 12 ? lines.slice(1).join('\n') : raw;
@@ -2003,10 +2103,11 @@
         renderAll();
         try {
             const sys = buildCharacterContextPrompt(partner);
+            const curNotes = (page.notes || []).map(n => n.text).join('；');
             const usr = page.text
-                ? `你在连理活页本上看到这一页内容：“${page.text.slice(0, 160)}”。请写一张简短手写便签贴在这页纸上（15~40字），直接输出便签内容。`
-                : `你在连理活页本的空白页上留一张简短便签给对方（15~35字），直接输出便签内容。`;
-            const txt = (await CORE.callLLM(sys, usr, { minTokens: 180 })).trim();
+                ? `你在连理活页本上看到当前这一页（${page.date}）：${page.title ? `《${page.title}》` : ''}${page.text}${curNotes ? `\n页上已有便签：${curNotes}` : ''}\n请写一张简短手写便签贴在这页纸上（15~45字），直接输出便签内容。`
+                : `你在连理活页本的空白页上留一张简短便签给对方（15~40字），直接输出便签内容。`;
+            const txt = (await CORE.callLLM(sys, usr, { minTokens: 200 })).trim();
             page.notes.push({
                 id: 'lln_' + Date.now(), author: 'partner', text: txt,
                 x: 42 + Math.floor(Math.random() * 18), y: 44 + Math.floor(Math.random() * 24),
@@ -2245,6 +2346,10 @@
             showMiniToast('本轮战绩已清零重算');
             return;
         }
+        if (t.closest('#ll-gomoku-share-board')) {
+            shareGomokuBoardToChat();
+            return;
+        }
 
         // 你画我猜
         const dSub = t.closest('[data-ll-draw-sub]');
@@ -2353,6 +2458,23 @@
         previewText: (msg) => `[连理] ${msg.lianliData?.title || '活页日记'}`,
         toastText: (msg) => `分享了连理记录：${(msg.lianliData?.body || '').slice(0, 18)}`,
         quoteText: (msg) => `[连理活页] ${(msg.lianliData?.body || msg.text || '').slice(0, 45)}`
+    });
+    BUS.registerMessageType('lianli_gomoku', {
+        renderCard: (msg) => {
+            const d = msg.lianliData || {};
+            return `
+                <div class="ll-chat-card" onclick="window.openLianliSpace && window.openLianliSpace()">
+                    <div class="ll-chat-card-top"><span>连理 // 五子棋</span><span>${escHtml(d.date || '')}</span></div>
+                    <div class="ll-chat-card-title">${escHtml(d.title || '五子棋复盘')}</div>
+                    ${d.boardImg ? `<img class="ll-chat-board-img" src="${escHtml(d.boardImg)}" alt="棋盘" />` : ''}
+                    <div class="ll-chat-card-body">${escHtml(d.body || msg.text || '')}</div>
+                    <div class="ll-chat-card-foot"><span>进入棋局</span><span>→</span></div>
+                </div>
+            `;
+        },
+        previewText: (msg) => `[五子棋] ${msg.lianliData?.title || '棋盘分享'}`,
+        toastText: (msg) => `分享了一盘五子棋：${msg.lianliData?.title || ''}`,
+        quoteText: (msg) => `[五子棋棋盘] ${(msg.lianliData?.title || '')} ${(msg.lianliData?.body || '')}`
     });
 
     // 当月生理期 + 所有纪念日 + 最新活页 自动植入绑定角色的记忆上下文
