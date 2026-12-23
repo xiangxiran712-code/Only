@@ -58347,5 +58347,486 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
         })();
     })();
     </script>
+
+    <!-- ================= DOSSIER BUS // 全员联动插件总线（勿删） ================= -->
+    <script>
+    (function installDossierPluginBus() {
+        if (window.DossierBus) return;
+
+        const messageTypes = new Map(); // type -> { renderCard, quoteText, previewText, toastText }
+        const promptHooks = [];         // ({ targetCharId, payload, isGroup }) => string
+        const replyTags = [];           // { names: string[], onParse, onDeliver }
+        const charCleanupHooks = [];    // async (charId) => void
+        const overlayClosers = [];      // { id, close }
+
+        // 注入通用无外框卡片样式，供所有插件卡片复用
+        const busStyle = document.createElement('style');
+        busStyle.id = 'dossier-bus-base-style';
+        busStyle.textContent = `
+            #view-chat-chamber .chat-bubble-row.is-plugin-card,
+            #view-group-chamber .chat-bubble-row.is-plugin-card {
+                align-items: flex-start;
+            }
+            #view-chat-chamber .chat-bubble-row.is-plugin-card .chat-bubble-avatar {
+                margin-top: 2px;
+            }
+            #view-chat-chamber .chat-bubble-row.is-plugin-card .chat-bubble-body,
+            #view-group-chamber .chat-bubble-row.is-plugin-card .chat-bubble-body {
+                background: transparent !important;
+                border: none !important;
+                padding: 0 !important;
+                border-radius: 0 !important;
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+                box-shadow: none !important;
+                max-width: min(246px, calc(100% - 56px));
+                line-height: 1.4;
+            }
+            #view-group-chamber .chat-bubble-row.is-plugin-card .chat-bubble-body {
+                max-width: 100%;
+            }
+            #view-chat-chamber .chat-bubble-row.is-plugin-card .msg-text-payload,
+            #view-group-chamber .chat-bubble-row.is-plugin-card .msg-text-payload {
+                white-space: normal !important;
+            }
+            #view-chat-chamber .chat-bubble-row.is-plugin-card .chat-bubble-time-stamp.pos-inside {
+                color: rgba(26, 26, 26, 0.52);
+                margin: 4px 2px 0 0;
+            }
+            #view-chat-chamber.is-dark-mid .chat-bubble-row.is-plugin-card .chat-bubble-time-stamp.pos-inside {
+                color: rgba(243, 241, 236, 0.72);
+            }
+        `;
+        document.head.appendChild(busStyle);
+
+        function getCharDisplayName(charId) {
+            if (charId === 'self') {
+                const p = typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(null) : null;
+                return (p && p.name) ? p.name : '我';
+            }
+            const c = (typeof characterList !== 'undefined' ? characterList : []).find(x => x.id === charId);
+            if (!c) return '角色';
+            return (c.chatConfig && c.chatConfig.alias && c.chatConfig.alias.trim()) ? c.chatConfig.alias.trim() : c.name;
+        }
+
+        const core = {
+            db: typeof DossierDB !== 'undefined' ? DossierDB : null,
+
+            getCharacters() {
+                return Array.isArray(characterList) ? characterList.map(c => ({ ...c })) : [];
+            },
+            getCharacter(charId) {
+                const c = (Array.isArray(characterList) ? characterList : []).find(x => x.id === charId);
+                return c ? { ...c } : null;
+            },
+            getCharName: getCharDisplayName,
+            getPersona(charId = null) {
+                return typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(charId) : null;
+            },
+            getTheme() {
+                return document.documentElement.getAttribute('data-ui-theme') === 'night' ? 'night' : 'day';
+            },
+            isCharBlocked(charId) {
+                return typeof isCharBlocked === 'function' ? isCharBlocked(charId) : false;
+            },
+            getChatHistory(charId, limit = 20) {
+                const list = (typeof chatHistories === 'object' && Array.isArray(chatHistories[charId]))
+                    ? chatHistories[charId].filter(m => m && m.type !== 'typing')
+                    : [];
+                return limit > 0 ? list.slice(-limit) : [...list];
+            },
+            getMemories(charId, history = []) {
+                return typeof buildActiveMemoryPrompt === 'function' ? buildActiveMemoryPrompt(charId, history) : '';
+            },
+            getWorldbook(charId, history = []) {
+                return typeof evaluateWorldbookForChat === 'function'
+                    ? evaluateWorldbookForChat(charId, history)
+                    : { beforeChar: '', afterChar: '', depthInjections: [] };
+            },
+            getGroups() {
+                return window.__DossierGroupBridge?.getAllGroups?.() || [];
+            },
+            setDockVisible(visible) {
+                const dock = document.querySelector('.bottom-line-dock');
+                if (dock) dock.style.display = visible ? 'flex' : 'none';
+            },
+            openSingleChat(charId) {
+                if (typeof openChatChamber === 'function') openChatChamber(charId);
+            },
+            openGroupChat(groupId) {
+                if (typeof openGroupChamber === 'function') openGroupChamber(groupId);
+            },
+            pushToSingleChat(charId, msgObj) {
+                if (!charId || !msgObj) return null;
+                if (!chatHistories[charId]) chatHistories[charId] = [];
+                const msg = {
+                    id: msgObj.id || ('plug_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+                    role: msgObj.role === 'target' ? 'target' : 'self',
+                    type: msgObj.type || 'text',
+                    text: msgObj.text || '',
+                    timestamp: msgObj.timestamp || Date.now(),
+                    ...msgObj
+                };
+                chatHistories[charId].push(msg);
+                if (typeof markCharInteraction === 'function') markCharInteraction(charId);
+                if (typeof saveChatToStorage === 'function') saveChatToStorage();
+
+                const isOpen = document.getElementById('view-chat-chamber')?.classList.contains('active') && currentChatCharId === charId;
+                if (isOpen && typeof renderChatStream === 'function') {
+                    renderChatStream();
+                } else if (msg.role === 'target' && typeof showGlobalMessageToast === 'function') {
+                    showGlobalMessageToast(charId, msg, core.isCharBlocked(charId));
+                }
+                return msg;
+            },
+            pushToGroupChat(groupId, msgObj) {
+                if (!groupId || !msgObj || !window.__DossierGroupBridge?.appendMessageToGroup) return false;
+                const p = core.getPersona(null);
+                return window.__DossierGroupBridge.appendMessageToGroup(groupId, {
+                    id: msgObj.id || ('gplug_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+                    role: msgObj.role === 'target' ? 'target' : 'self',
+                    senderId: msgObj.senderId || 'self',
+                    senderName: msgObj.senderName || (p ? p.name : '我'),
+                    type: msgObj.type || 'text',
+                    text: msgObj.text || '',
+                    timestamp: msgObj.timestamp || Date.now(),
+                    ...msgObj
+                });
+            },
+            async callLLM(systemPrompt, userPrompt, opts = {}) {
+                const apiUrl = (appApiConfig?.llm?.baseUrl || 'https://api.openai.com/v1').trim();
+                const apiKey = (appApiConfig?.llm?.apiKey || '').trim();
+                const chosenModel = (opts.model || appApiConfig?.llm?.model || 'gpt-4o').trim();
+                if (!apiKey) throw new Error('请先在「个人中心 → 接口枢纽」填写 API KEY。');
+
+                const lower = chosenModel.toLowerCase();
+                const isClaude = lower.includes('claude');
+                const isGemini = lower.includes('gemini');
+                const isReasoning = /(^|[\/\-_])(o1|o3|o4|gpt-5)|reasoner|deepseek-r1|thinking|qwq/.test(lower);
+                const rawMax = appApiConfig?.llm?.max_tokens;
+                const unlimited = rawMax === 0 || rawMax === '0';
+                const minTok = opts.minTokens || 1600;
+                const cfgMax = unlimited ? 0 : (parseInt(rawMax, 10) || 4096);
+
+                const messages = Array.isArray(opts.messages)
+                    ? opts.messages
+                    : [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }];
+                const body = { model: chosenModel, messages };
+                if (!unlimited) {
+                    body.max_tokens = (isGemini || isReasoning || isClaude) ? Math.max(4096, minTok, cfgMax) : Math.max(minTok, cfgMax);
+                }
+                if (isClaude) body.temperature = Math.min(1.0, appApiConfig?.llm?.temperature ?? 0.85);
+                else if (isGemini || !isReasoning) {
+                    body.temperature = appApiConfig?.llm?.temperature ?? 0.85;
+                    body.top_p = appApiConfig?.llm?.top_p ?? 0.95;
+                }
+
+                const endpoint = apiUrl.replace(/\/+$/, '') + '/chat/completions';
+                window.__storyModeInternalReq = (window.__storyModeInternalReq || 0) + 1;
+                try {
+                    const post = (b) => fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                        body: JSON.stringify(b)
+                    });
+                    let resp = await post(body);
+                    if (resp.status === 400) resp = await post({ model: chosenModel, messages });
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    let data = await resp.json();
+                    let meta = extractLlmResponseMeta(data);
+                    if (!meta.text && (meta.finishReason === 'length' || meta.hasReasoning)) {
+                        const retry = await post({ model: chosenModel, messages, max_tokens: 16384 });
+                        if (retry.ok) {
+                            data = await retry.json();
+                            meta = extractLlmResponseMeta(data);
+                        }
+                    }
+                    if (!meta.text) throw new Error('模型未返回有效内容');
+                    return meta.text;
+                } finally {
+                    window.__storyModeInternalReq = Math.max(0, (window.__storyModeInternalReq || 1) - 1);
+                }
+            }
+        };
+
+        // ---- 挂钩 1：单聊 & 群聊统一自定义卡片渲染 ----
+        if (typeof renderChatStream === 'function' && !renderChatStream.__withDossierBus) {
+            const _prev = renderChatStream;
+            renderChatStream = function(...args) {
+                const res = _prev.apply(this, args);
+                if (!currentChatCharId || messageTypes.size === 0) return res;
+                const list = chatHistories[currentChatCharId] || [];
+                let replaced = false;
+                list.forEach(msg => {
+                    if (!msg || !messageTypes.has(msg.type)) return;
+                    const handler = messageTypes.get(msg.type);
+                    if (typeof handler.renderCard !== 'function') return;
+                    const rowEl = document.getElementById(`chat-row-${msg.id}`);
+                    const payloadEl = document.getElementById(`payload-${msg.id}`);
+                    if (!payloadEl) return;
+                    if (rowEl) rowEl.classList.add('is-plugin-card');
+                    payloadEl.innerHTML = handler.renderCard(msg, 'single') || '';
+                    replaced = true;
+                });
+                if (replaced) {
+                    if (typeof renderChatBubbleTimestamps === 'function') renderChatBubbleTimestamps();
+                    const opts = args[0] || {};
+                    if (!opts.preserveScroll) {
+                        const stream = document.getElementById('chat-message-stream');
+                        if (stream) stream.scrollTop = stream.scrollHeight;
+                    }
+                }
+                return res;
+            };
+            renderChatStream.__withDossierBus = true;
+        }
+
+        if (typeof window.renderGroupStream === 'function' && !window.renderGroupStream.__withDossierBus) {
+            const _prev = window.renderGroupStream;
+            window.renderGroupStream = function(...args) {
+                const res = _prev.apply(this, args);
+                if (messageTypes.size === 0) return res;
+                const list = window.__DossierGroupBridge?.getCurrentGroupMessages?.() || [];
+                let replaced = false;
+                list.forEach(msg => {
+                    if (!msg || !messageTypes.has(msg.type)) return;
+                    const handler = messageTypes.get(msg.type);
+                    if (typeof handler.renderCard !== 'function') return;
+                    const rowEl = document.getElementById(`grp-row-${msg.id}`);
+                    const payloadEl = document.getElementById(`grp-payload-${msg.id}`);
+                    if (!payloadEl) return;
+                    if (rowEl) rowEl.classList.add('is-plugin-card');
+                    payloadEl.innerHTML = handler.renderCard(msg, 'group') || '';
+                    replaced = true;
+                });
+                if (replaced) {
+                    const opts = args[0] || {};
+                    if (!opts.preserveScroll) {
+                        const stream = document.getElementById('group-message-stream');
+                        if (stream) stream.scrollTop = stream.scrollHeight;
+                    }
+                }
+                return res;
+            };
+            window.renderGroupStream.__withDossierBus = true;
+        }
+
+        // ---- 挂钩 2：弹条摘要 / 名录预览 / 长按引用 ----
+        if (typeof summarizeMsgForToast === 'function' && !summarizeMsgForToast.__withDossierBus) {
+            const _prev = summarizeMsgForToast;
+            summarizeMsgForToast = function(msg) {
+                if (msg && messageTypes.has(msg.type)) {
+                    const h = messageTypes.get(msg.type);
+                    if (typeof h.toastText === 'function') return h.toastText(msg);
+                    if (typeof h.previewText === 'function') return h.previewText(msg);
+                }
+                return _prev(msg);
+            };
+            summarizeMsgForToast.__withDossierBus = true;
+        }
+
+        if (typeof getCharacterCardLiveMeta === 'function' && !getCharacterCardLiveMeta.__withDossierBus) {
+            const _prev = getCharacterCardLiveMeta;
+            getCharacterCardLiveMeta = function(char) {
+                const res = _prev(char);
+                if (messageTypes.size === 0) return res;
+                const hist = (typeof chatHistories === 'object' && Array.isArray(chatHistories[char.id]))
+                    ? chatHistories[char.id].filter(m => m && m.type !== 'typing')
+                    : [];
+                const last = hist[hist.length - 1];
+                if (last && messageTypes.has(last.type)) {
+                    const h = messageTypes.get(last.type);
+                    if (typeof h.previewText === 'function') res.latestPreview = h.previewText(last);
+                }
+                return res;
+            };
+            getCharacterCardLiveMeta.__withDossierBus = true;
+        }
+
+        if (typeof triggerQuoteMessage === 'function' && !triggerQuoteMessage.__withDossierBus) {
+            const _prev = triggerQuoteMessage;
+            triggerQuoteMessage = function() {
+                if (activeLongPressMsgId && currentChatCharId && messageTypes.size > 0) {
+                    const msg = (chatHistories[currentChatCharId] || []).find(m => m && m.id === activeLongPressMsgId);
+                    if (msg && messageTypes.has(msg.type)) {
+                        const h = messageTypes.get(msg.type);
+                        const snippet = typeof h.quoteText === 'function'
+                            ? h.quoteText(msg)
+                            : (typeof h.previewText === 'function' ? h.previewText(msg) : (msg.text || '[卡片消息]'));
+                        currentQuoteSnippet = snippet;
+                        const quoteBar = document.getElementById('chat-quote-bar');
+                        const quoteText = document.getElementById('quote-preview-text');
+                        if (quoteBar && quoteText) {
+                            quoteText.innerText = snippet;
+                            quoteBar.classList.add('active');
+                        }
+                        document.getElementById('chat-input-field')?.focus();
+                        dismissMsgActionBubble();
+                        return;
+                    }
+                }
+                return _prev();
+            };
+            triggerQuoteMessage.__withDossierBus = true;
+        }
+
+        // ---- 挂钩 3：AI 主动回复标签解析与落地 ----
+        if (typeof parseSingleChatBursts === 'function' && !parseSingleChatBursts.__withDossierBus) {
+            const _prev = parseSingleChatBursts;
+            parseSingleChatBursts = function(rawReply, options = {}) {
+                let text = String(rawReply || '');
+                const pendingBursts = [];
+                replyTags.forEach(rule => {
+                    if (!rule.regex) return;
+                    text = text.replace(rule.regex, (_, inner) => {
+                        const parsed = typeof rule.onParse === 'function' ? rule.onParse(String(inner || '').trim()) : null;
+                        if (parsed) pendingBursts.push({ ...parsed, __busTagRule: rule });
+                        return '';
+                    });
+                });
+                const res = _prev(text, options);
+                pendingBursts.forEach(b => res.parsedBursts.push(b));
+                return res;
+            };
+            parseSingleChatBursts.__withDossierBus = true;
+        }
+
+        if (typeof playBurstMessageStream === 'function' && !playBurstMessageStream.__withDossierBus) {
+            const _prev = playBurstMessageStream;
+            playBurstMessageStream = async function(bursts, targetCharId, options = {}) {
+                const cid = targetCharId || currentChatCharId;
+                for (const b of (bursts || [])) {
+                    if (b && b.__busTagRule) {
+                        const rule = b.__busTagRule;
+                        delete b.__busTagRule;
+                        if (typeof rule.onDeliver === 'function') {
+                            await rule.onDeliver(b, cid);
+                        }
+                    }
+                }
+                return _prev.call(this, bursts, targetCharId, options);
+            };
+            playBurstMessageStream.__withDossierBus = true;
+        }
+
+        // ---- 挂钩 4：对话上下文自动注入（仅在非内部总结/非拉黑时生效） ----
+        if (!window.__dossierBusFetchInstalled) {
+            window.__dossierBusFetchInstalled = true;
+            const _rawFetch = window.fetch.bind(window);
+            window.fetch = function(input, init) {
+                try {
+                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                    const method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
+                    if (
+                        promptHooks.length > 0 &&
+                        !(window.__storyModeInternalReq > 0) &&
+                        !(window.__yueweiInternalLlmReq > 0) &&
+                        method === 'POST' &&
+                        urlStr.includes('/chat/completions') &&
+                        init && typeof init.body === 'string' &&
+                        init.body.trim().startsWith('{')
+                    ) {
+                        const payload = JSON.parse(init.body);
+                        if (payload && Array.isArray(payload.messages) && payload.messages[0]?.role === 'system') {
+                            const sysText = String(payload.messages[0].content || '');
+                            const isBlocked = sysText.includes('你已被对方拉黑') || sysText.includes('已经将你拉黑');
+                            const isGroup = Boolean(window.__inGroupAiRequest);
+                            if (!isBlocked) {
+                                const extras = [];
+                                promptHooks.forEach(fn => {
+                                    try {
+                                        const chunk = fn({ targetCharId: currentChatCharId, isGroup, sysText, payload });
+                                        if (typeof chunk === 'string' && chunk.trim()) extras.push(chunk.trim());
+                                    } catch (e) {}
+                                });
+                                if (extras.length > 0) {
+                                    payload.messages[0].content += '\n\n' + extras.join('\n\n');
+                                    return _rawFetch(input, { ...init, body: JSON.stringify(payload) });
+                                }
+                            }
+                        }
+                    }
+                } catch (e) {}
+                return _rawFetch(input, init);
+            };
+        }
+
+        // ---- 挂钩 5：删除角色自动通知所有插件清理 ----
+        if (typeof deleteCurrentEditingCharacter === 'function' && !deleteCurrentEditingCharacter.__withDossierBus) {
+            const _prev = deleteCurrentEditingCharacter;
+            deleteCurrentEditingCharacter = async function(...args) {
+                const candidateId = document.getElementById('form-char-id')?.value || '';
+                const res = await _prev.apply(this, args);
+                if (candidateId && !characterList.some(c => c.id === candidateId)) {
+                    for (const fn of charCleanupHooks) {
+                        try { await fn(candidateId); } catch (e) {}
+                    }
+                }
+                return res;
+            };
+            deleteCurrentEditingCharacter.__withDossierBus = true;
+        }
+
+        // ---- 挂钩 6：顶部弹条跳转单聊时自动收起插件全屏层 ----
+        if (typeof openChatFromToast === 'function' && !openChatFromToast.__withDossierBus) {
+            const _prev = openChatFromToast;
+            openChatFromToast = function(...args) {
+                overlayClosers.forEach(item => {
+                    try {
+                        if (typeof item.close === 'function') item.close();
+                        else if (item.id) document.getElementById(item.id)?.classList.remove('active');
+                    } catch (e) {}
+                });
+                return _prev.apply(this, args);
+            };
+            openChatFromToast.__withDossierBus = true;
+        }
+
+        window.DossierBus = {
+            version: '1.0',
+            core,
+            mountStyle(id, cssText) {
+                let el = document.getElementById(id);
+                if (!el) {
+                    el = document.createElement('style');
+                    el.id = id;
+                    document.head.appendChild(el);
+                }
+                el.textContent = cssText || '';
+                return el;
+            },
+            mountHtml(id, htmlText) {
+                let el = document.getElementById(id);
+                if (el) return el;
+                const tpl = document.createElement('template');
+                tpl.innerHTML = String(htmlText || '').trim();
+                const node = tpl.content.firstElementChild;
+                if (node) document.body.appendChild(node);
+                return document.getElementById(id) || node;
+            },
+            registerMessageType(type, handlers) {
+                if (type && handlers) messageTypes.set(type, handlers);
+            },
+            registerPromptHook(fn) {
+                if (typeof fn === 'function') promptHooks.push(fn);
+            },
+            registerReplyTag(tagNames, { onParse, onDeliver }) {
+                const names = Array.isArray(tagNames) ? tagNames : [tagNames];
+                const esc = names.map(n => String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+                const regex = new RegExp(`[\\[【]\\s*(?:${esc})\\s*[:：]\\s*([\\s\\S]*?)\\s*[\\]】]`, 'gi');
+                replyTags.push({ names, regex, onParse, onDeliver });
+            },
+            registerCharCleanup(fn) {
+                if (typeof fn === 'function') charCleanupHooks.push(fn);
+            },
+            registerOverlay(id, closeFn) {
+                overlayClosers.push({ id, close: closeFn });
+            }
+        };
+    })();
+    </script>
+
+    <!-- ================= 后续所有新功能插件模块统一挂载区 ================= -->
+    <!-- 示例：<script src="./modules/space.js?v=1"></script> -->
 </body>
 </html>
