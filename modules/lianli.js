@@ -1,6 +1,6 @@
 /* ==========================================================================
- * 素笺 Dossier · 插件模块：连理 // LIANLI（纯白极简细线重制版 v2.0）
- * 挂载方式：<script src="./modules/lianli.js?v=2"></script>
+ * 素笺 Dossier · 插件模块：连理 // LIANLI（v3.0 精修版）
+ * 挂载方式：<script src="./modules/lianli.js?v=3"></script>
  * 依赖：window.DossierBus (v1.0)
  * ========================================================================== */
 (function installLianliSpaceModule() {
@@ -20,6 +20,9 @@
     // 1. 常量与数据结构
     // ----------------------------------------------------------------------
     const SYMPTOM_TAGS = ['微痛', '腰酸', '嗜睡', '怕冷', '情绪低落', '食欲波动', '偏头痛', '水肿'];
+    const BOARD_SIZE = 13;
+    const COL_LABELS = 'ABCDEFGHIJKLM';
+    const ROUND_TARGET_WINS = 2; // 三局两胜：先赢 2 局为一轮，新一轮自动清零重算
 
     const DRAW_WORDS = [
         { word: '猫咪', hint: '毛茸茸的小动物，爱踩奶' },
@@ -39,22 +42,15 @@
         { word: '向日葵', hint: '花盘很大，总朝向太阳' }
     ];
 
-    const STICKY_TONES = [
-        { id: 'snow', label: '素白' },
-        { id: 'mist', label: '浅灰' },
-        { id: 'blush', label: '淡绯' },
-        { id: 'ice', label: '微蓝' }
-    ];
+    const STICKY_TONES = ['snow', 'mist', 'blush', 'ice'];
 
-    // 不规则拼图路径（基准单元 68x68，中心咬合线在 x=82）
-    // 左块：上凹、左凹、下凹、右凸（3凹1凸）
+    // 不规则拼图路径：左块 3凹1凸，右块 3凸1凹，接缝 x=82 精准咬合
     const PUZZLE_LEFT_PATH =
         'M 14 14 L 41 14 C 41 17 37 18 38 22 C 39 26 43 28 48 28 C 53 28 57 26 58 22 C 59 18 55 17 55 14 L 82 14 ' +
         'L 82 41 C 85 41 86 37 90 38 C 94 39 96 43 96 48 C 96 53 94 57 90 58 C 86 59 85 55 82 55 L 82 82 ' +
         'L 55 82 C 55 79 59 78 58 74 C 57 70 53 68 48 68 C 43 68 39 70 38 74 C 37 78 41 79 41 82 L 14 82 ' +
         'L 14 55 C 17 55 18 59 22 58 C 26 57 28 53 28 48 C 28 43 26 39 22 38 C 18 37 17 41 14 41 Z';
 
-    // 右块：上凸、右凸、下凸、左凹（3凸1凹，左侧与左块右凸完全咬合）
     const PUZZLE_RIGHT_PATH =
         'M 82 14 L 109 14 C 109 11 105 10 106 6 C 107 2 111 0 116 0 C 121 0 125 2 126 6 C 127 10 123 11 123 14 L 150 14 ' +
         'L 150 41 C 153 41 154 37 158 38 C 162 39 164 43 164 48 C 164 53 162 57 158 58 C 154 59 153 55 150 55 L 150 82 ' +
@@ -68,8 +64,8 @@
             date: formatYMD(new Date()),
             title: '',
             text: '',
-            doodle: '', // 透明 PNG DataURL
-            notes: [],  // [{ id, author, text, x, y, tone, rot }]
+            doodle: '',
+            notes: [],
             createdAt: Date.now()
         };
     }
@@ -81,7 +77,7 @@
             startDate: '',
             wallCustomImage: '',
             coupleMotto: '岁岁常安',
-            diaries: [], // 兼容活页本数组
+            diaries: [],
             period: {
                 cycleLength: 28,
                 periodLength: 5,
@@ -90,16 +86,15 @@
             },
             anniversaries: [],
             games: {
-                gomokuWins: { user: 0, partner: 0 },
-                drawHistory: [] // [{ id, mode, word, image, guess, reply, correct, date }]
+                gomokuRound: { user: 0, partner: 0 }, // 本轮三局两胜计数（满 2 胜自动结轮清零）
+                gomokuTotal: { user: 0, partner: 0 }, // 历史总胜场
+                drawHistory: []
             }
         };
     }
 
     let state = createDefaultState();
 
-    // 运行期 UI 状态
-    const BOARD_SIZE = 13;
     let ui = {
         activeView: 'home', // 'home' | 'diary' | 'period' | 'anniversary' | 'game'
         selectedInviteCharId: '',
@@ -107,9 +102,9 @@
         inviteSearch: '',
         inviteLoading: false,
 
-        // 活页本状态
+        // 活页本
         pageIndex: 0,
-        diaryTool: 'write', // 'write' | 'doodle'
+        diaryTool: 'write',
         doodleColor: '#18181B',
         doodleWidth: 2.2,
         doodleEraser: false,
@@ -120,17 +115,20 @@
         calMonth: new Date().getMonth(),
         selectedDay: formatYMD(new Date()),
 
-        // 游戏状态
+        // 游戏
         gameMode: 'menu', // 'menu' | 'gomoku' | 'draw'
-        gomokuBoard: Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0)), // 0空 1黑(用户) 2白(AI)
+        gomokuBoard: Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0)),
         gomokuTurn: 1,
-        gomokuWinner: 0, // 0进行中 1用户胜 2伴侣胜 3平局
-        gomokuMoves: [], // [{r,c,p}]
+        gomokuWinner: 0, // 0进行中 1用户胜 2角色胜 3平局
+        gomokuMoves: [],
         gomokuBanter: '',
         gomokuThinking: false,
+        gomokuResultOpen: false,
+        gomokuRoundFinished: false,
+        gomokuEndComment: '',
 
-        // 你画我猜状态
-        drawSubMode: 'userDraw', // 'userDraw' | 'aiDescribe'
+        // 你画我猜
+        drawSubMode: 'userDraw',
         drawTarget: DRAW_WORDS[0],
         drawColor: '#18181B',
         drawWidth: 3,
@@ -138,13 +136,13 @@
         drawLoading: false,
         drawStrokes: 0,
         drawLastResult: null,
-        aiRiddle: null, // { word, clue, revealed, userGuess, feedback }
+        aiRiddle: null,
 
         toastTimer: null
     };
 
     // ----------------------------------------------------------------------
-    // 2. 工具与存储
+    // 2. 工具函数与持久化
     // ----------------------------------------------------------------------
     function escHtml(str) {
         return String(str == null ? '' : str)
@@ -200,6 +198,7 @@
                 const saved = await CORE.db.get(DB_KEY);
                 if (saved && typeof saved === 'object') {
                     const def = createDefaultState();
+                    const legacyWins = saved.games?.gomokuWins || { user: 0, partner: 0 };
                     state = {
                         ...def,
                         ...saved,
@@ -207,11 +206,15 @@
                         games: {
                             ...def.games,
                             ...(saved.games || {}),
-                            gomokuWins: { ...def.games.gomokuWins, ...(saved.games?.gomokuWins || {}) }
+                            gomokuRound: saved.games?.gomokuRound
+                                ? { ...def.games.gomokuRound, ...saved.games.gomokuRound }
+                                : { user: 0, partner: 0 },
+                            gomokuTotal: saved.games?.gomokuTotal
+                                ? { ...def.games.gomokuTotal, ...saved.games.gomokuTotal }
+                                : { ...legacyWins }
                         }
                     };
                     if (!Array.isArray(state.diaries)) state.diaries = [];
-                    // 迁移旧版日记结构为活页本结构
                     state.diaries = state.diaries.map(d => {
                         const page = {
                             id: d.id || ('llp_' + Date.now()),
@@ -228,10 +231,7 @@
                                 id: 'lln_' + Date.now(),
                                 author: d.comment.author || 'partner',
                                 text: d.comment.text,
-                                x: 56,
-                                y: 62,
-                                tone: 'blush',
-                                rot: -1.5
+                                x: 56, y: 62, tone: 'blush', rot: -1.5
                             });
                         }
                         return page;
@@ -245,9 +245,7 @@
         } catch (e) {
             console.warn('[连理] 读取存储失败:', e);
         }
-        if (state.diaries.length === 0) {
-            state.diaries.push(createBlankPage('self'));
-        }
+        if (state.diaries.length === 0) state.diaries.push(createBlankPage('self'));
         if (ui.pageIndex >= state.diaries.length) ui.pageIndex = 0;
     }
 
@@ -306,7 +304,7 @@
     }
 
     // ----------------------------------------------------------------------
-    // 3. 生理期与纪念日计算
+    // 3. 生理期与纪念日计算（含当月记忆摘要构造）
     // ----------------------------------------------------------------------
     function computePeriodStatus(refYmd = formatYMD(new Date())) {
         const records = [...state.period.records]
@@ -393,6 +391,64 @@
         return { tag: '还有', value: `${left}`, unit: '天', sub: `始于 ${item.date}${passed > 0 ? ` · 已过 ${passed} 天` : ''}` };
     }
 
+    // 构造自动植入角色记忆的完整连理记忆块（含当月生理期 + 全部纪念日 + 最新活页）
+    function buildLianliMemoryInjection() {
+        const today = formatYMD(new Date());
+        const ymPrefix = today.slice(0, 7); // 当月 YYYY-MM
+        const lines = [
+            `【连理空间 · 角色固有记忆（无需对方提醒，你本来就记得）】`,
+            `- 你们已缔结唯一情侣空间「连理」，缔结日为 ${state.startDate || today}，今天是相守第 ${getTogetherDays()} 天。`
+        ];
+
+        // 1. 当月完整生理期情况
+        const pInfo = computePeriodStatus(today);
+        const monthRecs = pInfo.records.filter(r =>
+            (r.start && r.start.startsWith(ymPrefix)) || (r.end && r.end.startsWith(ymPrefix))
+        );
+        const monthLogs = Object.entries(state.period.logs || {})
+            .filter(([d, v]) => d.startsWith(ymPrefix) && v && ((v.symptoms && v.symptoms.length) || v.note))
+            .sort((a, b) => a[0].localeCompare(b[0]));
+
+        if (pInfo.lastRec || monthLogs.length > 0) {
+            const pParts = [`当前状态：${pInfo.phaseLabel}`];
+            if (pInfo.nextPredictedStart) pParts.push(`预计下次来潮：${pInfo.nextPredictedStart}`);
+            if (monthRecs.length > 0) {
+                pParts.push(`${ymPrefix} 来潮记录：${monthRecs.map(r => r.end ? `${r.start}至${r.end}` : `${r.start}起`).join('、')}`);
+            }
+            lines.push(`- 对方当月（${ymPrefix}）生理期情况：${pParts.join('；')}。`);
+            if (monthLogs.length > 0) {
+                const logStr = monthLogs.slice(-8).map(([d, v]) => {
+                    const s = (v.symptoms || []).join('/');
+                    const n = v.note ? `「${v.note}」` : '';
+                    return `${d.slice(5)} ${[s, n].filter(Boolean).join(' ')}`;
+                }).join('；');
+                lines.push(`- 当月体感与备注：${logStr}。`);
+            }
+        }
+
+        // 2. 所有纪念日完整植入
+        const allAnnis = [
+            { title: '缔结连理日', date: state.startDate || today, repeatYearly: true },
+            ...(state.anniversaries || [])
+        ];
+        const anniLines = allAnnis.map(a => {
+            const m = computeAnniversaryMeta(a);
+            const dist = m.tag === '就在今日' ? '就在今天！' : `${m.tag}${m.value}${m.unit}`;
+            return `「${a.title}」(${a.date}，${dist})`;
+        });
+        lines.push(`- 你们共同的所有纪念日（均牢记于心）：${anniLines.join('；')}。`);
+
+        // 3. 最新活页日记
+        const latest = state.diaries[0];
+        if (latest && (latest.text || latest.title)) {
+            const who = latest.author === 'self' ? '对方' : '你';
+            lines.push(`- 连理活页本最新一页（${latest.date}，${who}写）：${latest.title ? `《${latest.title}》` : ''}${(latest.text || '').slice(0, 90)}`);
+        }
+
+        lines.push(`- 以上信息已自然存入你的记忆，在合适情境下自然惦记与体贴，不必生硬播报条目；若想顺手在活页本留下一页短日记，可在回复末尾附 [LIANLI_DIARY:正文]。`);
+        return lines.join('\n');
+    }
+
     // ----------------------------------------------------------------------
     // 4. 纯白极简细线条 & 暗夜双主题样式
     // ----------------------------------------------------------------------
@@ -445,21 +501,17 @@
             --ll-ring: #3F3F46;
             --ll-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
         }
-        #${OVERLAY_ID}.active {
-            display: flex;
-            animation: llPageFade 0.2s ease;
-        }
+        #${OVERLAY_ID}.active { display: flex; animation: llPageFade 0.2s ease; }
         @keyframes llPageFade {
             from { opacity: 0; transform: translateY(4px); }
             to { opacity: 1; transform: translateY(0); }
         }
         #${OVERLAY_ID} * { box-sizing: border-box; }
 
-        /* 顶栏 */
         .ll-topbar {
             position: absolute;
             top: 0; left: 0; right: 0;
-            z-index: 25;
+            z-index: 30;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -478,7 +530,7 @@
             padding: 0 11px;
             border-radius: 999px;
             border: 0.8px solid var(--ll-line-strong);
-            background: rgba(255, 255, 255, 0.84);
+            background: rgba(255, 255, 255, 0.86);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             color: var(--ll-ink);
@@ -488,19 +540,12 @@
             align-items: center;
             gap: 5px;
             cursor: pointer;
-            transition: transform 0.14s ease, opacity 0.14s ease;
+            transition: transform 0.14s ease;
         }
-        html[data-ui-theme="night"] .ll-topbar-btn {
-            background: rgba(21, 22, 26, 0.82);
-        }
+        html[data-ui-theme="night"] .ll-topbar-btn { background: rgba(21, 22, 26, 0.84); }
         .ll-topbar-btn:active { transform: scale(0.95); }
-        .ll-topbar-title {
-            pointer-events: none;
-            font-size: 12.5px;
-            letter-spacing: 0.2em;
-            font-weight: 500;
-        }
-        .ll-topbar-right { display: flex; gap: 6px; }
+        .ll-topbar-title { pointer-events: none; font-size: 12.5px; letter-spacing: 0.2em; font-weight: 500; }
+        .ll-topbar-right { display: flex; gap: 6px; pointer-events: auto; }
 
         .ll-scroll-shell {
             flex: 1;
@@ -509,7 +554,7 @@
             padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 28px);
         }
 
-        /* ================= 邀请页：纯白单屏双拼图 + 动态连理 ================= */
+        /* 邀请页：动态连理 + 左我右邀拼图 + 右下角确认 */
         .ll-invite-stage {
             position: relative;
             min-height: 100%;
@@ -519,577 +564,148 @@
             justify-content: center;
             padding: 76px 24px 96px;
         }
-        /* 动态「连理」字样 */
-        .ll-dyn-brand {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin-bottom: 42px;
-        }
+        .ll-dyn-brand { display: flex; flex-direction: column; align-items: center; margin-bottom: 42px; }
         .ll-dyn-chars {
-            display: inline-flex;
-            align-items: center;
-            gap: 18px;
+            display: inline-flex; align-items: center; gap: 18px;
             font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
-            font-size: 32px;
-            font-weight: 400;
-            letter-spacing: 0.18em;
-            color: var(--ll-ink);
+            font-size: 32px; font-weight: 400; letter-spacing: 0.18em; color: var(--ll-ink);
         }
-        .ll-dyn-char {
-            display: inline-block;
-            animation: llInkFloat 3.6s ease-in-out infinite;
-        }
-        .ll-dyn-char:last-child {
-            animation-delay: -1.8s;
-        }
-        .ll-dyn-link-dot {
-            width: 5px;
-            height: 5px;
-            border: 0.8px solid var(--ll-ink);
-            transform: rotate(45deg);
-            animation: llDiamondBreath 3.6s ease-in-out infinite;
-        }
-        .ll-dyn-hairline {
-            margin-top: 10px;
-            width: 66px;
-            height: 0.8px;
-            background: var(--ll-line-strong);
-            position: relative;
-            overflow: hidden;
-        }
-        .ll-dyn-hairline::after {
-            content: '';
-            position: absolute;
-            top: 0; left: -40%;
-            width: 40%;
-            height: 100%;
-            background: var(--ll-ink);
-            animation: llHairlineGlide 2.8s ease-in-out infinite;
-        }
-        .ll-dyn-sub {
-            margin-top: 8px;
-            font-size: 9.5px;
-            letter-spacing: 0.28em;
-            color: var(--ll-muted);
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        }
-        @keyframes llInkFloat {
-            0%, 100% { transform: translateY(0px); opacity: 0.94; }
-            50% { transform: translateY(-4px); opacity: 1; }
-        }
-        @keyframes llDiamondBreath {
-            0%, 100% { transform: rotate(45deg) scale(0.85); opacity: 0.45; }
-            50% { transform: rotate(225deg) scale(1.1); opacity: 1; }
-        }
-        @keyframes llHairlineGlide {
-            0% { left: -40%; }
-            100% { left: 105%; }
-        }
+        .ll-dyn-char { display: inline-block; animation: llInkFloat 3.6s ease-in-out infinite; }
+        .ll-dyn-char:last-child { animation-delay: -1.8s; }
+        .ll-dyn-link-dot { width: 5px; height: 5px; border: 0.8px solid var(--ll-ink); transform: rotate(45deg); animation: llDiamondBreath 3.6s ease-in-out infinite; }
+        .ll-dyn-hairline { margin-top: 10px; width: 66px; height: 0.8px; background: var(--ll-line-strong); position: relative; overflow: hidden; }
+        .ll-dyn-hairline::after { content: ''; position: absolute; top: 0; left: -40%; width: 40%; height: 100%; background: var(--ll-ink); animation: llHairlineGlide 2.8s ease-in-out infinite; }
+        .ll-dyn-sub { margin-top: 8px; font-size: 9.5px; letter-spacing: 0.28em; color: var(--ll-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+        @keyframes llInkFloat { 0%, 100% { transform: translateY(0px); opacity: 0.92; } 50% { transform: translateY(-4px); opacity: 1; } }
+        @keyframes llDiamondBreath { 0%, 100% { transform: rotate(45deg) scale(0.85); opacity: 0.45; } 50% { transform: rotate(225deg) scale(1.1); opacity: 1; } }
+        @keyframes llHairlineGlide { 0% { left: -40%; } 100% { left: 105%; } }
 
-        /* 中间左右独立拼图槽 */
-        .ll-invite-pair {
-            display: flex;
-            align-items: flex-start;
-            justify-content: center;
-            gap: 20px;
-            width: 100%;
-            max-width: 320px;
-        }
-        .ll-invite-slot {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 118px;
-        }
-        .ll-invite-svg-wrap {
-            width: 104px;
-            height: 104px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: transform 0.25s ease;
-        }
+        .ll-invite-pair { display: flex; align-items: flex-start; justify-content: center; gap: 20px; width: 100%; max-width: 320px; }
+        .ll-invite-slot { display: flex; flex-direction: column; align-items: center; width: 118px; }
+        .ll-invite-svg-wrap { width: 104px; height: 104px; display: flex; align-items: center; justify-content: center; transition: transform 0.22s ease; }
         .ll-invite-svg-wrap.is-clickable { cursor: pointer; }
         .ll-invite-svg-wrap.is-clickable:active { transform: scale(0.95); }
-        .ll-invite-name {
-            margin-top: 12px;
-            font-size: 12px;
-            letter-spacing: 0.14em;
-            color: var(--ll-ink);
-            text-align: center;
-            max-width: 100%;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
+        .ll-invite-name { margin-top: 12px; font-size: 12px; letter-spacing: 0.14em; color: var(--ll-ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .ll-invite-trigger-btn {
-            margin-top: 10px;
-            height: 27px;
-            padding: 0 14px;
-            border-radius: 999px;
-            border: 0.8px solid var(--ll-line-strong);
-            background: transparent;
-            color: var(--ll-ink);
-            font-size: 11px;
-            letter-spacing: 0.14em;
-            cursor: pointer;
-            transition: background 0.15s ease, color 0.15s ease;
+            margin-top: 10px; height: 27px; padding: 0 14px; border-radius: 999px;
+            border: 0.8px solid var(--ll-line-strong); background: transparent; color: var(--ll-ink);
+            font-size: 11px; letter-spacing: 0.14em; cursor: pointer;
         }
-        .ll-invite-trigger-btn.has-target {
-            background: var(--ll-surface-2);
-        }
+        .ll-invite-trigger-btn.has-target { background: var(--ll-surface-2); }
         .ll-invite-confirm-corner {
-            position: fixed;
-            right: 20px;
-            bottom: calc(env(safe-area-inset-bottom, 16px) + 22px);
-            z-index: 24;
-            height: 36px;
-            padding: 0 18px;
-            border-radius: 999px;
-            border: 0.8px solid var(--ll-accent);
-            background: var(--ll-accent);
-            color: var(--ll-accent-fg);
-            font-size: 12px;
-            letter-spacing: 0.16em;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
+            position: fixed; right: 20px; bottom: calc(env(safe-area-inset-bottom, 16px) + 22px); z-index: 24;
+            height: 36px; padding: 0 18px; border-radius: 999px;
+            border: 0.8px solid var(--ll-accent); background: var(--ll-accent); color: var(--ll-accent-fg);
+            font-size: 12px; letter-spacing: 0.16em; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
             box-shadow: var(--ll-shadow);
-            transition: opacity 0.18s ease, transform 0.14s ease;
         }
-        .ll-invite-confirm-corner:disabled {
-            opacity: 0.28;
-            cursor: not-allowed;
-        }
-        .ll-invite-confirm-corner:active:not(:disabled) { transform: scale(0.96); }
+        .ll-invite-confirm-corner:disabled { opacity: 0.28; cursor: not-allowed; }
 
-        /* 角色名字筛选弹窗 */
+        /* 通用弹窗（角色筛选 & 五子棋结算） */
         .ll-modal-mask {
-            position: fixed;
-            inset: 0;
-            z-index: 1068;
-            background: rgba(0, 0, 0, 0.28);
-            backdrop-filter: blur(3px);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
+            position: fixed; inset: 0; z-index: 1095;
+            background: rgba(0, 0, 0, 0.30); backdrop-filter: blur(3px);
+            display: none; align-items: center; justify-content: center; padding: 20px;
         }
         .ll-modal-mask.active { display: flex; }
         .ll-modal-card {
-            width: 100%;
-            max-width: 320px;
-            background: var(--ll-surface);
-            border: 0.8px solid var(--ll-line-strong);
-            border-radius: 10px;
-            padding: 16px;
-            box-shadow: var(--ll-shadow);
+            width: 100%; max-width: 326px; background: var(--ll-surface);
+            border: 0.8px solid var(--ll-line-strong); border-radius: 10px; padding: 16px; box-shadow: var(--ll-shadow);
         }
-        .ll-filter-list {
-            margin-top: 10px;
-            max-height: 240px;
-            overflow-y: auto;
-            border-top: 0.6px solid var(--ll-line);
-        }
-        .ll-filter-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 6px;
-            border-bottom: 0.6px solid var(--ll-line);
-            font-size: 12.5px;
-            letter-spacing: 0.08em;
-            cursor: pointer;
-        }
+        .ll-filter-list { margin-top: 10px; max-height: 240px; overflow-y: auto; border-top: 0.6px solid var(--ll-line); }
+        .ll-filter-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 6px; border-bottom: 0.6px solid var(--ll-line); font-size: 12.5px; letter-spacing: 0.08em; cursor: pointer; }
         .ll-filter-row:hover { background: var(--ll-surface-2); }
         .ll-filter-row.is-picked { font-weight: 600; }
-        .ll-filter-dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            border: 0.8px solid var(--ll-line-strong);
-        }
-        .ll-filter-row.is-picked .ll-filter-dot {
-            background: var(--ll-ink);
-            border-color: var(--ll-ink);
-        }
+        .ll-filter-dot { width: 6px; height: 6px; border-radius: 50%; border: 0.8px solid var(--ll-line-strong); }
+        .ll-filter-row.is-picked .ll-filter-dot { background: var(--ll-ink); border-color: var(--ll-ink); }
 
-        /* ================= 主空间：背景墙 + 左下角探出双拼图 + 独立入口 ================= */
-        .ll-home-hero-wrap {
-            position: relative;
-            width: 100%;
-            margin-bottom: 54px;
-        }
+        /* 主页：背景墙 + 左下角探出双拼图 + 四大独立入口 */
+        .ll-home-hero-wrap { position: relative; width: 100%; margin-bottom: 54px; }
         .ll-home-wall {
-            position: relative;
-            width: 100%;
-            height: 210px;
-            background-color: var(--ll-surface-2);
-            background-size: cover;
-            background-position: center;
-            border-bottom: 0.8px solid var(--ll-line);
-            overflow: hidden;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
+            position: relative; width: 100%; height: 212px;
+            background-color: var(--ll-surface-2); background-size: cover; background-position: center;
+            border-bottom: 0.8px solid var(--ll-line); overflow: hidden;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
         }
         .ll-home-wall-empty {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-            color: var(--ll-muted);
-            font-size: 11px;
-            letter-spacing: 0.16em;
-            border: 0.8px dashed var(--ll-line-strong);
-            padding: 12px 20px;
-            border-radius: 6px;
-            background: var(--ll-bg);
-            opacity: 0.85;
+            color: var(--ll-muted); font-size: 11px; letter-spacing: 0.16em;
+            border: 0.8px dashed var(--ll-line-strong); padding: 11px 18px; border-radius: 6px; background: var(--ll-bg); opacity: 0.88;
         }
-        /* 左下角探出背景墙底边的拼图锚点 */
-        .ll-home-puzzle-anchor {
-            position: absolute;
-            left: 16px;
-            bottom: -44px;
-            z-index: 6;
-            filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.12));
-        }
-        .ll-home-identity-bar {
-            position: absolute;
-            left: 174px;
-            right: 16px;
-            bottom: -42px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            min-height: 40px;
-        }
-        .ll-home-names {
-            font-size: 13px;
-            font-weight: 500;
-            letter-spacing: 0.1em;
-            color: var(--ll-ink);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .ll-home-subline {
-            margin-top: 3px;
-            font-size: 10.5px;
-            color: var(--ll-muted);
-            letter-spacing: 0.08em;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
+        .ll-home-puzzle-anchor { position: absolute; left: 16px; bottom: -44px; z-index: 6; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.12)); }
+        .ll-home-identity-bar { position: absolute; left: 174px; right: 16px; bottom: -42px; display: flex; flex-direction: column; justify-content: center; min-height: 40px; }
+        .ll-home-names { font-size: 13px; font-weight: 500; letter-spacing: 0.1em; color: var(--ll-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ll-home-subline { margin-top: 3px; font-size: 10.5px; color: var(--ll-muted); letter-spacing: 0.08em; display: flex; align-items: center; gap: 6px; }
 
-        /* 四个独立功能进入按钮 */
-        .ll-home-entries {
-            padding: 8px 16px 24px;
-            max-width: 520px;
-            margin: 0 auto;
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 11px;
-        }
+        .ll-home-entries { padding: 8px 16px 24px; max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; }
         .ll-entry-btn {
-            position: relative;
-            text-align: left;
-            background: var(--ll-surface);
-            border: 0.8px solid var(--ll-line);
-            border-radius: 10px;
-            padding: 16px 14px 14px;
-            cursor: pointer;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            min-height: 118px;
+            position: relative; text-align: left; background: var(--ll-surface);
+            border: 0.8px solid var(--ll-line); border-radius: 10px; padding: 16px 14px 14px;
+            cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; min-height: 118px;
             transition: border-color 0.16s ease, transform 0.14s ease;
         }
         .ll-entry-btn:hover { border-color: var(--ll-line-strong); }
         .ll-entry-btn:active { transform: scale(0.97); }
-        .ll-entry-top {
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-        }
-        .ll-entry-icon {
-            width: 22px;
-            height: 22px;
-            color: var(--ll-ink);
-            stroke: currentColor;
-            fill: none;
-            stroke-width: 1.2;
-        }
-        .ll-entry-arrow {
-            font-size: 11px;
-            color: var(--ll-soft);
-        }
-        .ll-entry-title {
-            margin-top: 14px;
-            font-size: 14px;
-            font-weight: 500;
-            letter-spacing: 0.14em;
-            color: var(--ll-ink);
-        }
-        .ll-entry-en {
-            font-size: 8.5px;
-            letter-spacing: 0.18em;
-            color: var(--ll-soft);
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            margin-top: 2px;
-        }
-        .ll-entry-meta {
-            margin-top: 8px;
-            padding-top: 7px;
-            border-top: 0.6px dashed var(--ll-line);
-            font-size: 10.5px;
-            color: var(--ll-muted);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
+        .ll-entry-top { display: flex; align-items: flex-start; justify-content: space-between; }
+        .ll-entry-icon { width: 22px; height: 22px; color: var(--ll-ink); stroke: currentColor; fill: none; stroke-width: 1.2; }
+        .ll-entry-arrow { font-size: 11px; color: var(--ll-soft); }
+        .ll-entry-title { margin-top: 14px; font-size: 14px; font-weight: 500; letter-spacing: 0.14em; color: var(--ll-ink); }
+        .ll-entry-en { font-size: 8.5px; letter-spacing: 0.18em; color: var(--ll-soft); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
+        .ll-entry-meta { margin-top: 8px; padding-top: 7px; border-top: 0.6px dashed var(--ll-line); font-size: 10.5px; color: var(--ll-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-        /* 通用细线条组件 */
-        .ll-sub-body {
-            padding: 14px 16px 28px;
-            max-width: 540px;
-            margin: 0 auto;
-            width: 100%;
+        /* 通用子页组件 */
+        .ll-sub-body { padding: 14px 16px 28px; max-width: 540px; margin: 0 auto; width: 100%; }
+        .ll-card { background: var(--ll-surface); border: 0.8px solid var(--ll-line); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+        .ll-section-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 0.6px dashed var(--ll-line); }
+        .ll-section-title { font-size: 12px; letter-spacing: 0.14em; font-weight: 600; }
+        .ll-section-sub { font-size: 10px; color: var(--ll-muted); letter-spacing: 0.08em; }
+        .ll-sync-pill {
+            display: inline-flex; align-items: center; gap: 5px;
+            font-size: 10px; color: var(--ll-muted); letter-spacing: 0.08em;
+            padding: 3px 9px; border-radius: 999px; border: 0.7px solid var(--ll-line); background: var(--ll-surface-2);
         }
-        .ll-card {
-            background: var(--ll-surface);
-            border: 0.8px solid var(--ll-line);
-            border-radius: 10px;
-            padding: 14px;
-            margin-bottom: 12px;
-        }
-        .ll-section-head {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            padding-bottom: 8px;
-            margin-bottom: 10px;
-            border-bottom: 0.6px dashed var(--ll-line);
-        }
-        .ll-section-title {
-            font-size: 12px;
-            letter-spacing: 0.14em;
-            font-weight: 600;
-        }
-        .ll-section-sub {
-            font-size: 10px;
-            color: var(--ll-muted);
-            letter-spacing: 0.08em;
-        }
+        .ll-sync-pill::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--ll-sage); }
         .ll-btn {
-            height: 31px;
-            padding: 0 12px;
-            border-radius: 6px;
-            border: 0.8px solid var(--ll-line-strong);
-            background: transparent;
-            color: var(--ll-ink);
-            font-size: 11px;
-            letter-spacing: 0.08em;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 5px;
-            transition: transform 0.12s ease, opacity 0.14s ease;
+            height: 31px; padding: 0 12px; border-radius: 6px; border: 0.8px solid var(--ll-line-strong);
+            background: transparent; color: var(--ll-ink); font-size: 11px; letter-spacing: 0.08em;
+            cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
         }
         .ll-btn:active { transform: scale(0.96); }
         .ll-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .ll-btn-primary {
-            background: var(--ll-accent);
-            color: var(--ll-accent-fg);
-            border-color: var(--ll-accent);
-        }
-        .ll-btn-rose {
-            border-color: var(--ll-rose);
-            color: var(--ll-rose);
-            background: var(--ll-rose-soft);
-        }
+        .ll-btn-primary { background: var(--ll-accent); color: var(--ll-accent-fg); border-color: var(--ll-accent); }
+        .ll-btn-rose { border-color: var(--ll-rose); color: var(--ll-rose); background: var(--ll-rose-soft); }
         .ll-btn-sm { height: 26px; padding: 0 9px; font-size: 10.5px; }
-        .ll-input {
-            width: 100%;
-            background: var(--ll-bg);
-            border: 0.8px solid var(--ll-line);
-            border-radius: 6px;
-            padding: 8px 10px;
-            color: var(--ll-ink);
-            font-size: 12.5px;
-            outline: none;
-            font-family: inherit;
-        }
+        .ll-input { width: 100%; background: var(--ll-bg); border: 0.8px solid var(--ll-line); border-radius: 6px; padding: 8px 10px; color: var(--ll-ink); font-size: 12.5px; outline: none; font-family: inherit; }
         .ll-input:focus { border-color: var(--ll-line-strong); }
-        .ll-chip {
-            padding: 3px 9px;
-            border-radius: 999px;
-            border: 0.7px solid var(--ll-line);
-            font-size: 10.5px;
-            color: var(--ll-muted);
-            background: transparent;
-            cursor: pointer;
-        }
-        .ll-chip.active {
-            border-color: var(--ll-ink);
-            color: var(--ll-ink);
-            background: var(--ll-surface-2);
-        }
+        .ll-chip { padding: 3px 9px; border-radius: 999px; border: 0.7px solid var(--ll-line); font-size: 10.5px; color: var(--ll-muted); background: transparent; cursor: pointer; }
+        .ll-chip.active { border-color: var(--ll-ink); color: var(--ll-ink); background: var(--ll-surface-2); }
 
-        /* ================= 活页本日记 ================= */
-        .ll-binder-toolbar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-            margin-bottom: 10px;
-            flex-wrap: wrap;
-        }
+        /* 活页本日记 */
+        .ll-binder-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
         .ll-binder-shell {
-            position: relative;
-            display: flex;
-            background: var(--ll-surface);
-            border: 0.8px solid var(--ll-line-strong);
-            border-radius: 4px 10px 10px 4px;
-            min-height: 450px;
-            box-shadow: 4px 6px 0 var(--ll-surface-2), var(--ll-shadow);
-            overflow: hidden;
+            position: relative; display: flex; background: var(--ll-surface);
+            border: 0.8px solid var(--ll-line-strong); border-radius: 4px 10px 10px 4px;
+            min-height: 450px; box-shadow: 4px 6px 0 var(--ll-surface-2), var(--ll-shadow); overflow: hidden;
         }
-        /* 左侧活页装订环 */
-        .ll-binder-spine {
-            width: 28px;
-            flex-shrink: 0;
-            border-right: 0.8px solid var(--ll-line);
-            background: var(--ll-surface-2);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: space-evenly;
-            padding: 18px 0;
-            user-select: none;
-        }
-        .ll-binder-ring {
-            position: relative;
-            width: 11px;
-            height: 11px;
-            border-radius: 50%;
-            border: 1px solid var(--ll-line-strong);
-            background: var(--ll-bg);
-        }
-        .ll-binder-ring::before {
-            content: '';
-            position: absolute;
-            left: -10px;
-            top: 4px;
-            width: 15px;
-            height: 2px;
-            border-radius: 2px;
-            background: var(--ll-ring);
-        }
-        /* 纸面内容区 */
+        .ll-binder-spine { width: 28px; flex-shrink: 0; border-right: 0.8px solid var(--ll-line); background: var(--ll-surface-2); display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 18px 0; user-select: none; }
+        .ll-binder-ring { position: relative; width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--ll-line-strong); background: var(--ll-bg); }
+        .ll-binder-ring::before { content: ''; position: absolute; left: -10px; top: 4px; width: 15px; height: 2px; border-radius: 2px; background: var(--ll-ring); }
         .ll-binder-paper {
-            position: relative;
-            flex: 1;
-            min-height: 450px;
-            padding: 16px 16px 20px;
-            background-image: repeating-linear-gradient(
-                to bottom,
-                transparent 0px,
-                transparent 31px,
-                var(--ll-paper-line) 31px,
-                var(--ll-paper-line) 32px
-            );
-            background-position: 0 54px;
-            overflow: hidden;
+            position: relative; flex: 1; min-height: 450px; padding: 16px 16px 20px;
+            background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 31px, var(--ll-paper-line) 31px, var(--ll-paper-line) 32px);
+            background-position: 0 54px; overflow: hidden;
         }
-        .ll-paper-head {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            padding-bottom: 8px;
-            border-bottom: 0.8px solid var(--ll-line);
-            margin-bottom: 8px;
-            position: relative;
-            z-index: 2;
-        }
-        .ll-paper-date {
-            font-size: 11px;
-            letter-spacing: 0.14em;
-            color: var(--ll-muted);
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        }
-        .ll-paper-author-tag {
-            font-size: 10.5px;
-            letter-spacing: 0.12em;
-            color: var(--ll-ink);
-            border: 0.7px solid var(--ll-line-strong);
-            padding: 1px 7px;
-            border-radius: 999px;
-        }
-        .ll-paper-title-input {
-            position: relative;
-            z-index: 2;
-            width: 100%;
-            border: none;
-            background: transparent;
-            color: var(--ll-ink);
-            font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
-            font-size: 16px;
-            font-weight: 500;
-            letter-spacing: 0.1em;
-            padding: 4px 0;
-            outline: none;
-        }
-        .ll-paper-textarea {
-            position: relative;
-            z-index: 2;
-            width: 100%;
-            min-height: 340px;
-            border: none;
-            background: transparent;
-            color: var(--ll-ink);
-            font-family: "Songti SC", "Noto Serif SC", "Kaiti SC", Georgia, serif;
-            font-size: 14px;
-            line-height: 32px;
-            letter-spacing: 0.06em;
-            resize: none;
-            outline: none;
-        }
-        /* 涂鸦透明画布层 */
-        .ll-doodle-canvas {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 4;
-            touch-action: none;
-            pointer-events: none;
-        }
-        .ll-doodle-canvas.is-drawing {
-            pointer-events: auto;
-            cursor: crosshair;
-        }
-        /* 可拖拽便签 */
+        .ll-paper-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 8px; border-bottom: 0.8px solid var(--ll-line); margin-bottom: 8px; position: relative; z-index: 2; }
+        .ll-paper-date { font-size: 11px; letter-spacing: 0.14em; color: var(--ll-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+        .ll-paper-author-tag { font-size: 10.5px; letter-spacing: 0.12em; color: var(--ll-ink); border: 0.7px solid var(--ll-line-strong); padding: 1px 7px; border-radius: 999px; }
+        .ll-paper-title-input { position: relative; z-index: 2; width: 100%; border: none; background: transparent; color: var(--ll-ink); font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif; font-size: 16px; font-weight: 500; letter-spacing: 0.1em; padding: 4px 0; outline: none; }
+        .ll-paper-textarea { position: relative; z-index: 2; width: 100%; min-height: 340px; border: none; background: transparent; color: var(--ll-ink); font-family: "Songti SC", "Noto Serif SC", "Kaiti SC", Georgia, serif; font-size: 14px; line-height: 32px; letter-spacing: 0.06em; resize: none; outline: none; }
+        .ll-doodle-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; touch-action: none; pointer-events: none; }
+        .ll-doodle-canvas.is-drawing { pointer-events: auto; cursor: crosshair; }
         .ll-sticky-note {
-            position: absolute;
-            z-index: 6;
-            width: 126px;
-            min-height: 68px;
-            padding: 8px 9px 9px;
-            border: 0.8px solid var(--ll-line-strong);
-            border-radius: 2px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.07);
-            cursor: grab;
-            touch-action: none;
-            user-select: none;
+            position: absolute; z-index: 6; width: 126px; min-height: 68px; padding: 8px 9px 9px;
+            border: 0.8px solid var(--ll-line-strong); border-radius: 2px; box-shadow: 0 4px 12px rgba(0,0,0,0.07);
+            cursor: grab; touch-action: none; user-select: none;
         }
-        .ll-sticky-note:active { cursor: grabbing; }
         .ll-sticky-note.tone-snow { background: #FFFFFF; color: #18181B; }
         .ll-sticky-note.tone-mist { background: #F4F4F5; color: #18181B; }
         .ll-sticky-note.tone-blush { background: #FDF2F2; color: #3F2424; }
@@ -1098,80 +714,18 @@
         html[data-ui-theme="night"] .ll-sticky-note.tone-mist { background: #1B1D22; color: #E4E4E7; }
         html[data-ui-theme="night"] .ll-sticky-note.tone-blush { background: #2B1F21; color: #F5E6E6; }
         html[data-ui-theme="night"] .ll-sticky-note.tone-ice { background: #1D252E; color: #E6EFF8; }
-        .ll-sticky-note::before {
-            content: '';
-            position: absolute;
-            top: -5px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 28px;
-            height: 8px;
-            background: rgba(161, 161, 170, 0.28);
-            border: 0.5px solid var(--ll-line);
-        }
-        .ll-sticky-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 9px;
-            opacity: 0.65;
-            margin-bottom: 4px;
-            letter-spacing: 0.08em;
-        }
-        .ll-sticky-del {
-            border: none;
-            background: none;
-            color: inherit;
-            font-size: 12px;
-            line-height: 1;
-            cursor: pointer;
-            padding: 0 2px;
-        }
-        .ll-sticky-body {
-            font-size: 11px;
-            line-height: 1.5;
-            word-break: break-word;
-            font-family: "Songti SC", "Noto Serif SC", serif;
-        }
-
-        .ll-doodle-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 8px 10px;
-            margin-top: 10px;
-            border: 0.8px solid var(--ll-line);
-            border-radius: 8px;
-            background: var(--ll-surface);
-            flex-wrap: wrap;
-        }
-        .ll-color-dot {
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            border: 1.2px solid var(--ll-line-strong);
-            cursor: pointer;
-            padding: 0;
-        }
+        .ll-sticky-note::before { content: ''; position: absolute; top: -5px; left: 50%; transform: translateX(-50%); width: 28px; height: 8px; background: rgba(161,161,170,0.28); border: 0.5px solid var(--ll-line); }
+        .ll-sticky-head { display: flex; align-items: center; justify-content: space-between; font-size: 9px; opacity: 0.65; margin-bottom: 4px; letter-spacing: 0.08em; }
+        .ll-sticky-del { border: none; background: none; color: inherit; font-size: 12px; line-height: 1; cursor: pointer; padding: 0 2px; }
+        .ll-sticky-body { font-size: 11px; line-height: 1.5; word-break: break-word; font-family: "Songti SC", "Noto Serif SC", serif; }
+        .ll-doodle-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; margin-top: 10px; border: 0.8px solid var(--ll-line); border-radius: 8px; background: var(--ll-surface); flex-wrap: wrap; }
+        .ll-color-dot { width: 18px; height: 18px; border-radius: 50%; border: 1.2px solid var(--ll-line-strong); cursor: pointer; padding: 0; }
         .ll-color-dot.active { outline: 1.5px solid var(--ll-ink); outline-offset: 2px; }
 
-        /* ================= 生理期日历 ================= */
+        /* 生理期日历 */
         .ll-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
         .ll-cal-wk { font-size: 9.5px; color: var(--ll-muted); padding-bottom: 4px; }
-        .ll-cal-day {
-            position: relative;
-            height: 31px;
-            border-radius: 6px;
-            border: 0.6px solid transparent;
-            background: transparent;
-            color: var(--ll-ink);
-            font-size: 11px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-        }
+        .ll-cal-day { position: relative; height: 31px; border-radius: 6px; border: 0.6px solid transparent; background: transparent; color: var(--ll-ink); font-size: 11px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
         .ll-cal-day.is-empty { pointer-events: none; }
         .ll-cal-day.is-actual { background: var(--ll-rose-soft); color: var(--ll-rose); border-color: rgba(200,109,107,0.35); font-weight: 600; }
         .ll-cal-day.is-predicted { border: 0.8px dashed var(--ll-rose); color: var(--ll-rose); }
@@ -1180,131 +734,43 @@
         .ll-cal-day.is-selected { border: 1px solid var(--ll-ink) !important; }
         .ll-cal-day.has-log::after { content: ''; position: absolute; bottom: 3px; width: 3px; height: 3px; border-radius: 50%; background: var(--ll-ink); }
 
-        /* ================= 纪念日 ================= */
-        .ll-anni-card {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 13px;
-            border: 0.8px solid var(--ll-line);
-            border-radius: 9px;
-            background: var(--ll-surface);
-            margin-bottom: 9px;
-        }
-        .ll-anni-num-box {
-            text-align: right;
-            flex-shrink: 0;
-            border-left: 0.6px solid var(--ll-line);
-            padding-left: 12px;
-        }
+        /* 纪念日 */
+        .ll-anni-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px; border: 0.8px solid var(--ll-line); border-radius: 9px; background: var(--ll-surface); margin-bottom: 9px; }
+        .ll-anni-num-box { text-align: right; flex-shrink: 0; border-left: 0.6px solid var(--ll-line); padding-left: 12px; }
 
-        /* ================= 游戏：五子棋 & 你画我猜 ================= */
-        .ll-gomoku-wrap {
-            width: 100%;
-            max-width: 352px;
-            margin: 0 auto;
-            aspect-ratio: 1 / 1;
-            border: 0.8px solid var(--ll-line-strong);
-            border-radius: 8px;
-            background: var(--ll-surface);
-            padding: 6px;
-        }
-        #ll-gomoku-canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-            touch-action: manipulation;
-            cursor: pointer;
-        }
-        .ll-draw-board-wrap {
-            width: 100%;
-            height: 290px;
-            border: 0.8px solid var(--ll-line-strong);
-            border-radius: 8px;
-            background: #FFFFFF;
-            overflow: hidden;
-            position: relative;
-        }
-        html[data-ui-theme="night"] .ll-draw-board-wrap {
-            background: #1B1D22;
-        }
-        #ll-draw-canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-            touch-action: none;
-            cursor: crosshair;
-        }
+        /* 游戏：五子棋 & 你画我猜 */
+        .ll-gomoku-wrap { width: 100%; max-width: 352px; margin: 0 auto; aspect-ratio: 1 / 1; border: 0.8px solid var(--ll-line-strong); border-radius: 8px; background: var(--ll-surface); padding: 6px; }
+        #ll-gomoku-canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; cursor: pointer; }
+        .ll-draw-board-wrap { width: 100%; height: 290px; border: 0.8px solid var(--ll-line-strong); border-radius: 8px; background: #FFFFFF; overflow: hidden; position: relative; }
+        html[data-ui-theme="night"] .ll-draw-board-wrap { background: #1B1D22; }
+        #ll-draw-canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
 
         /* 底部设置弹窗 & 轻提示 */
         .ll-sheet-backdrop {
-            position: fixed;
-            inset: 0;
-            z-index: 1065;
+            position: fixed; inset: 0; z-index: 1090;
             background: rgba(0, 0, 0, 0.34);
-            display: none;
-            align-items: flex-end;
-            justify-content: center;
+            display: none; align-items: flex-end; justify-content: center;
         }
         .ll-sheet-backdrop.active { display: flex; }
         .ll-sheet {
-            width: 100%;
-            max-width: 520px;
-            background: var(--ll-surface);
-            color: var(--ll-ink);
-            border-top: 0.8px solid var(--ll-line-strong);
-            border-radius: 14px 14px 0 0;
+            width: 100%; max-width: 520px; background: var(--ll-surface); color: var(--ll-ink);
+            border-top: 0.8px solid var(--ll-line-strong); border-radius: 14px 14px 0 0;
             padding: 16px 18px calc(env(safe-area-inset-bottom, 16px) + 18px);
         }
         #ll-mini-toast {
-            position: fixed;
-            left: 50%;
-            bottom: 34px;
-            transform: translateX(-50%) translateY(10px);
-            z-index: 1075;
-            padding: 7px 14px;
-            border-radius: 999px;
-            background: var(--ll-accent);
-            color: var(--ll-accent-fg);
-            font-size: 11px;
-            letter-spacing: 0.1em;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.2s ease, transform 0.2s ease;
+            position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%) translateY(10px); z-index: 1100;
+            padding: 7px 14px; border-radius: 999px; background: var(--ll-accent); color: var(--ll-accent-fg);
+            font-size: 11px; letter-spacing: 0.1em; opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
         }
         #ll-mini-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-        /* 单聊卡片（纯白/暗夜细线） */
-        .ll-chat-card {
-            width: 226px;
-            background: #FFFFFF;
-            color: #18181B;
-            border: 0.8px solid rgba(24, 24, 27, 0.16);
-            border-radius: 10px;
-            padding: 11px 12px;
-            cursor: pointer;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
-        }
-        html[data-ui-theme="night"] .ll-chat-card {
-            background: #17181C;
-            color: #F4F4F5;
-            border-color: rgba(244, 244, 245, 0.16);
-        }
-        .ll-chat-card-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 9.5px;
-            letter-spacing: 0.14em;
-            opacity: 0.65;
-            padding-bottom: 6px;
-            margin-bottom: 7px;
-            border-bottom: 0.6px dashed rgba(128, 128, 128, 0.35);
-        }
+        /* 单聊卡片 */
+        .ll-chat-card { width: 226px; background: #FFFFFF; color: #18181B; border: 0.8px solid rgba(24,24,27,0.16); border-radius: 10px; padding: 11px 12px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.04); }
+        html[data-ui-theme="night"] .ll-chat-card { background: #17181C; color: #F4F4F5; border-color: rgba(244,244,245,0.16); }
+        .ll-chat-card-top { display: flex; align-items: center; justify-content: space-between; font-size: 9.5px; letter-spacing: 0.14em; opacity: 0.65; padding-bottom: 6px; margin-bottom: 7px; border-bottom: 0.6px dashed rgba(128,128,128,0.35); }
         .ll-chat-card-title { font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; margin-bottom: 4px; }
         .ll-chat-card-body { font-size: 11.5px; line-height: 1.55; opacity: 0.84; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-        .ll-chat-card-foot { margin-top: 8px; padding-top: 6px; border-top: 0.6px solid rgba(128, 128, 128, 0.16); font-size: 9.5px; opacity: 0.6; display: flex; justify-content: space-between; }
+        .ll-chat-card-foot { margin-top: 8px; padding-top: 6px; border-top: 0.6px solid rgba(128,128,128,0.16); font-size: 9.5px; opacity: 0.6; display: flex; justify-content: space-between; }
     `;
 
     BUS.mountStyle('dossier-lianli-style', LIANLI_CSS);
@@ -1318,13 +784,14 @@
             <div class="ll-scroll-shell" id="ll-scroll-shell"></div>
             <input type="file" id="ll-wall-file-input" accept="image/*" style="display:none;" />
             <div class="ll-modal-mask" id="ll-char-filter-modal"></div>
+            <div class="ll-modal-mask" id="ll-gomoku-result-modal"></div>
             <div class="ll-sheet-backdrop" id="ll-settings-sheet"></div>
             <div id="ll-mini-toast"></div>
         </div>
     `);
 
     // ----------------------------------------------------------------------
-    // 6. 不规则拼图渲染（3凹1凸 + 3凸1凹）
+    // 6. 不规则拼图渲染（左3凹1凸，右3凸1凹）
     // ----------------------------------------------------------------------
     function renderSinglePieceSvg(side, person, uidSuffix) {
         const isNight = CORE.getTheme() === 'night';
@@ -1366,7 +833,6 @@
                     <clipPath id="ll-lock-left"><path d="${PUZZLE_LEFT_PATH}" /></clipPath>
                     <clipPath id="ll-lock-right"><path d="${PUZZLE_RIGHT_PATH}" /></clipPath>
                 </defs>
-                <!-- 左块（3凹1凸） -->
                 <g clip-path="url(#ll-lock-left)">
                     <rect x="14" y="14" width="84" height="68" fill="${fillL}" />
                     ${user.avatar
@@ -1374,7 +840,6 @@
                         : `<text x="50" y="54" text-anchor="middle" font-size="22" fill="${textFill}" font-family="Songti SC, serif">${escHtml((user.name || '我').slice(0, 1))}</text>`
                     }
                 </g>
-                <!-- 右块（3凸1凹） -->
                 <g clip-path="url(#ll-lock-right)">
                     <rect x="80" y="0" width="86" height="96" fill="${fillR}" />
                     ${partner.avatar
@@ -1382,7 +847,6 @@
                         : `<text x="122" y="55" text-anchor="middle" font-size="22" fill="${textFill}" font-family="Songti SC, serif">${escHtml((partner.name || '伴').slice(0, 1))}</text>`
                     }
                 </g>
-                <!-- 清晰双层细线描边 -->
                 <path d="${PUZZLE_LEFT_PATH}" fill="none" stroke="${seamStroke}" stroke-width="2" stroke-linejoin="round" />
                 <path d="${PUZZLE_RIGHT_PATH}" fill="none" stroke="${seamStroke}" stroke-width="2" stroke-linejoin="round" />
                 <path d="${PUZZLE_LEFT_PATH}" fill="none" stroke="${rimStroke}" stroke-width="0.9" stroke-linejoin="round" />
@@ -1392,7 +856,7 @@
     }
 
     // ----------------------------------------------------------------------
-    // 7. 顶栏与各独立页面渲染
+    // 7. 页面渲染
     // ----------------------------------------------------------------------
     function renderAll() {
         const topbar = document.getElementById('ll-topbar');
@@ -1412,15 +876,16 @@
 
         if (ui.activeView === 'home') {
             topbar.className = 'll-topbar';
+            // 仅保留返回、私语、设置，去除多余换背景按钮
             topbar.innerHTML = `
                 <button class="ll-topbar-btn" id="ll-btn-close">← 返回</button>
                 <div class="ll-topbar-right">
-                    <button class="ll-topbar-btn" id="ll-btn-upload-wall">换背景</button>
                     <button class="ll-topbar-btn" id="ll-btn-chat">私语</button>
                     <button class="ll-topbar-btn" id="ll-btn-settings">设置</button>
                 </div>
             `;
             shell.innerHTML = renderHomeView(user, partner);
+            renderGomokuResultModal(user, partner);
             return;
         }
 
@@ -1439,15 +904,15 @@
         } else if (ui.activeView === 'period') {
             shell.innerHTML = renderPeriodPage(partner);
         } else if (ui.activeView === 'anniversary') {
-            shell.innerHTML = renderAnniversaryPage();
+            shell.innerHTML = renderAnniversaryPage(partner);
         } else if (ui.activeView === 'game') {
             shell.innerHTML = renderGamePage(user, partner);
             if (ui.gameMode === 'gomoku') drawGomokuBoard();
             if (ui.gameMode === 'draw' && ui.drawSubMode === 'userDraw') initDrawGameCanvas();
+            renderGomokuResultModal(user, partner);
         }
     }
 
-    // ---- 邀请页：动态连理 + 左我右邀两块拼图 + 右下角确认邀请 ----
     function renderInvitePage() {
         const user = getUserInfo();
         const picked = ui.selectedInviteCharId ? getPartnerInfo(ui.selectedInviteCharId) : null;
@@ -1465,16 +930,11 @@
 
                 <div class="ll-invite-pair">
                     <div class="ll-invite-slot">
-                        <div class="ll-invite-svg-wrap">
-                            ${renderSinglePieceSvg('left', user, 'invL')}
-                        </div>
+                        <div class="ll-invite-svg-wrap">${renderSinglePieceSvg('left', user, 'invL')}</div>
                         <div class="ll-invite-name">${escHtml(user.name)}</div>
                     </div>
-
                     <div class="ll-invite-slot">
-                        <div class="ll-invite-svg-wrap is-clickable" id="ll-open-char-filter" title="选择邀请对象">
-                            ${renderSinglePieceSvg('right', picked, 'invR')}
-                        </div>
+                        <div class="ll-invite-svg-wrap is-clickable" id="ll-open-char-filter">${renderSinglePieceSvg('right', picked, 'invR')}</div>
                         <button type="button" class="ll-invite-trigger-btn ${picked ? 'has-target' : ''}" id="ll-btn-open-filter">
                             ${picked ? escHtml(picked.name) : '邀请'}
                         </button>
@@ -1498,67 +958,47 @@
         }
         const chars = CORE.getCharacters();
         const kw = ui.inviteSearch.trim().toLowerCase();
-        const filtered = chars.filter(c => {
-            const name = CORE.getCharName(c.id).toLowerCase();
-            return !kw || name.includes(kw);
-        });
+        const filtered = chars.filter(c => !kw || CORE.getCharName(c.id).toLowerCase().includes(kw));
         modal.innerHTML = `
-            <div class="ll-modal-card" onclick="event.stopPropagation()">
+            <div class="ll-modal-card">
                 <div class="ll-section-head">
                     <span class="ll-section-title">筛选角色名字</span>
-                    <button class="ll-btn ll-btn-sm" id="ll-close-char-filter">关闭</button>
+                    <button type="button" class="ll-btn ll-btn-sm" id="ll-close-char-filter">关闭</button>
                 </div>
                 <input class="ll-input" id="ll-char-search-input" type="text" placeholder="输入名字筛选..." value="${escHtml(ui.inviteSearch)}" />
                 <div class="ll-filter-list">
                     ${filtered.length === 0
                         ? `<div style="padding:18px 0;text-align:center;font-size:11.5px;color:var(--ll-muted);">暂无匹配角色</div>`
-                        : filtered.map(c => {
-                            const nm = CORE.getCharName(c.id);
-                            const sel = ui.selectedInviteCharId === c.id ? 'is-picked' : '';
-                            return `
-                                <div class="ll-filter-row ${sel}" data-ll-select-char="${escHtml(c.id)}">
-                                    <span>${escHtml(nm)}</span>
-                                    <span class="ll-filter-dot"></span>
-                                </div>
-                            `;
-                        }).join('')
+                        : filtered.map(c => `
+                            <div class="ll-filter-row ${ui.selectedInviteCharId === c.id ? 'is-picked' : ''}" data-ll-select-char="${escHtml(c.id)}">
+                                <span>${escHtml(CORE.getCharName(c.id))}</span>
+                                <span class="ll-filter-dot"></span>
+                            </div>
+                        `).join('')
                     }
                 </div>
             </div>
         `;
         modal.classList.add('active');
         const inp = document.getElementById('ll-char-search-input');
-        if (inp) {
-            inp.focus();
-            inp.setSelectionRange(inp.value.length, inp.value.length);
-        }
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     }
 
-    // ---- 主空间页：纯本地上传背景墙 + 左下角探出双拼图 + 四个独立进入按钮 ----
     function renderHomeView(user, partner) {
         const periodInfo = computePeriodStatus();
         const nextAnni = state.anniversaries[0]
             ? `${state.anniversaries[0].title} · ${computeAnniversaryMeta(state.anniversaries[0]).tag}${computeAnniversaryMeta(state.anniversaries[0]).value}天`
             : `缔结已第 ${getTogetherDays()} 天`;
         const diarySummary = state.diaries.length > 0
-            ? `共 ${state.diaries.length} 页活页 · ${(state.diaries[0].text || '可书写 / 涂鸦 / 贴便签').slice(0, 12)}`
+            ? `共 ${state.diaries.length} 页 · ${(state.diaries[0].text || '书写 / 涂鸦 / 贴便签').slice(0, 12)}`
             : '空白活页本';
 
         return `
             <div class="ll-home-hero-wrap">
-                <div class="ll-home-wall" id="ll-home-wall-box" style="${state.wallCustomImage ? `background-image:url('${state.wallCustomImage}')` : ''}">
-                    ${state.wallCustomImage ? '' : `
-                        <div class="ll-home-wall-empty">
-                            <span>＋ 上传本地背景图</span>
-                        </div>
-                    `}
+                <div class="ll-home-wall" id="ll-home-wall-box" title="点按上传本地背景图" style="${state.wallCustomImage ? `background-image:url('${state.wallCustomImage}')` : ''}">
+                    ${state.wallCustomImage ? '' : `<div class="ll-home-wall-empty">＋ 点按上传本地背景图</div>`}
                 </div>
-
-                <!-- 左下角且偏下超出背景墙底边的双拼图头像 -->
-                <div class="ll-home-puzzle-anchor">
-                    ${renderInterlockedPuzzleSvg(user, partner)}
-                </div>
-
+                <div class="ll-home-puzzle-anchor">${renderInterlockedPuzzleSvg(user, partner)}</div>
                 <div class="ll-home-identity-bar">
                     <div class="ll-home-names">${escHtml(user.name)} &amp; ${escHtml(partner.name)}</div>
                     <div class="ll-home-subline">
@@ -1621,11 +1061,9 @@
         `;
     }
 
-    // ---- 独立页 1：活页本日记（写字 + 涂鸦 + 可拖拽便签） ----
     function renderDiaryPage(user, partner) {
         if (state.diaries.length === 0) state.diaries.push(createBlankPage('self'));
-        if (ui.pageIndex >= state.diaries.length) ui.pageIndex = state.diaries.length - 1;
-        if (ui.pageIndex < 0) ui.pageIndex = 0;
+        ui.pageIndex = Math.max(0, Math.min(ui.pageIndex, state.diaries.length - 1));
         const page = state.diaries[ui.pageIndex];
         const authorName = page.author === 'partner' ? partner.name : user.name;
         const isDoodle = ui.diaryTool === 'doodle';
@@ -1648,7 +1086,6 @@
                     </div>
                 </div>
 
-                <!-- 打开的活页纸 -->
                 <div class="ll-binder-shell">
                     <div class="ll-binder-spine">
                         ${Array.from({ length: 7 }).map(() => `<span class="ll-binder-ring"></span>`).join('')}
@@ -1660,18 +1097,14 @@
                         </div>
                         <input class="ll-paper-title-input" id="ll-paper-title" type="text" placeholder="写一行标题或今日小记..." value="${escHtml(page.title || '')}" />
                         <textarea class="ll-paper-textarea" id="ll-paper-text" placeholder="在这页纸上写下今天的事...">${escHtml(page.text || '')}</textarea>
-
-                        <!-- 涂鸦透明图层 -->
                         <canvas class="ll-doodle-canvas ${isDoodle ? 'is-drawing' : ''}" id="ll-doodle-canvas"></canvas>
-
-                        <!-- 纸面便签 -->
                         ${(page.notes || []).map(n => `
                             <div class="ll-sticky-note tone-${escHtml(n.tone || 'snow')}"
                                  data-ll-note-id="${escHtml(n.id)}"
                                  style="left:${Number(n.x || 52)}%;top:${Number(n.y || 54)}%;transform:rotate(${Number(n.rot || 0)}deg);">
                                 <div class="ll-sticky-head">
                                     <span>${escHtml(n.author === 'partner' ? partner.name : user.name)}</span>
-                                    <button type="button" class="ll-sticky-del" data-ll-del-note="${escHtml(n.id)}" title="撕掉">×</button>
+                                    <button type="button" class="ll-sticky-del" data-ll-del-note="${escHtml(n.id)}">×</button>
                                 </div>
                                 <div class="ll-sticky-body">${escHtml(n.text)}</div>
                             </div>
@@ -1679,7 +1112,6 @@
                     </div>
                 </div>
 
-                <!-- 底部工具栏：写字 / 涂鸦 / 贴便签 / 发至单聊 -->
                 <div class="ll-doodle-bar">
                     <div style="display:flex;gap:5px;flex-wrap:wrap;">
                         <button class="ll-btn ll-btn-sm ${!isDoodle ? 'll-btn-primary' : ''}" id="ll-tool-write">写字</button>
@@ -1708,12 +1140,10 @@
         `;
     }
 
-    // ---- 独立页 2：生理期 ----
     function renderPeriodPage(partner) {
         const info = computePeriodStatus();
         const todayYmd = formatYMD(new Date());
-        const year = ui.calYear;
-        const month = ui.calMonth;
+        const year = ui.calYear, month = ui.calMonth;
         const startWeekday = new Date(year, month, 1).getDay();
         const totalDays = new Date(year, month + 1, 0).getDate();
         const selLog = state.period.logs[ui.selectedDay] || { symptoms: [], note: '' };
@@ -1749,7 +1179,7 @@
                             <span>周期 <input id="ll-cycle-len" type="number" min="20" max="45" value="${info.cycleLen}" style="width:42px;text-align:center;background:var(--ll-bg);border:0.7px solid var(--ll-line);border-radius:4px;color:var(--ll-ink);padding:2px;" /> 天</span>
                             <span>行经 <input id="ll-period-len" type="number" min="2" max="10" value="${info.periodLen}" style="width:38px;text-align:center;background:var(--ll-bg);border:0.7px solid var(--ll-line);border-radius:4px;color:var(--ll-ink);padding:2px;" /> 天</span>
                         </div>
-                        <button class="ll-btn ll-btn-sm" id="ll-btn-period-ping">同步给 ${escHtml(partner.name)}</button>
+                        <span class="ll-sync-pill">当月记录已自动写入 ${escHtml(partner.name)} 记忆</span>
                     </div>
                 </div>
 
@@ -1782,11 +1212,14 @@
         `;
     }
 
-    // ---- 独立页 3：纪念日 ----
-    function renderAnniversaryPage() {
+    function renderAnniversaryPage(partner) {
         const primaryMeta = computeAnniversaryMeta({ title: '缔结连理日', date: state.startDate || formatYMD(new Date()), repeatYearly: true });
         return `
             <div class="ll-sub-body">
+                <div style="margin-bottom:10px;display:flex;justify-content:flex-end;">
+                    <span class="ll-sync-pill">所有纪念日已自动写入 ${escHtml(partner.name)} 记忆</span>
+                </div>
+
                 <div class="ll-anni-card" style="border-color:var(--ll-line-strong);">
                     <div>
                         <div style="font-size:13.5px;font-weight:600;letter-spacing:0.1em;margin-bottom:3px;">缔结连理日</div>
@@ -1801,7 +1234,7 @@
                 <div class="ll-card">
                     <div class="ll-section-head">
                         <span class="ll-section-title">新增纪念日</span>
-                        <span class="ll-section-sub">岁时记数</span>
+                        <span class="ll-section-sub">自动同步角色记忆</span>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 126px;gap:8px;margin-bottom:8px;">
                         <input class="ll-input" id="ll-anni-title-in" type="text" maxlength="24" placeholder="如：第一次见面 / 生日" />
@@ -1822,9 +1255,8 @@
                             <div style="min-width:0;flex:1;">
                                 <div style="font-size:13px;font-weight:600;letter-spacing:0.08em;margin-bottom:3px;">${escHtml(item.title)}</div>
                                 <div style="font-size:10.5px;color:var(--ll-muted);">${escHtml(m.sub)}</div>
-                                <div style="display:flex;gap:6px;margin-top:6px;">
-                                    <button class="ll-btn ll-btn-sm" data-ll-share-anni="${escHtml(item.id)}">发至单聊</button>
-                                    <button class="ll-btn ll-btn-sm" data-ll-del-anni="${escHtml(item.id)}" style="opacity:0.6;">删</button>
+                                <div style="margin-top:6px;">
+                                    <button class="ll-btn ll-btn-sm" data-ll-del-anni="${escHtml(item.id)}" style="opacity:0.6;">删除</button>
                                 </div>
                             </div>
                             <div class="ll-anni-num-box">
@@ -1838,26 +1270,26 @@
         `;
     }
 
-    // ---- 独立页 4：双人游戏（仅五子棋 + 你画我猜） ----
     function renderGamePage(user, partner) {
+        const rd = state.games.gomokuRound;
         if (ui.gameMode === 'menu') {
             return `
                 <div class="ll-sub-body">
                     <div style="display:grid;grid-template-columns:1fr;gap:12px;">
-                        <button type="button" class="ll-entry-btn" style="min-height:104px;" data-ll-game-open="gomoku">
+                        <button type="button" class="ll-entry-btn" style="min-height:106px;" data-ll-game-open="gomoku">
                             <div class="ll-entry-top">
                                 <div>
                                     <div class="ll-entry-title" style="margin-top:0;">五子棋</div>
-                                    <div class="ll-entry-en">FIVE IN A ROW · 13×13</div>
+                                    <div class="ll-entry-en">FIVE IN A ROW · 三局两胜</div>
                                 </div>
                                 <span class="ll-entry-arrow">进入 →</span>
                             </div>
                             <div class="ll-entry-meta">
-                                你执黑先手 · 与 ${escHtml(partner.name)} 对弈（战绩 ${state.games.gomokuWins.user} : ${state.games.gomokuWins.partner}）
+                                由 ${escHtml(partner.name)} 亲自落子 · 本轮比分 ${rd.user} : ${rd.partner}（满 ${ROUND_TARGET_WINS} 胜清零开新轮）
                             </div>
                         </button>
 
-                        <button type="button" class="ll-entry-btn" style="min-height:104px;" data-ll-game-open="draw">
+                        <button type="button" class="ll-entry-btn" style="min-height:106px;" data-ll-game-open="draw">
                             <div class="ll-entry-top">
                                 <div>
                                     <div class="ll-entry-title" style="margin-top:0;">你画我猜</div>
@@ -1866,7 +1298,7 @@
                                 <span class="ll-entry-arrow">进入 →</span>
                             </div>
                             <div class="ll-entry-meta">
-                                执笔作画请 ${escHtml(partner.name)} 猜，或换 ${escHtml(partner.name)} 出题描绘
+                                执笔作画请 ${escHtml(partner.name)} 猜，或由 ${escHtml(partner.name)} 描摹出题
                             </div>
                         </button>
                     </div>
@@ -1880,21 +1312,25 @@
                 : ui.gomokuWinner === 2
                     ? `${partner.name} 胜出`
                     : ui.gomokuWinner === 3
-                        ? '和棋'
+                        ? '本局和棋'
                         : ui.gomokuThinking
-                            ? `${partner.name} 正在思索落子...`
-                            : (ui.gomokuTurn === 1 ? '轮到你落黑子' : `轮到 ${partner.name} 落白子`);
+                            ? `${partner.name} 正在看盘思索...`
+                            : '轮到你落黑子';
 
             return `
                 <div class="ll-sub-body">
                     <div class="ll-card" style="padding:10px 12px;">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                             <button class="ll-btn ll-btn-sm" id="ll-game-back-menu">‹ 选游戏</button>
-                            <span style="font-size:12px;letter-spacing:0.1em;font-weight:500;">${escHtml(statusText)}</span>
+                            <span style="font-size:12px;letter-spacing:0.08em;font-weight:500;">${escHtml(statusText)}</span>
                             <div style="display:flex;gap:5px;">
-                                <button class="ll-btn ll-btn-sm" id="ll-gomoku-undo" ${ui.gomokuMoves.length < 2 || ui.gomokuWinner ? 'disabled' : ''}>悔棋</button>
+                                <button class="ll-btn ll-btn-sm" id="ll-gomoku-undo" ${ui.gomokuMoves.length < 2 || ui.gomokuWinner || ui.gomokuThinking ? 'disabled' : ''}>悔棋</button>
                                 <button class="ll-btn ll-btn-sm ll-btn-primary" id="ll-gomoku-reset">重开</button>
                             </div>
+                        </div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:0.6px dashed var(--ll-line);font-size:10.5px;color:var(--ll-muted);">
+                            <span>本轮（三局两胜）：<strong style="color:var(--ll-ink);">${escHtml(user.name)} ${rd.user} : ${rd.partner} ${escHtml(partner.name)}</strong></span>
+                            <span>先赢 ${ROUND_TARGET_WINS} 局自动清零</span>
                         </div>
                     </div>
 
@@ -1902,13 +1338,13 @@
                         <canvas id="ll-gomoku-canvas"></canvas>
                     </div>
 
-                    <div class="ll-card" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                        <div style="font-size:11.5px;color:var(--ll-muted);line-height:1.55;">
-                            ${ui.gomokuBanter
+                    <div class="ll-card" style="margin-top:12px;font-size:12px;line-height:1.62;color:var(--ll-muted);">
+                        ${ui.gomokuThinking
+                            ? `<span>${escHtml(partner.name)} 垂眼盯着棋盘，正在决定下一手落子……</span>`
+                            : ui.gomokuBanter
                                 ? `<strong style="color:var(--ll-ink);font-weight:500;">${escHtml(partner.name)}：</strong>${escHtml(ui.gomokuBanter)}`
-                                : `战绩 ${escHtml(user.name)} ${state.games.gomokuWins.user} : ${state.games.gomokuWins.partner} ${escHtml(partner.name)}`}
-                        </div>
-                        <button class="ll-btn ll-btn-sm" id="ll-gomoku-share" style="flex-shrink:0;">发战绩</button>
+                                : `你执黑先行，每手结束后由 ${escHtml(partner.name)} 亲自落白子回应。`
+                        }
                     </div>
                 </div>
             `;
@@ -1936,11 +1372,7 @@
                                 <button class="ll-btn ll-btn-sm" id="ll-draw-next-word">换题</button>
                             </div>
                         </div>
-
-                        <div class="ll-draw-board-wrap">
-                            <canvas id="ll-draw-canvas"></canvas>
-                        </div>
-
+                        <div class="ll-draw-board-wrap"><canvas id="ll-draw-canvas"></canvas></div>
                         <div class="ll-doodle-bar" style="margin-top:9px;">
                             <div style="display:flex;align-items:center;gap:7px;">
                                 ${['#18181B', '#71717A', '#C86D6B', '#4B6B8A', '#6E8A74'].map(c => `
@@ -1953,7 +1385,6 @@
                                 ${ui.drawLoading ? '正在端详画作...' : `请 ${escHtml(partner.name)} 猜`}
                             </button>
                         </div>
-
                         ${ui.drawLastResult ? `
                             <div style="margin-top:10px;padding:10px;border:0.7px dashed var(--ll-line-strong);border-radius:7px;font-size:12px;line-height:1.65;">
                                 <div style="font-size:10.5px;color:var(--ll-muted);margin-bottom:4px;">${escHtml(partner.name)} 的猜测：</div>
@@ -1964,7 +1395,7 @@
                 ` : `
                     <div class="ll-card">
                         <div class="ll-section-head">
-                            <span class="ll-section-title">${escHtml(partner.name)} 来描绘，你来猜</span>
+                            <span class="ll-section-title">${escHtml(partner.name)} 描摹，你来猜</span>
                             <button class="ll-btn ll-btn-sm ll-btn-primary" id="ll-riddle-start" ${ui.drawLoading ? 'disabled' : ''}>
                                 ${ui.drawLoading ? '构思中...' : (ui.aiRiddle ? '换下一题' : '请 TA 出题')}
                             </button>
@@ -1977,18 +1408,71 @@
                                 <input class="ll-input" id="ll-riddle-guess-input" type="text" placeholder="输入你猜的词..." value="${escHtml(ui.aiRiddle.userGuess || '')}" />
                                 <button class="ll-btn ll-btn-primary" id="ll-riddle-check" style="flex-shrink:0;">猜这个</button>
                             </div>
-                            ${ui.aiRiddle.feedback ? `
-                                <div style="margin-top:9px;font-size:12px;color:var(--ll-ink);line-height:1.6;">${escHtml(ui.aiRiddle.feedback)}</div>
-                            ` : ''}
-                        ` : `<div style="padding:18px 0;text-align:center;font-size:11.5px;color:var(--ll-muted);">点右上角让 ${escHtml(partner.name)} 用白描给你出个画谜。</div>`}
+                            ${ui.aiRiddle.feedback ? `<div style="margin-top:9px;font-size:12px;line-height:1.6;">${escHtml(ui.aiRiddle.feedback)}</div>` : ''}
+                        ` : `<div style="padding:18px 0;text-align:center;font-size:11.5px;color:var(--ll-muted);">点右上角请 ${escHtml(partner.name)} 出个画谜。</div>`}
                     </div>
                 `}
             </div>
         `;
     }
 
+    // ---- 五子棋输赢结算弹窗 ----
+    function renderGomokuResultModal(user, partner) {
+        const modal = document.getElementById('ll-gomoku-result-modal');
+        if (!modal) return;
+        if (!ui.gomokuResultOpen || !ui.gomokuWinner) {
+            modal.classList.remove('active');
+            modal.innerHTML = '';
+            return;
+        }
+        const rd = state.games.gomokuRound;
+        const tot = state.games.gomokuTotal;
+        const headline = ui.gomokuWinner === 1
+            ? `${user.name} 胜出`
+            : ui.gomokuWinner === 2
+                ? `${partner.name} 胜出`
+                : '本局和棋';
+
+        const roundBanner = ui.gomokuRoundFinished
+            ? (rd.user >= ROUND_TARGET_WINS
+                ? `本轮三局两胜已决出：${user.name} 拿下本轮！下局将自动清零重新计分。`
+                : `本轮三局两胜已决出：${partner.name} 拿下本轮！下局将自动清零重新计分。`)
+            : `三局两胜进行中（先赢 ${ROUND_TARGET_WINS} 局结轮并自动清零）`;
+
+        modal.innerHTML = `
+            <div class="ll-modal-card">
+                <div class="ll-section-head">
+                    <span class="ll-section-title">终局结算</span>
+                    <span class="ll-section-sub">共 ${ui.gomokuMoves.length} 手</span>
+                </div>
+                <div style="text-align:center;padding:8px 0 12px;">
+                    <div style="font-size:20px;font-family:'Songti SC',Georgia,serif;letter-spacing:0.16em;margin-bottom:6px;">${escHtml(headline)}</div>
+                    <div style="font-size:12px;letter-spacing:0.1em;color:var(--ll-ink);">
+                        本轮比分：${escHtml(user.name)} <strong>${rd.user}</strong> : <strong>${rd.partner}</strong> ${escHtml(partner.name)}
+                    </div>
+                    <div style="font-size:10.5px;color:var(--ll-muted);margin-top:5px;">${escHtml(roundBanner)}</div>
+                    <div style="font-size:10px;color:var(--ll-soft);margin-top:3px;">累计总胜场 ${tot.user} : ${tot.partner}</div>
+                </div>
+                <div style="padding:10px;border:0.7px dashed var(--ll-line-strong);border-radius:7px;font-size:12px;line-height:1.62;margin-bottom:14px;background:var(--ll-surface-2);">
+                    <strong style="font-weight:500;">${escHtml(partner.name)}：</strong>
+                    ${escHtml(ui.gomokuEndComment || '正在收拾棋子……')}
+                </div>
+                <div style="display:flex;gap:8px;justify-content:space-between;">
+                    <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-clear-score">手动清零</button>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-modal-close">看棋盘</button>
+                        <button type="button" class="ll-btn ll-btn-primary ll-btn-sm" id="ll-gomoku-next-game">
+                            ${ui.gomokuRoundFinished ? '清零开新一轮' : '再来一局'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        modal.classList.add('active');
+    }
+
     // ----------------------------------------------------------------------
-    // 8. 活页本涂鸦画板 & 便签拖拽
+    // 8. 活页涂鸦 & 便签拖拽
     // ----------------------------------------------------------------------
     function initDiaryDoodleCanvas() {
         const canvas = document.getElementById('ll-doodle-canvas');
@@ -2013,10 +1497,7 @@
         }
 
         let drawing = false;
-        const getPt = (e) => {
-            const r = canvas.getBoundingClientRect();
-            return { x: e.clientX - r.left, y: e.clientY - r.top };
-        };
+        const getPt = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 
         canvas.onpointerdown = (e) => {
             if (ui.diaryTool !== 'doodle') return;
@@ -2029,20 +1510,8 @@
             ctx.strokeStyle = ui.doodleColor;
             ctx.lineWidth = ui.doodleEraser ? 14 : ui.doodleWidth;
         };
-
-        canvas.onpointermove = (e) => {
-            if (!drawing) return;
-            const pt = getPt(e);
-            ctx.lineTo(pt.x, pt.y);
-            ctx.stroke();
-        };
-
-        const endStroke = async () => {
-            if (!drawing) return;
-            drawing = false;
-            page.doodle = canvas.toDataURL('image/png');
-            await saveState();
-        };
+        canvas.onpointermove = (e) => { if (!drawing) return; const pt = getPt(e); ctx.lineTo(pt.x, pt.y); ctx.stroke(); };
+        const endStroke = async () => { if (!drawing) return; drawing = false; page.doodle = canvas.toDataURL('image/png'); await saveState(); };
         canvas.onpointerup = endStroke;
         canvas.onpointercancel = endStroke;
     }
@@ -2056,20 +1525,16 @@
         paper.querySelectorAll('.ll-sticky-note').forEach(noteEl => {
             let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
             const noteId = noteEl.getAttribute('data-ll-note-id');
-
             noteEl.onpointerdown = (e) => {
                 if (e.target.closest('.ll-sticky-del')) return;
                 dragging = true;
                 noteEl.setPointerCapture(e.pointerId);
-                startX = e.clientX;
-                startY = e.clientY;
-                origLeft = noteEl.offsetLeft;
-                origTop = noteEl.offsetTop;
+                startX = e.clientX; startY = e.clientY;
+                origLeft = noteEl.offsetLeft; origTop = noteEl.offsetTop;
             };
             noteEl.onpointermove = (e) => {
                 if (!dragging) return;
-                const pw = paper.clientWidth || 1;
-                const ph = paper.clientHeight || 1;
+                const pw = paper.clientWidth || 1, ph = paper.clientHeight || 1;
                 const nx = Math.max(4, Math.min(pw - noteEl.offsetWidth - 4, origLeft + (e.clientX - startX)));
                 const ny = Math.max(40, Math.min(ph - noteEl.offsetHeight - 4, origTop + (e.clientY - startY)));
                 noteEl.style.left = `${(nx / pw) * 100}%`;
@@ -2079,25 +1544,42 @@
                 if (!dragging) return;
                 dragging = false;
                 const obj = (page.notes || []).find(n => n.id === noteId);
-                if (obj) {
-                    obj.x = parseFloat(noteEl.style.left) || obj.x;
-                    obj.y = parseFloat(noteEl.style.top) || obj.y;
-                    await saveState();
-                }
+                if (obj) { obj.x = parseFloat(noteEl.style.left) || obj.x; obj.y = parseFloat(noteEl.style.top) || obj.y; await saveState(); }
             };
         });
     }
 
     // ----------------------------------------------------------------------
-    // 9. 五子棋引擎（13x13 细线棋盘 + 智能启发式对弈）
+    // 9. 五子棋：角色大模型真实思考落子 + 结算逻辑
     // ----------------------------------------------------------------------
-    function resetGomoku() {
+    function resetGomoku(resetRoundIfFinished = false) {
+        if (resetRoundIfFinished && ui.gomokuRoundFinished) {
+            state.games.gomokuRound = { user: 0, partner: 0 };
+            saveState();
+        }
         ui.gomokuBoard = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
         ui.gomokuTurn = 1;
         ui.gomokuWinner = 0;
         ui.gomokuMoves = [];
         ui.gomokuBanter = '';
         ui.gomokuThinking = false;
+        ui.gomokuResultOpen = false;
+        ui.gomokuRoundFinished = false;
+        ui.gomokuEndComment = '';
+    }
+
+    function coordToCode(r, c) {
+        return `${COL_LABELS[c]}${r + 1}`;
+    }
+
+    function codeToCoord(str) {
+        if (!str) return null;
+        const m = String(str).toUpperCase().match(/([A-M])\s*([1-9]|1[0-3])\b/);
+        if (!m) return null;
+        const c = COL_LABELS.indexOf(m[1]);
+        const r = parseInt(m[2], 10) - 1;
+        if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) return { r, c };
+        return null;
     }
 
     function checkGomokuWin(board, r, c, player) {
@@ -2125,22 +1607,17 @@
         for (const [dr, dc] of dirs) {
             let cnt = 1, openEnds = 0;
             let nr = r + dr, nc = c + dc;
-            while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === player) {
-                cnt++; nr += dr; nc += dc;
-            }
+            while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === player) { cnt++; nr += dr; nc += dc; }
             if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === 0) openEnds++;
-
             nr = r - dr; nc = c - dc;
-            while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === player) {
-                cnt++; nr -= dr; nc -= dc;
-            }
+            while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === player) { cnt++; nr -= dr; nc -= dc; }
             if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === 0) openEnds++;
 
             if (cnt >= 5) total += 100000;
-            else if (cnt === 4 && openEnds === 2) total += 15000;
-            else if (cnt === 4 && openEnds === 1) total += 2200;
-            else if (cnt === 3 && openEnds === 2) total += 1800;
-            else if (cnt === 3 && openEnds === 1) total += 220;
+            else if (cnt === 4 && openEnds === 2) total += 16000;
+            else if (cnt === 4 && openEnds === 1) total += 2400;
+            else if (cnt === 3 && openEnds === 2) total += 1900;
+            else if (cnt === 3 && openEnds === 1) total += 240;
             else if (cnt === 2 && openEnds === 2) total += 140;
             else if (cnt === 2 && openEnds === 1) total += 25;
             else total += 4;
@@ -2148,23 +1625,93 @@
         return total;
     }
 
-    function chooseAiGomokuMove() {
-        let best = null, bestScore = -1;
+    function getTopGomokuCandidates(limit = 6) {
+        const scored = [];
         const mid = Math.floor(BOARD_SIZE / 2);
         for (let r = 0; r < BOARD_SIZE; r++) {
             for (let c = 0; c < BOARD_SIZE; c++) {
                 if (ui.gomokuBoard[r][c] !== 0) continue;
                 const atk = evaluateGomokuCell(ui.gomokuBoard, r, c, 2);
                 const def = evaluateGomokuCell(ui.gomokuBoard, r, c, 1);
-                const centerBias = (BOARD_SIZE - Math.abs(r - mid) - Math.abs(c - mid)) * 0.5;
-                const score = atk * 1.08 + def + centerBias + Math.random() * 2;
-                if (score > bestScore) {
-                    bestScore = score;
-                    best = { r, c };
-                }
+                const centerBias = (BOARD_SIZE - Math.abs(r - mid) - Math.abs(c - mid)) * 0.6;
+                scored.push({ r, c, code: coordToCode(r, c), score: atk * 1.08 + def + centerBias });
             }
         }
-        return best;
+        scored.sort((a, b) => b.score - a.score);
+        return scored.slice(0, limit);
+    }
+
+    async function requestCharacterGomokuMove(partner, userLastMove) {
+        const candidates = getTopGomokuCandidates(6);
+        if (candidates.length === 0) return null;
+
+        const blackList = ui.gomokuMoves.filter(m => m.p === 1).map(m => coordToCode(m.r, m.c)).join('、');
+        const whiteList = ui.gomokuMoves.filter(m => m.p === 2).map(m => coordToCode(m.r, m.c)).join('、') || '暂无';
+        const candCodes = candidates.map(x => x.code).join('、');
+
+        try {
+            const sys = buildCharacterContextPrompt(partner);
+            const usr = [
+                `你正在连理空间和对方下 13×13 五子棋（列为 A-M，行为 1-13）。对方执黑，你执白。`,
+                `黑子已有位置：${blackList}`,
+                `白子已有位置：${whiteList}`,
+                `对方刚落在：${coordToCode(userLastMove.r, userLastMove.c)}`,
+                `棋盘当前最关键的几个空位参考（优先从中抉择以保持棋力）：${candCodes}`,
+                `请你结合性格亲自决定这一步落白子在哪个空位，并顺口说一句简短自然的棋桌台词（10~28字）。`,
+                `严格按下面两行回复：`,
+                `落子：如 G7`,
+                `台词：你落子时说的话`
+            ].join('\n');
+
+            const raw = (await CORE.callLLM(sys, usr, { minTokens: 160 })).trim();
+            const moveLine = raw.match(/落子[：:]\s*([^\n]+)/)?.[1] || raw;
+            const banterLine = raw.match(/台词[：:]\s*([\s\S]+)$/)?.[1]?.trim() || '';
+            const parsed = codeToCoord(moveLine);
+
+            if (parsed && ui.gomokuBoard[parsed.r][parsed.c] === 0) {
+                return { r: parsed.r, c: parsed.c, banter: banterLine || `落子 ${coordToCode(parsed.r, parsed.c)}。` };
+            }
+            // 若模型给出了已占格或未按格式，采用第一候选位但保留角色原台词
+            const fb = candidates[0];
+            return { r: fb.r, c: fb.c, banter: banterLine || raw.replace(/落子[：:].*/g, '').trim().slice(0, 45) };
+        } catch (e) {
+            // 未配置 API 时提示并安全回退，避免卡死
+            const fb = candidates[0];
+            return { r: fb.r, c: fb.c, banter: '（接口未响应，已代为落子，请检查接口枢纽设置）' };
+        }
+    }
+
+    async function finishGomokuGame(winner, partner) {
+        ui.gomokuWinner = winner;
+        if (winner === 1) {
+            state.games.gomokuRound.user += 1;
+            state.games.gomokuTotal.user += 1;
+        } else if (winner === 2) {
+            state.games.gomokuRound.partner += 1;
+            state.games.gomokuTotal.partner += 1;
+        }
+        ui.gomokuRoundFinished =
+            state.games.gomokuRound.user >= ROUND_TARGET_WINS ||
+            state.games.gomokuRound.partner >= ROUND_TARGET_WINS;
+        ui.gomokuResultOpen = true;
+        ui.gomokuEndComment = '';
+        await saveState();
+        renderAll();
+
+        // 异步获取角色终局结语
+        try {
+            const sys = buildCharacterContextPrompt(partner);
+            const desc = winner === 1 ? '对方赢下了这盘五子棋' : winner === 2 ? '你赢下了这盘五子棋' : '这盘五子棋下成了和棋';
+            const usr = `${desc}（本轮三局两胜当前比分：对方 ${state.games.gomokuRound.user} 比 你 ${state.games.gomokuRound.partner}）。请以你的性格说一句终局后的自然反应（15~40字）。`;
+            ui.gomokuEndComment = (await CORE.callLLM(sys, usr, { minTokens: 160 })).trim();
+            ui.gomokuBanter = ui.gomokuEndComment;
+            if (ui.activeView === 'game' && ui.gameMode === 'gomoku') {
+                renderGomokuResultModal(getUserInfo(), partner);
+            }
+        } catch (e) {
+            ui.gomokuEndComment = winner === 1 ? '这盘算你赢，下一局再看。' : '承让了。';
+            renderGomokuResultModal(getUserInfo(), partner);
+        }
     }
 
     function drawGomokuBoard() {
@@ -2190,45 +1737,32 @@
             ctx.beginPath(); ctx.moveTo(pad, p); ctx.lineTo(size - pad, p); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(p, pad); ctx.lineTo(p, size - pad); ctx.stroke();
         }
-        // 星位
-        const stars = [3, 6, 9];
         ctx.fillStyle = isNight ? 'rgba(244,244,245,0.45)' : 'rgba(24,24,27,0.45)';
-        for (const sr of stars) {
-            for (const sc of stars) {
-                ctx.beginPath();
-                ctx.arc(pad + sc * step, pad + sr * step, 2.1, 0, Math.PI * 2);
-                ctx.fill();
+        for (const sr of [3, 6, 9]) {
+            for (const sc of [3, 6, 9]) {
+                ctx.beginPath(); ctx.arc(pad + sc * step, pad + sr * step, 2.1, 0, Math.PI * 2); ctx.fill();
             }
         }
-        // 棋子
         const last = ui.gomokuMoves[ui.gomokuMoves.length - 1];
         for (let r = 0; r < BOARD_SIZE; r++) {
             for (let c = 0; c < BOARD_SIZE; c++) {
                 const v = ui.gomokuBoard[r][c];
                 if (!v) continue;
-                const cx = pad + c * step;
-                const cy = pad + r * step;
-                const rad = step * 0.42;
-                ctx.beginPath();
-                ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+                const cx = pad + c * step, cy = pad + r * step, rad = step * 0.42;
+                ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
                 if (v === 1) {
                     ctx.fillStyle = isNight ? '#0B0B0D' : '#18181B';
                     ctx.fill();
                     ctx.strokeStyle = isNight ? 'rgba(244,244,245,0.55)' : '#18181B';
-                    ctx.lineWidth = 1;
-                    ctx.stroke();
+                    ctx.lineWidth = 1; ctx.stroke();
                 } else {
                     ctx.fillStyle = '#FFFFFF';
                     ctx.fill();
                     ctx.strokeStyle = '#18181B';
-                    ctx.lineWidth = 1;
-                    ctx.stroke();
+                    ctx.lineWidth = 1; ctx.stroke();
                 }
                 if (last && last.r === r && last.c === c) {
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, 2.4, 0, Math.PI * 2);
-                    ctx.fillStyle = '#C86D6B';
-                    ctx.fill();
+                    ctx.beginPath(); ctx.arc(cx, cy, 2.4, 0, Math.PI * 2); ctx.fillStyle = '#C86D6B'; ctx.fill();
                 }
             }
         }
@@ -2240,62 +1774,50 @@
             const r = Math.round((e.clientY - rect.top - pad) / step);
             if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE || ui.gomokuBoard[r][c] !== 0) return;
 
+            const partner = getPartnerInfo();
+            if (!partner) return;
+
             ui.gomokuBoard[r][c] = 1;
             ui.gomokuMoves.push({ r, c, p: 1 });
+
             if (checkGomokuWin(ui.gomokuBoard, r, c, 1)) {
-                ui.gomokuWinner = 1;
-                state.games.gomokuWins.user += 1;
-                await saveState();
-                renderAll();
-                fetchGomokuReaction('user_win');
+                await finishGomokuGame(1, partner);
                 return;
             }
             if (ui.gomokuMoves.length >= BOARD_SIZE * BOARD_SIZE) {
-                ui.gomokuWinner = 3;
-                renderAll();
+                await finishGomokuGame(3, partner);
                 return;
             }
 
+            // 轮到角色亲自思考并落子
             ui.gomokuTurn = 2;
             ui.gomokuThinking = true;
             renderAll();
 
-            setTimeout(async () => {
-                const mv = chooseAiGomokuMove();
-                ui.gomokuThinking = false;
-                if (mv) {
-                    ui.gomokuBoard[mv.r][mv.c] = 2;
-                    ui.gomokuMoves.push({ r: mv.r, c: mv.c, p: 2 });
-                    if (checkGomokuWin(ui.gomokuBoard, mv.r, mv.c, 2)) {
-                        ui.gomokuWinner = 2;
-                        state.games.gomokuWins.partner += 1;
-                        await saveState();
-                        renderAll();
-                        fetchGomokuReaction('partner_win');
-                        return;
-                    }
+            const move = await requestCharacterGomokuMove(partner, { r, c });
+            ui.gomokuThinking = false;
+
+            if (move && ui.gomokuBoard[move.r][move.c] === 0) {
+                ui.gomokuBoard[move.r][move.c] = 2;
+                ui.gomokuMoves.push({ r: move.r, c: move.c, p: 2 });
+                ui.gomokuBanter = move.banter || '';
+
+                if (checkGomokuWin(ui.gomokuBoard, move.r, move.c, 2)) {
+                    await finishGomokuGame(2, partner);
+                    return;
                 }
-                ui.gomokuTurn = 1;
-                renderAll();
-            }, 340);
+                if (ui.gomokuMoves.length >= BOARD_SIZE * BOARD_SIZE) {
+                    await finishGomokuGame(3, partner);
+                    return;
+                }
+            }
+            ui.gomokuTurn = 1;
+            renderAll();
         };
     }
 
-    async function fetchGomokuReaction(outcome) {
-        const partner = getPartnerInfo();
-        if (!partner) return;
-        try {
-            const sys = buildCharacterContextPrompt(partner);
-            const usr = outcome === 'user_win'
-                ? '你们刚在连理空间下完一盘五子棋，对方赢了你。请以你的性格简短说一句棋桌上的自然反应（15~35字）。'
-                : '你们刚在连理空间下完一盘五子棋，你赢了对方。请以你的性格简短说一句棋桌上的自然反应（15~35字）。';
-            ui.gomokuBanter = (await CORE.callLLM(sys, usr, { minTokens: 160 })).trim();
-            if (ui.activeView === 'game' && ui.gameMode === 'gomoku') renderAll();
-        } catch (e) {}
-    }
-
     // ----------------------------------------------------------------------
-    // 10. 你画我猜画板与 AI 猜画/出题
+    // 10. 你画我猜
     // ----------------------------------------------------------------------
     function initDrawGameCanvas() {
         const canvas = document.getElementById('ll-draw-canvas');
@@ -2310,27 +1832,17 @@
         ctx.lineJoin = 'round';
 
         let drawing = false;
-        const getPt = (e) => {
-            const r = canvas.getBoundingClientRect();
-            return { x: e.clientX - r.left, y: e.clientY - r.top };
-        };
+        const getPt = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
         canvas.onpointerdown = (e) => {
-            drawing = true;
-            ui.drawStrokes += 1;
+            drawing = true; ui.drawStrokes += 1;
             canvas.setPointerCapture(e.pointerId);
             const pt = getPt(e);
-            ctx.beginPath();
-            ctx.moveTo(pt.x, pt.y);
+            ctx.beginPath(); ctx.moveTo(pt.x, pt.y);
             ctx.globalCompositeOperation = ui.drawEraser ? 'destination-out' : 'source-over';
             ctx.strokeStyle = ui.drawColor;
             ctx.lineWidth = ui.drawEraser ? 16 : ui.drawWidth;
         };
-        canvas.onpointermove = (e) => {
-            if (!drawing) return;
-            const pt = getPt(e);
-            ctx.lineTo(pt.x, pt.y);
-            ctx.stroke();
-        };
+        canvas.onpointermove = (e) => { if (!drawing) return; const pt = getPt(e); ctx.lineTo(pt.x, pt.y); ctx.stroke(); };
         canvas.onpointerup = () => { drawing = false; };
         canvas.onpointercancel = () => { drawing = false; };
     }
@@ -2339,27 +1851,19 @@
         const partner = getPartnerInfo();
         const canvas = document.getElementById('ll-draw-canvas');
         if (!partner || !canvas || ui.drawLoading) return;
-        if (ui.drawStrokes === 0) {
-            showMiniToast('先在画板上画几笔吧');
-            return;
-        }
-        // 导出白底 PNG 方便视觉模型识别
+        if (ui.drawStrokes === 0) { showMiniToast('先在画板上画几笔吧'); return; }
         const tmp = document.createElement('canvas');
-        tmp.width = canvas.width;
-        tmp.height = canvas.height;
+        tmp.width = canvas.width; tmp.height = canvas.height;
         const tctx = tmp.getContext('2d');
-        tctx.fillStyle = '#FFFFFF';
-        tctx.fillRect(0, 0, tmp.width, tmp.height);
+        tctx.fillStyle = '#FFFFFF'; tctx.fillRect(0, 0, tmp.width, tmp.height);
         tctx.drawImage(canvas, 0, 0);
         const dataUrl = tmp.toDataURL('image/jpeg', 0.78);
 
         ui.drawLoading = true;
         renderAll();
-
         const sys = buildCharacterContextPrompt(partner);
         let reply = '';
         try {
-            // 优先使用多模态识图接口让角色真正看画作来猜
             reply = (await CORE.callLLM(sys, '', {
                 minTokens: 260,
                 messages: [
@@ -2367,31 +1871,24 @@
                     {
                         role: 'user',
                         content: [
-                            { type: 'text', text: `你们在连理空间玩“你画我猜”。这是对方刚画的简笔画（不要假装看不见，认真观察线条形状并猜出它是什么，顺便以你的性格自然点评两句画技，30~70字）。` },
+                            { type: 'text', text: `你们在连理空间玩“你画我猜”。这是对方刚画的简笔画，请认真看线条猜出它是什么，并按你的性格自然说两句（30~70字）。` },
                             { type: 'image_url', image_url: { url: dataUrl } }
                         ]
                     }
                 ]
             })).trim();
         } catch (visionErr) {
-            // 若当前 API 模型不支持识图，平滑降级为提示词推理
             try {
-                const usr = `你们在连理空间玩“你画我猜”，对方画了一幅关于「${ui.drawTarget.hint || '日常物件'}」的简笔画（共画了 ${ui.drawStrokes} 笔）。请以你的性格认真猜一个词，并对画作顺嘴点评一句（30~70字）。`;
+                const usr = `你们在连理空间玩“你画我猜”，对方画了一幅关于「${ui.drawTarget.hint || '日常物件'}」的简笔画（共 ${ui.drawStrokes} 笔）。请以你的性格认真猜一个词并自然点评一句（30~70字）。`;
                 reply = (await CORE.callLLM(sys, usr, { minTokens: 240 })).trim();
             } catch (e2) {
-                reply = e2.message || '当前接口未配置，请前往「接口枢纽」检查 API。';
+                reply = e2.message || '当前接口未配置，请检查「接口枢纽」。';
             }
         } finally {
             ui.drawLoading = false;
         }
-
         ui.drawLastResult = { word: ui.drawTarget.word, reply };
-        state.games.drawHistory.unshift({
-            id: 'lldw_' + Date.now(),
-            word: ui.drawTarget.word,
-            reply,
-            date: formatYMD(new Date())
-        });
+        state.games.drawHistory.unshift({ id: 'lldw_' + Date.now(), word: ui.drawTarget.word, reply, date: formatYMD(new Date()) });
         await saveState();
         renderAll();
     }
@@ -2404,7 +1901,7 @@
         renderAll();
         try {
             const sys = buildCharacterContextPrompt(partner);
-            const usr = `你们在玩“你画我猜”的文字描摹版。你心里选定的词是「${target.word}」。请用 2～3 句生活化、带画面感的描摹来让对方猜这个词，绝对不要直接说出「${target.word}」里的任何字。`;
+            const usr = `你们在玩“你画我猜”文字描摹版。你心里选定的词是「${target.word}」。请用 2～3 句带画面感的描摹让对方猜这个词，不要出现「${target.word}」中的任何字。`;
             const clue = (await CORE.callLLM(sys, usr, { minTokens: 240 })).trim();
             ui.aiRiddle = { word: target.word, clue, userGuess: '', feedback: '' };
         } catch (e) {
@@ -2416,7 +1913,7 @@
     }
 
     // ----------------------------------------------------------------------
-    // 11. 公共角色上下文 & AI 联动
+    // 11. 角色上下文、邀请、日记 AI 与设置弹窗
     // ----------------------------------------------------------------------
     function buildCharacterContextPrompt(partner) {
         const user = getUserInfo();
@@ -2429,7 +1926,7 @@
             partner.persona ? `人设：${String(partner.persona).slice(0, 550)}` : '',
             mem ? `记忆参考：${String(mem).slice(0, 450)}` : '',
             recent ? `近期对话：\n${recent}` : '',
-            `保持角色原本的真实性格、口吻与分寸，简练自然，不播报设定。`
+            `保持角色原本的性格、口吻与分寸，简练自然。`
         ].filter(Boolean).join('\n');
     }
 
@@ -2443,7 +1940,6 @@
         ui.inviteLoading = true;
         renderAll();
 
-        // 向单聊递出连理邀约卡片
         CORE.pushToSingleChat(charId, {
             role: 'self',
             type: 'lianli_invite',
@@ -2454,12 +1950,8 @@
         try {
             const sys = buildCharacterContextPrompt({ id: charId, name: charName, persona: partnerObj.persona || partnerObj.description || '' });
             const reply = (await CORE.callLLM(sys, '对方刚向你发起了“连理”唯一情侣空间的邀请。请以你的性格简短回应 1～2 句，表示收下并开启空间。', { minTokens: 180 })).trim();
-            if (reply) {
-                CORE.pushToSingleChat(charId, { role: 'target', type: 'text', text: reply });
-            }
-        } catch (e) {
-            // 无 API 时仍顺利缔结
-        } finally {
+            if (reply) CORE.pushToSingleChat(charId, { role: 'target', type: 'text', text: reply });
+        } catch (e) {} finally {
             ui.inviteLoading = false;
         }
 
@@ -2483,16 +1975,15 @@
             const usr = [
                 `你们在连理活页本相守第 ${getTogetherDays()} 天。`,
                 cur && cur.text ? `最近一页写着：“${cur.text.slice(0, 120)}”。` : '',
-                `请以你的口吻新起一页日常活页日记（70~140字）。第一行写一个短标题（不超过8字），换行后写正文。`
+                `请以你的口吻新起一页日常活页日记（70~140字）。第一行写短标题（不超过8字），换行后写正文。`
             ].filter(Boolean).join('\n');
             const raw = (await CORE.callLLM(sys, usr, { minTokens: 360 })).trim();
             const lines = raw.split(/\n+/).map(s => s.trim()).filter(Boolean);
             const title = lines.length >= 2 && lines[0].length <= 12 ? lines[0] : '日常小记';
             const body = lines.length >= 2 && lines[0].length <= 12 ? lines.slice(1).join('\n') : raw;
-            const newPage = createBlankPage('partner');
-            newPage.title = title;
-            newPage.text = body;
-            state.diaries.unshift(newPage);
+            const np = createBlankPage('partner');
+            np.title = title; np.text = body;
+            state.diaries.unshift(np);
             ui.pageIndex = 0;
             await saveState();
             showMiniToast(`${partner.name} 新写了一页活页`);
@@ -2517,13 +2008,9 @@
                 : `你在连理活页本的空白页上留一张简短便签给对方（15~35字），直接输出便签内容。`;
             const txt = (await CORE.callLLM(sys, usr, { minTokens: 180 })).trim();
             page.notes.push({
-                id: 'lln_' + Date.now(),
-                author: 'partner',
-                text: txt,
-                x: 42 + Math.floor(Math.random() * 18),
-                y: 44 + Math.floor(Math.random() * 24),
-                tone: 'blush',
-                rot: (Math.random() * 4 - 2).toFixed(1)
+                id: 'lln_' + Date.now(), author: 'partner', text: txt,
+                x: 42 + Math.floor(Math.random() * 18), y: 44 + Math.floor(Math.random() * 24),
+                tone: 'blush', rot: (Math.random() * 4 - 2).toFixed(1)
             });
             await saveState();
             showMiniToast(`${partner.name} 贴了一张便签`);
@@ -2539,11 +2026,12 @@
         const sheet = document.getElementById('ll-settings-sheet');
         const partner = getPartnerInfo();
         if (!sheet) return;
+        // 注意：不再写 onclick="event.stopPropagation()"，确保所有内部按钮正常冒泡到委托器
         sheet.innerHTML = `
-            <div class="ll-sheet" onclick="event.stopPropagation()">
+            <div class="ll-sheet">
                 <div class="ll-section-head">
                     <span class="ll-section-title">连理设置</span>
-                    <button class="ll-btn ll-btn-sm" id="ll-sheet-close">关闭</button>
+                    <button type="button" class="ll-btn ll-btn-sm" id="ll-sheet-close">关闭</button>
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 130px;gap:8px;margin-bottom:12px;">
                     <div>
@@ -2556,12 +2044,12 @@
                     </div>
                 </div>
                 <div style="display:flex;gap:8px;margin-bottom:14px;">
-                    <button class="ll-btn ll-btn-sm" id="ll-sheet-upload-wall">上传本地背景墙</button>
-                    ${state.wallCustomImage ? `<button class="ll-btn ll-btn-sm" id="ll-sheet-clear-wall">移除背景图</button>` : ''}
+                    <button type="button" class="ll-btn ll-btn-sm" id="ll-sheet-upload-wall">上传本地背景墙</button>
+                    ${state.wallCustomImage ? `<button type="button" class="ll-btn ll-btn-sm" id="ll-sheet-clear-wall">移除背景图</button>` : ''}
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:0.6px dashed var(--ll-line);">
-                    <button class="ll-btn ll-btn-rose ll-btn-sm" id="ll-btn-unbind">与 ${escHtml(partner?.name || 'TA')} 解除连理</button>
-                    <button class="ll-btn ll-btn-primary ll-btn-sm" id="ll-btn-save-settings">保存</button>
+                    <button type="button" class="ll-btn ll-btn-rose ll-btn-sm" id="ll-btn-unbind">与 ${escHtml(partner?.name || 'TA')} 解除连理</button>
+                    <button type="button" class="ll-btn ll-btn-primary ll-btn-sm" id="ll-btn-save-settings">保存</button>
                 </div>
             </div>
         `;
@@ -2580,71 +2068,47 @@
     overlayEl.addEventListener('click', async (e) => {
         const t = e.target;
 
-        // 顶栏与通用关闭
         if (t.closest('#ll-btn-close')) { closeLianliSpace(); return; }
-        if (t.closest('#ll-btn-back-home')) { ui.activeView = 'home'; ui.gameMode = 'menu'; renderAll(); return; }
+        if (t.closest('#ll-btn-back-home')) { ui.activeView = 'home'; ui.gameMode = 'menu'; ui.gomokuResultOpen = false; renderAll(); return; }
         if (t.closest('#ll-btn-chat') && state.partnerId) { closeLianliSpace(); CORE.openSingleChat(state.partnerId); return; }
         if (t.closest('#ll-btn-settings')) { openSettingsSheet(); return; }
         if (t.id === 'll-settings-sheet' || t.closest('#ll-sheet-close')) { closeSettingsSheet(); return; }
 
-        // 背景墙本地上传
-        if (t.closest('#ll-btn-upload-wall') || t.closest('#ll-home-wall-box') || t.closest('#ll-sheet-upload-wall')) {
+        // 背景墙本地上传（点击背景墙或设置抽屉内按钮）
+        if (t.closest('#ll-home-wall-box') || t.closest('#ll-sheet-upload-wall')) {
             document.getElementById('ll-wall-file-input')?.click();
             return;
         }
         if (t.closest('#ll-sheet-clear-wall')) {
             state.wallCustomImage = '';
-            await saveState();
-            closeSettingsSheet();
-            renderAll();
-            showMiniToast('已恢复纯白留白背景');
-            return;
+            await saveState(); closeSettingsSheet(); renderAll(); showMiniToast('已恢复纯白背景'); return;
         }
 
-        // 邀请页交互
+        // 邀请页
         if (t.closest('#ll-btn-open-filter') || t.closest('#ll-open-char-filter')) {
-            ui.inviteFilterOpen = true;
-            ui.inviteSearch = '';
-            renderCharFilterModal();
-            return;
+            ui.inviteFilterOpen = true; ui.inviteSearch = ''; renderCharFilterModal(); return;
         }
         if (t.id === 'll-char-filter-modal' || t.closest('#ll-close-char-filter')) {
-            ui.inviteFilterOpen = false;
-            renderCharFilterModal();
-            return;
+            ui.inviteFilterOpen = false; renderCharFilterModal(); return;
         }
         const pickRow = t.closest('[data-ll-select-char]');
         if (pickRow) {
             ui.selectedInviteCharId = pickRow.getAttribute('data-ll-select-char');
-            ui.inviteFilterOpen = false;
-            renderAll();
-            return;
+            ui.inviteFilterOpen = false; renderAll(); return;
         }
-        if (t.closest('#ll-btn-confirm-invite')) {
-            await handleConfirmInvite();
-            return;
-        }
+        if (t.closest('#ll-btn-confirm-invite')) { await handleConfirmInvite(); return; }
 
-        // 四个独立功能入口按钮
+        // 四大独立入口
         const enterBtn = t.closest('[data-ll-enter]');
-        if (enterBtn) {
-            ui.activeView = enterBtn.getAttribute('data-ll-enter');
-            ui.gameMode = 'menu';
-            renderAll();
-            return;
-        }
+        if (enterBtn) { ui.activeView = enterBtn.getAttribute('data-ll-enter'); ui.gameMode = 'menu'; renderAll(); return; }
 
-        // 活页日记操作
+        // 活页日记
         if (t.closest('#ll-page-prev') && ui.pageIndex > 0) { ui.pageIndex -= 1; renderAll(); return; }
         if (t.closest('#ll-page-next') && ui.pageIndex < state.diaries.length - 1) { ui.pageIndex += 1; renderAll(); return; }
         if (t.closest('#ll-page-new')) {
             state.diaries.unshift(createBlankPage('self'));
-            ui.pageIndex = 0;
-            ui.diaryTool = 'write';
-            await saveState();
-            renderAll();
-            showMiniToast('已添一页新活页');
-            return;
+            ui.pageIndex = 0; ui.diaryTool = 'write';
+            await saveState(); renderAll(); showMiniToast('已添一页新活页'); return;
         }
         if (t.closest('#ll-page-ai-write')) { await handleAiWriteDiaryPage(); return; }
         if (t.closest('#ll-tool-write')) { ui.diaryTool = 'write'; renderAll(); return; }
@@ -2653,18 +2117,13 @@
             const txt = window.prompt('写下便签内容（可自由拖拽到纸面任意位置）：', '');
             if (txt && txt.trim()) {
                 const page = state.diaries[ui.pageIndex];
-                const tone = STICKY_TONES[Math.floor(Math.random() * STICKY_TONES.length)].id;
+                const tone = STICKY_TONES[Math.floor(Math.random() * STICKY_TONES.length)];
                 page.notes.push({
-                    id: 'lln_' + Date.now(),
-                    author: 'self',
-                    text: txt.trim(),
-                    x: 40 + Math.floor(Math.random() * 20),
-                    y: 40 + Math.floor(Math.random() * 25),
-                    tone,
-                    rot: (Math.random() * 4 - 2).toFixed(1)
+                    id: 'lln_' + Date.now(), author: 'self', text: txt.trim(),
+                    x: 40 + Math.floor(Math.random() * 20), y: 40 + Math.floor(Math.random() * 25),
+                    tone, rot: (Math.random() * 4 - 2).toFixed(1)
                 });
-                await saveState();
-                renderAll();
+                await saveState(); renderAll();
             }
             return;
         }
@@ -2673,20 +2132,11 @@
         if (delNoteBtn) {
             const nid = delNoteBtn.getAttribute('data-ll-del-note');
             const page = state.diaries[ui.pageIndex];
-            if (page) {
-                page.notes = (page.notes || []).filter(n => n.id !== nid);
-                await saveState();
-                renderAll();
-            }
+            if (page) { page.notes = (page.notes || []).filter(n => n.id !== nid); await saveState(); renderAll(); }
             return;
         }
         const doodleCol = t.closest('[data-ll-doodle-col]');
-        if (doodleCol) {
-            ui.doodleColor = doodleCol.getAttribute('data-ll-doodle-col');
-            ui.doodleEraser = false;
-            renderAll();
-            return;
-        }
+        if (doodleCol) { ui.doodleColor = doodleCol.getAttribute('data-ll-doodle-col'); ui.doodleEraser = false; renderAll(); return; }
         if (t.closest('#ll-doodle-eraser')) { ui.doodleEraser = !ui.doodleEraser; renderAll(); return; }
         if (t.closest('#ll-doodle-clear')) {
             const page = state.diaries[ui.pageIndex];
@@ -2697,8 +2147,7 @@
             const page = state.diaries[ui.pageIndex];
             if (page) {
                 CORE.pushToSingleChat(state.partnerId, {
-                    role: 'self',
-                    type: 'lianli_diary',
+                    role: 'self', type: 'lianli_diary',
                     text: `[连理活页] ${page.title ? page.title + '：' : ''}${page.text || '（手绘涂鸦页）'}`,
                     lianliData: { title: page.title || '连理活页记', body: page.text || '含手绘涂鸦或便签，点开查看', date: page.date }
                 });
@@ -2707,18 +2156,12 @@
             return;
         }
         if (t.closest('#ll-page-del')) {
-            if (state.diaries.length <= 1) {
-                state.diaries[0] = createBlankPage('self');
-            } else {
-                state.diaries.splice(ui.pageIndex, 1);
-                if (ui.pageIndex >= state.diaries.length) ui.pageIndex = state.diaries.length - 1;
-            }
-            await saveState();
-            renderAll();
-            return;
+            if (state.diaries.length <= 1) state.diaries[0] = createBlankPage('self');
+            else { state.diaries.splice(ui.pageIndex, 1); ui.pageIndex = Math.min(ui.pageIndex, state.diaries.length - 1); }
+            await saveState(); renderAll(); return;
         }
 
-        // 生理期交互
+        // 生理期（自动同步角色记忆）
         if (t.closest('#ll-btn-toggle-period')) {
             const today = formatYMD(new Date());
             const info = computePeriodStatus(today);
@@ -2731,17 +2174,6 @@
                 state.period.records.push({ start: ui.selectedDay, end: '' });
                 await saveState(); renderAll(); showMiniToast(`已设 ${ui.selectedDay} 为来潮日`);
             }
-            return;
-        }
-        if (t.closest('#ll-btn-period-ping') && state.partnerId) {
-            const info = computePeriodStatus();
-            CORE.pushToSingleChat(state.partnerId, {
-                role: 'self',
-                type: 'lianli_diary',
-                text: `[生理期同步] ${info.phaseLabel}`,
-                lianliData: { title: '生理期状态同步', body: `${info.phaseLabel} · ${info.phaseDetail}`, date: formatYMD(new Date()) }
-            });
-            showMiniToast('已同步给对方');
             return;
         }
         if (t.closest('#ll-cal-prev')) { ui.calMonth--; if (ui.calMonth < 0) { ui.calMonth = 11; ui.calYear--; } renderAll(); return; }
@@ -2761,32 +2193,17 @@
             const note = (document.getElementById('ll-period-note-input')?.value || '').trim();
             if (!state.period.logs[ui.selectedDay]) state.period.logs[ui.selectedDay] = { symptoms: [], note: '' };
             state.period.logs[ui.selectedDay].note = note;
-            await saveState(); renderAll(); showMiniToast('体感已记录'); return;
+            await saveState(); renderAll(); showMiniToast('当月体感已同步角色记忆'); return;
         }
 
-        // 纪念日交互
+        // 纪念日（自动同步角色记忆）
         if (t.closest('#ll-btn-add-anni')) {
             const title = (document.getElementById('ll-anni-title-in')?.value || '').trim();
             const date = document.getElementById('ll-anni-date-in')?.value || formatYMD(new Date());
             const repeatYearly = Boolean(document.getElementById('ll-anni-repeat-in')?.checked);
             if (!title) { showMiniToast('请填写纪念日名称'); return; }
             state.anniversaries.unshift({ id: 'lla_' + Date.now(), title, date, repeatYearly });
-            await saveState(); renderAll(); showMiniToast('已记入纪念日'); return;
-        }
-        const shareAnni = t.closest('[data-ll-share-anni]');
-        if (shareAnni && state.partnerId) {
-            const item = state.anniversaries.find(a => a.id === shareAnni.getAttribute('data-ll-share-anni'));
-            if (item) {
-                const m = computeAnniversaryMeta(item);
-                CORE.pushToSingleChat(state.partnerId, {
-                    role: 'self',
-                    type: 'lianli_anniversary',
-                    text: `[纪念日] ${item.title}（${m.tag}${m.value}${m.unit}）`,
-                    lianliData: { title: item.title, body: `${m.tag} ${m.value}${m.unit} · ${m.sub}`, date: item.date }
-                });
-                showMiniToast('已发至单聊');
-            }
-            return;
+            await saveState(); renderAll(); showMiniToast('已记入并同步角色记忆'); return;
         }
         const delAnni = t.closest('[data-ll-del-anni]');
         if (delAnni) {
@@ -2794,56 +2211,52 @@
             await saveState(); renderAll(); return;
         }
 
-        // 游戏导航与交互
+        // 游戏与五子棋结算弹窗
         const gOpen = t.closest('[data-ll-game-open]');
         if (gOpen) {
             ui.gameMode = gOpen.getAttribute('data-ll-game-open');
             if (ui.gameMode === 'draw') { ui.drawStrokes = 0; ui.drawLastResult = null; }
-            renderAll();
-            return;
+            renderAll(); return;
         }
-        if (t.closest('#ll-game-back-menu')) { ui.gameMode = 'menu'; renderAll(); return; }
-        if (t.closest('#ll-gomoku-reset')) { resetGomoku(); renderAll(); return; }
-        if (t.closest('#ll-gomoku-undo') && ui.gomokuMoves.length >= 2 && !ui.gomokuWinner) {
+        if (t.closest('#ll-game-back-menu')) { ui.gameMode = 'menu'; ui.gomokuResultOpen = false; renderAll(); return; }
+        if (t.closest('#ll-gomoku-reset')) { resetGomoku(true); renderAll(); return; }
+        if (t.closest('#ll-gomoku-undo') && ui.gomokuMoves.length >= 2 && !ui.gomokuWinner && !ui.gomokuThinking) {
             for (let i = 0; i < 2; i++) {
                 const m = ui.gomokuMoves.pop();
                 if (m) ui.gomokuBoard[m.r][m.c] = 0;
             }
-            ui.gomokuTurn = 1;
+            ui.gomokuTurn = 1; renderAll(); return;
+        }
+        if (t.id === 'll-gomoku-result-modal' || t.closest('#ll-gomoku-modal-close')) {
+            ui.gomokuResultOpen = false;
+            renderGomokuResultModal(getUserInfo(), getPartnerInfo());
+            return;
+        }
+        if (t.closest('#ll-gomoku-next-game')) {
+            resetGomoku(true);
             renderAll();
             return;
         }
-        if (t.closest('#ll-gomoku-share') && state.partnerId) {
-            const partner = getPartnerInfo();
-            CORE.pushToSingleChat(state.partnerId, {
-                role: 'self',
-                type: 'lianli_diary',
-                text: `[连理五子棋] 当前战绩 ${state.games.gomokuWins.user} : ${state.games.gomokuWins.partner}`,
-                lianliData: { title: '五子棋对弈战绩', body: `你 ${state.games.gomokuWins.user} 胜 · ${partner.name} ${state.games.gomokuWins.partner} 胜`, date: formatYMD(new Date()) }
-            });
-            showMiniToast('战绩已发至单聊');
+        if (t.closest('#ll-gomoku-clear-score')) {
+            state.games.gomokuRound = { user: 0, partner: 0 };
+            await saveState();
+            resetGomoku(false);
+            renderAll();
+            showMiniToast('本轮战绩已清零重算');
             return;
         }
 
-        // 你画我猜交互
+        // 你画我猜
         const dSub = t.closest('[data-ll-draw-sub]');
         if (dSub) { ui.drawSubMode = dSub.getAttribute('data-ll-draw-sub'); ui.drawStrokes = 0; renderAll(); return; }
         if (t.closest('#ll-draw-next-word')) {
             const pool = DRAW_WORDS.filter(x => x.word !== ui.drawTarget.word);
             ui.drawTarget = pool[Math.floor(Math.random() * pool.length)] || DRAW_WORDS[0];
-            ui.drawStrokes = 0;
-            ui.drawLastResult = null;
-            renderAll();
-            return;
+            ui.drawStrokes = 0; ui.drawLastResult = null; renderAll(); return;
         }
         if (t.closest('#ll-draw-custom-word')) {
             const w = window.prompt('输入你想画的题目：', ui.drawTarget.word);
-            if (w && w.trim()) {
-                ui.drawTarget = { word: w.trim(), hint: '一个日常可见的事物' };
-                ui.drawStrokes = 0;
-                ui.drawLastResult = null;
-                renderAll();
-            }
+            if (w && w.trim()) { ui.drawTarget = { word: w.trim(), hint: '一个日常可见的事物' }; ui.drawStrokes = 0; ui.drawLastResult = null; renderAll(); }
             return;
         }
         const dCol = t.closest('[data-ll-draw-col]');
@@ -2859,9 +2272,8 @@
             const hit = g.includes(ui.aiRiddle.word) || ui.aiRiddle.word.includes(g);
             ui.aiRiddle.feedback = hit
                 ? `猜中了！谜底正是「${ui.aiRiddle.word}」。`
-                : `差一点点，可以再猜一次；谜底共 ${ui.aiRiddle.word.length} 个字（点“换下一题”可揭晓：${ui.aiRiddle.word}）。`;
-            renderAll();
-            return;
+                : `差一点点，谜底共 ${ui.aiRiddle.word.length} 个字（点“换下一题”可换新词，揭晓：${ui.aiRiddle.word}）。`;
+            renderAll(); return;
         }
 
         // 设置保存与解绑
@@ -2877,21 +2289,15 @@
                 const keepPeriod = state.period;
                 state = createDefaultState();
                 state.period = keepPeriod;
-                ui.activeView = 'home';
-                ui.selectedInviteCharId = '';
+                ui.activeView = 'home'; ui.selectedInviteCharId = '';
                 await saveState(); closeSettingsSheet(); renderAll(); showMiniToast('已解除连理');
             }
             return;
         }
     });
 
-    // 实时保存活页文字 + 角色名搜索筛选 + 图片上传
     overlayEl.addEventListener('input', (e) => {
-        if (e.target.id === 'll-char-search-input') {
-            ui.inviteSearch = e.target.value;
-            renderCharFilterModal();
-            return;
-        }
+        if (e.target.id === 'll-char-search-input') { ui.inviteSearch = e.target.value; renderCharFilterModal(); return; }
         if (e.target.id === 'll-paper-title' || e.target.id === 'll-paper-text') {
             const page = state.diaries[ui.pageIndex];
             if (page) {
@@ -2913,10 +2319,7 @@
         if (e.target.id === 'll-wall-file-input' && e.target.files?.[0]) {
             try {
                 state.wallCustomImage = await compressImageFile(e.target.files[0]);
-                await saveState();
-                closeSettingsSheet();
-                renderAll();
-                showMiniToast('背景墙已更换');
+                await saveState(); closeSettingsSheet(); renderAll(); showMiniToast('背景墙已更换');
             } catch (err) {
                 showMiniToast('图片读取失败');
             }
@@ -2951,26 +2354,11 @@
         toastText: (msg) => `分享了连理记录：${(msg.lianliData?.body || '').slice(0, 18)}`,
         quoteText: (msg) => `[连理活页] ${(msg.lianliData?.body || msg.text || '').slice(0, 45)}`
     });
-    BUS.registerMessageType('lianli_anniversary', {
-        renderCard: (msg) => renderLianliChatCard('纪念日', msg),
-        previewText: (msg) => `[纪念日] ${msg.lianliData?.title || ''}`,
-        toastText: (msg) => `提醒了纪念日：${msg.lianliData?.title || ''}`,
-        quoteText: (msg) => `[纪念日] ${msg.lianliData?.title || ''}`
-    });
 
+    // 当月生理期 + 所有纪念日 + 最新活页 自动植入绑定角色的记忆上下文
     BUS.registerPromptHook(({ targetCharId, isGroup }) => {
         if (isGroup || !state.partnerId || targetCharId !== state.partnerId) return '';
-        const lines = [`【连理空间同步】你与对方已缔结唯一情侣空间「连理」，已相守第 ${getTogetherDays()} 天。`];
-        const latest = state.diaries[0];
-        if (latest && latest.text) {
-            lines.push(`- 最新活页（${latest.date}，${latest.author === 'self' ? '对方' : '你'}写）：${latest.text.slice(0, 90)}`);
-        }
-        const pInfo = computePeriodStatus();
-        if (pInfo.activeRec || (pInfo.daysUntilNext !== null && pInfo.daysUntilNext <= 3)) {
-            lines.push(`- 生理期留意：对方当前处于「${pInfo.phaseLabel}」，可自然关照。`);
-        }
-        lines.push(`- 若想主动往连理活页本写一页短日记，可在回复末尾附 [LIANLI_DIARY:正文]。`);
-        return lines.join('\n');
+        return buildLianliMemoryInjection();
     });
 
     BUS.registerReplyTag(['LIANLI_DIARY', '连理日记'], {
@@ -2987,8 +2375,7 @@
             const body = burst.lianliData?.body || burst.text || '';
             if (!body) return;
             const np = createBlankPage('partner');
-            np.title = '随笔一页';
-            np.text = body;
+            np.title = '随笔一页'; np.text = body;
             state.diaries.unshift(np);
             await saveState();
             if (overlayEl.classList.contains('active')) renderAll();
@@ -3014,6 +2401,7 @@
         ui.activeView = 'home';
         ui.gameMode = 'menu';
         ui.inviteFilterOpen = false;
+        ui.gomokuResultOpen = false;
         renderAll();
         overlayEl.classList.add('active');
         overlayEl.setAttribute('aria-hidden', 'false');
