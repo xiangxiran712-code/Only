@@ -44514,8 +44514,8 @@ ${snap.visibleText}
                 targetBorderCss = `border: none !important; border-left: 2.5px solid ${t.targetBorder} !important;`;
                 selfBorderCss = `border: none !important; border-right: 2.5px solid ${t.selfBorder} !important;`;
             } else {
-                targetBorderCss = `border: 1px solid ${localHexToRgba(t.targetBorder, 0.36)} !important; border-left: 2.5px solid ${t.targetBorder} !important;`;
-                selfBorderCss = `border: 1px solid ${localHexToRgba(t.selfBorder, 0.36)} !important; border-right: 2.5px solid ${t.selfBorder} !important;`;
+                targetBorderCss = `border: 1px solid ${t.targetBorder} !important;`;
+                selfBorderCss = `border: 1px solid ${t.selfBorder} !important;`;
             }
 
             const base = `
