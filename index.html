@@ -8624,7 +8624,9 @@
             text-align: center !important;
         }
         #view-story-chamber .story-stream-viewport {
-            padding-top: 64px !important;
+            margin-top: 54px !important;
+            height: calc(100% - 54px) !important;
+            padding-top: 12px !important;
         }
         /* 智能明暗适配：浅底深墨 / 深底素白 */
         #view-story-chamber .story-back-btn,
@@ -9028,15 +9030,105 @@
             vertical-align: middle;
         }
 
-        /* 背面：名刺档案详览 */
+        /* 背面：名刺档案详览（左侧圆形人物头像 + 右侧名帖信息） */
         .folio-back-header {
             position: relative;
             z-index: 2;
-            padding: 2px 2px 8px 2px;
+            padding: 2px 2px 9px 2px;
             border-bottom: 1px dashed rgba(26, 26, 26, 0.12);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .folio-back-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.48);
+            border: 1px solid rgba(26, 26, 26, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .folio-back-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+        .folio-back-avatar.has-img img { display: block; }
+        .folio-back-avatar.has-img svg { display: none; }
+        .folio-back-avatar svg {
+            width: 18px;
+            height: 18px;
+            stroke: var(--ink-muted);
+            stroke-width: 1.3;
+            fill: none;
+        }
+        .folio-back-title-col {
+            min-width: 0;
+            flex: 1;
             display: flex;
             flex-direction: column;
             gap: 3px;
+        }
+        body.is-dark-backdrop #view-messages .folio-back-avatar {
+            background: rgba(255, 255, 255, 0.10);
+            border-color: rgba(255, 255, 255, 0.26);
+        }
+        /* 建档页双图并排预览（左：卡片正面封绘 / 右：圆形人物头像） */
+        .editor-dual-preview {
+            display: flex;
+            gap: 10px;
+            align-items: stretch;
+        }
+        .editor-dual-preview .editor-preview-banner {
+            flex: 1.4;
+            height: 126px;
+        }
+        .editor-avatar-circle-preview {
+            flex: 0.9;
+            height: 126px;
+            border: 1px dashed rgba(0, 0, 0, 0.12);
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.20);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px;
+        }
+        .editor-avatar-circle-frame {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 1px solid rgba(0, 0, 0, 0.12);
+            background: rgba(255, 255, 255, 0.45);
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .editor-avatar-circle-frame svg {
+            width: 22px;
+            height: 22px;
+            stroke: var(--ink-muted);
+            fill: none;
+            opacity: 0.55;
+        }
+        .editor-avatar-circle-frame.has-img svg { display: none; }
+        html[data-ui-theme="night"] .editor-avatar-circle-preview {
+            background: #0e1116;
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+        html[data-ui-theme="night"] .editor-avatar-circle-frame {
+            background-color: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.22);
         }
         .folio-back-name {
             font-family: var(--font-serif);
@@ -13526,9 +13618,189 @@
             font-weight: 500;
             color: var(--sp-muted);
         }
-        /* 关闭开屏界面时首帧零闪烁隐藏 */
-        html[data-splash-off="1"] #dossier-launch-splash {
+        /* 关闭开屏界面或选用简约开屏时首帧零闪烁隐藏（预览简启时放行） */
+        html[data-splash-off="1"] #dossier-launch-splash,
+        html[data-splash-off="1"] #dossier-minimal-splash:not(.is-preview),
+        html[data-splash-style="minimal-light"] #dossier-launch-splash,
+        html[data-splash-style="minimal-dark"] #dossier-launch-splash {
             display: none !important;
+        }
+        /* 选用简约开屏时首帧即刻铺底，杜绝先闪现主页 */
+        html:not([data-splash-off="1"])[data-splash-style="minimal-light"] #dossier-minimal-splash:not(.is-dismissed) {
+            display: flex;
+            background: #ffffff;
+        }
+        html:not([data-splash-off="1"])[data-splash-style="minimal-dark"] #dossier-minimal-splash:not(.is-dismissed) {
+            display: flex;
+            background: #07090d;
+        }
+
+        /* ================= DOSSIER // 极简小巧字标开屏（纯白 / 曜黑双款） ================= */
+        #dossier-minimal-splash {
+            --ms-bg: #ffffff;
+            --ms-ink: #12151b;
+            --ms-track: rgba(18, 21, 27, 0.12);
+            --ms-sheen: rgba(255, 255, 255, 0.85);
+
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            z-index: 99998;
+            background: var(--ms-bg);
+            color: var(--ms-ink);
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: pointer;
+            opacity: 1;
+            transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #dossier-minimal-splash.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #dossier-minimal-splash.is-leaving {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #dossier-minimal-splash[data-min-theme="dark"] {
+            --ms-bg: #07090d;
+            --ms-ink: #ffffff;
+            --ms-track: rgba(255, 255, 255, 0.14);
+            --ms-sheen: rgba(7, 9, 13, 0.72);
+        }
+
+        .ms-editorial-core {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+        }
+
+        /* 精致小巧字标：无衬线纤体 + 干净斜体衬线 o + 正中对齐的 I 顶菱形微标 */
+        .ms-wordmark-wrap {
+            position: relative;
+            overflow: hidden;
+            padding: 10px 6px 4px 6px;
+        }
+        .ms-wordmark {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 0.54em;
+            font-family: var(--font-sans);
+            font-size: 16px;
+            font-weight: 300;
+            letter-spacing: 0;
+            line-height: 1;
+            color: var(--ms-ink);
+            opacity: 0;
+            filter: blur(2.5px);
+        }
+        #dossier-minimal-splash.is-playing .ms-wordmark {
+            animation: msWordmarkSettle 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards;
+        }
+
+        .ms-letter {
+            position: relative;
+            display: inline-block;
+        }
+        /* 细节 1：纯净斜体衬线 o（已移除内部圆点） */
+        .ms-letter.is-serif-o {
+            font-family: var(--font-serif);
+            font-style: italic;
+            font-weight: 400;
+            font-size: 18px;
+        }
+
+        /* 细节 2：I 正上方绝对居中悬停一颗 2.5px 菱形微标 */
+        .ms-letter.is-accent-i::before {
+            content: '';
+            position: absolute;
+            top: -6.5px;
+            left: 50%;
+            width: 2.5px;
+            height: 2.5px;
+            background: var(--ms-ink);
+            transform: translateX(-50%) rotate(45deg) scale(0);
+            opacity: 0;
+        }
+        #dossier-minimal-splash.is-playing .ms-letter.is-accent-i::before {
+            animation: msDiamondBloom 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.78s forwards;
+        }
+
+        /* 细节 3：一缕极克制的微光扫过字标 */
+        .ms-wordmark-wrap::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: -40%;
+            width: 34%;
+            background: linear-gradient(90deg, transparent, var(--ms-sheen), transparent);
+            transform: skewX(-18deg);
+            pointer-events: none;
+            opacity: 0;
+        }
+        #dossier-minimal-splash.is-playing .ms-wordmark-wrap::after {
+            animation: msWordSheen 1.25s ease 0.92s forwards;
+        }
+
+        /* 正下方纤细极简进度条 */
+        .ms-hairline-track {
+            width: 84px;
+            height: 1px;
+            background: var(--ms-track);
+            position: relative;
+            overflow: hidden;
+            opacity: 0;
+        }
+        .ms-hairline-fill {
+            position: absolute;
+            inset: 0;
+            background: var(--ms-ink);
+            transform: scaleX(0);
+            transform-origin: left center;
+        }
+        #dossier-minimal-splash.is-playing .ms-hairline-track {
+            animation: msCleanFade 0.45s ease 0.36s forwards;
+        }
+        #dossier-minimal-splash.is-playing .ms-hairline-fill {
+            animation: msProgressSweep 2.05s cubic-bezier(0.22, 1, 0.36, 1) 0.45s forwards;
+        }
+
+        @keyframes msWordmarkSettle {
+            0% {
+                opacity: 0;
+                gap: 0.54em;
+                filter: blur(2.5px);
+                transform: translateY(4px);
+            }
+            100% {
+                opacity: 1;
+                gap: 0.34em;
+                filter: blur(0px);
+                transform: translateY(0);
+            }
+        }
+        @keyframes msDiamondBloom {
+            to { opacity: 0.85; transform: translateX(-50%) rotate(45deg) scale(1); }
+        }
+        @keyframes msWordSheen {
+            0% { left: -40%; opacity: 0; }
+            30% { opacity: 0.65; }
+            100% { left: 130%; opacity: 0; }
+        }
+        @keyframes msCleanFade {
+            to { opacity: 1; }
+        }
+        @keyframes msProgressSweep {
+            0% { transform: scaleX(0); }
+            100% { transform: scaleX(1); }
         }
 
         /* 密钥光屏内嵌：忘记密码密保问答面板 */
@@ -15511,6 +15783,10 @@
                     splashOff = true;
                     document.documentElement.setAttribute('data-splash-off', '1');
                 }
+                var spStyle = localStorage.getItem('dossier_splash_style') || 'mecha';
+                if (spStyle === 'minimal-light' || spStyle === 'minimal-dark') {
+                    document.documentElement.setAttribute('data-splash-style', spStyle);
+                }
             } catch(e) {}
 
             // 提前建立共享状态：若为「一开屏即放」或已关闭开屏，抢在 3D 渲染阻塞前直接开播
@@ -15704,6 +15980,19 @@
                         <button type="button" class="sp-key-btn is-primary" onclick="submitSplashRecoverPin()">验证并开门</button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+    <!-- ================= DOSSIER // 极简小巧字标开屏（纯白 / 曜黑双款） ================= -->
+    <div id="dossier-minimal-splash" data-min-theme="light" onclick="dismissMinimalSplash(true)">
+        <div class="ms-editorial-core">
+            <div class="ms-wordmark-wrap">
+                <div class="ms-wordmark" aria-label="DOSSIER">
+                    <span class="ms-letter">D</span><span class="ms-letter is-serif-o">o</span><span class="ms-letter">S</span><span class="ms-letter">S</span><span class="ms-letter is-accent-i">I</span><span class="ms-letter">E</span><span class="ms-letter">R</span>
+                </div>
+            </div>
+            <div class="ms-hairline-track">
+                <div class="ms-hairline-fill"></div>
             </div>
         </div>
     </div>
@@ -16905,6 +17194,21 @@
                         </div>
                         <div class="minimal-switch active" id="cfg-splash-enabled-switch" onclick="toggleSplashEnabledSwitch()"></div>
                     </div>
+                    <!-- ①-2 开屏样式选择（机甲 3D / 简约白款 / 简约黑款） -->
+                    <div class="sound-section-divider">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <div>
+                                <div class="setting-section-title">SPLASH STYLE / 开屏风格款式</div>
+                                <div id="cfg-splash-style-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;">当前：机甲 3D 实验室（含指纹与密钥门）</div>
+                            </div>
+                            <button type="button" class="btn-sub-action" style="padding:3px 8px; font-size:7.5px; flex-shrink:0;" onclick="previewMinimalSplashNow()">预览简启</button>
+                        </div>
+                        <div class="wb-segment-row">
+                            <button type="button" class="wb-seg-btn active" id="cfg-sp-style-mecha" onclick="setSplashStyleMode('mecha')">机甲 3D</button>
+                            <button type="button" class="wb-seg-btn" id="cfg-sp-style-minimal-light" onclick="setSplashStyleMode('minimal-light')">简约白款</button>
+                            <button type="button" class="wb-seg-btn" id="cfg-sp-style-minimal-dark" onclick="setSplashStyleMode('minimal-dark')">简约黑款</button>
+                        </div>
+                    </div>
 
                     <!-- ② 开门密码与忘记密码密保设置 -->
                     <div class="sound-section-divider">
@@ -16977,9 +17281,17 @@
                 <div class="editor-sheet-card">
                     <input type="hidden" id="form-char-id" value="">
 
-                    <!-- 立绘大图预览条 -->
-                    <div class="editor-preview-banner" id="editor-avatar-preview">
-                        <span class="editor-preview-tag">PORTRAIT PREVIEW // 实时立绘预览</span>
+                    <!-- 双图实时预览：左卡片正面图 / 右背面及聊天人物头像 -->
+                    <div class="editor-dual-preview">
+                        <div class="editor-preview-banner" id="editor-cover-preview">
+                            <span class="editor-preview-tag">CARD COVER // 卡片正面图</span>
+                        </div>
+                        <div class="editor-avatar-circle-preview">
+                            <div class="editor-avatar-circle-frame" id="editor-avatar-preview">
+                                <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+                            </div>
+                            <span class="editor-preview-tag">人物头像 // 背面与对话</span>
+                        </div>
                     </div>
 
                     <!-- 角色姓名代号 -->
@@ -16996,12 +17308,24 @@
                         </select>
                     </div>
 
-                    <!-- 立绘链接与无损本地选择 -->
+                    <!-- 1. 卡片正面显示图（独立上传） -->
                     <div class="editor-field">
-                        <label class="editor-label">AVATAR SPECIFICATION / 立绘直链或本地原图</label>
+                        <label class="editor-label">CARD COVER / 卡片正面展示图（仅显于卡片正面）</label>
                         <div class="input-action-bar">
-                            <input type="text" class="custom-url-field" id="form-char-avatar" placeholder="https://..." oninput="updateEditorAvatarPreview(this.value)">
-                            <button type="button" class="setting-btn" onclick="document.getElementById('form-char-file').click()">SELECT FILE</button>
+                            <input type="text" class="custom-url-field" id="form-char-cover" placeholder="输入正面图直链或上传原图..." oninput="updateEditorCoverPreview(this.value)">
+                            <button type="button" class="setting-btn" onclick="document.getElementById('form-char-cover-file').click()">上传卡面</button>
+                            <button type="button" class="setting-btn outline" onclick="clearEditorCoverInput()">清除</button>
+                            <input type="file" id="form-char-cover-file" accept="image/*" style="display:none;" onchange="handleEditorCoverFileUpload(event)">
+                        </div>
+                    </div>
+
+                    <!-- 2. 人物头像（独立上传，显于卡片背面、聊天与名录） -->
+                    <div class="editor-field">
+                        <label class="editor-label">CHARACTER AVATAR / 人物头像（显于卡片背面与对话）</label>
+                        <div class="input-action-bar">
+                            <input type="text" class="custom-url-field" id="form-char-avatar" placeholder="输入头像直链或上传原图..." oninput="updateEditorAvatarPreview(this.value)">
+                            <button type="button" class="setting-btn" onclick="document.getElementById('form-char-file').click()">上传头像</button>
+                            <button type="button" class="setting-btn outline" onclick="clearEditorAvatarInput()">清除</button>
                             <input type="file" id="form-char-file" accept="image/*" style="display:none;" onchange="handleEditorFileUpload(event)">
                         </div>
                     </div>
@@ -22668,7 +22992,8 @@
                 }
 
                 const meta = getCharacterCardLiveMeta(char);
-                const hasAvatar = Boolean(char.avatar && char.avatar.trim() !== '');
+                const hasAvatar = Boolean(char.avatar && char.avatar.trim() !== '' && !String(char.avatar).startsWith('[DB_REF]:'));
+                const hasCover = Boolean(char.cardCover && char.cardCover.trim() !== '' && !String(char.cardCover).startsWith('[DB_REF]:'));
                 const safeId = escFolioHtml(char.id);
                 const indexNum = String(idx + 1).padStart(2, '0');
                 const frontSub = meta.latestPreview || char.brief || '轻触右上翻笺 · 阅览详档';
@@ -22676,7 +23001,7 @@
 
                 slot.innerHTML = `
                     <div class="folio-card-flipper">
-                        <!-- 正面：清透竖幅立绘 + 雅致名帖 -->
+                        <!-- 正面：卡片独立封绘 + 雅致名帖 -->
                         <div class="folio-face folio-front">
                             <div class="folio-top-meta">
                                 <span class="folio-index-tag">NO.${indexNum} · ${escFolioHtml(meta.shortSector)}</span>
@@ -22686,16 +23011,16 @@
                                 </button>
                             </div>
 
-                            <div class="folio-portrait-frame ${hasAvatar ? 'has-img' : ''}">
+                            <div class="folio-portrait-frame ${hasCover ? 'has-img' : ''}">
                                 <span class="folio-corner tl"></span>
                                 <span class="folio-corner tr"></span>
                                 <span class="folio-corner bl"></span>
                                 <span class="folio-corner br"></span>
                                 <div class="folio-empty-state">
-                                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
-                                    <span>虚位待绘 // PORTRAIT</span>
+                                    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                                    <span>虚位待绘 // CARD COVER</span>
                                 </div>
-                                <img src="${char.avatar || ''}" alt="${escFolioHtml(meta.displayName)}">
+                                <img src="${hasCover ? char.cardCover : ''}" alt="${escFolioHtml(meta.displayName)}">
                             </div>
 
                             <div class="folio-front-footer">
@@ -22704,7 +23029,7 @@
                             </div>
                         </div>
 
-                        <!-- 背面：名刺详档 + 数据指标 + 快捷入口 -->
+                        <!-- 背面：圆形人物头像 + 名刺详档 + 数据指标 + 快捷入口 -->
                         <div class="folio-face folio-back">
                             <div class="folio-top-meta">
                                 <span class="folio-index-tag">名刺背面 // FOLIO ${indexNum}</span>
@@ -22715,8 +23040,14 @@
                             </div>
 
                             <div class="folio-back-header">
-                                <div class="folio-back-name">${escFolioHtml(meta.displayName)}${blockedChip}</div>
-                                <div class="folio-back-sector">${escFolioHtml(char.sector || '未归属 // UNASSIGNED')}</div>
+                                <div class="folio-back-avatar ${hasAvatar ? 'has-img' : ''}">
+                                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+                                    <img src="${hasAvatar ? char.avatar : ''}" alt="${escFolioHtml(meta.displayName)}">
+                                </div>
+                                <div class="folio-back-title-col">
+                                    <div class="folio-back-name">${escFolioHtml(meta.displayName)}${blockedChip}</div>
+                                    <div class="folio-back-sector">${escFolioHtml(char.sector || '未归属 // UNASSIGNED')}</div>
+                                </div>
                             </div>
 
                             <div class="folio-metrics-grid">
@@ -25379,16 +25710,28 @@ ${stickerGuidance}
         // 启动时初始化下拉方案
         refreshApiPresetDropdown();
 
-        // 角色全屏二级独立编辑页
+        // 角色全屏二级独立编辑页：分别预览「人物头像」与「卡片正面图」
         function updateEditorAvatarPreview(url) {
             const preview = document.getElementById('editor-avatar-preview');
             if (!preview) return;
-            if (url && url.trim() !== '') {
+            if (url && url.trim() !== '' && !String(url).startsWith('[DB_REF]:')) {
                 preview.style.backgroundImage = `url("${url}")`;
-                preview.innerHTML = `<span class="backdrop-preview-tag">PORTRAIT LOADED</span>`;
+                preview.classList.add('has-img');
             } else {
                 preview.style.backgroundImage = 'none';
-                preview.innerHTML = `<span class="backdrop-preview-tag" style="opacity:0.6;">PORTRAIT PREVIEW</span>`;
+                preview.classList.remove('has-img');
+            }
+        }
+
+        function updateEditorCoverPreview(url) {
+            const preview = document.getElementById('editor-cover-preview');
+            if (!preview) return;
+            if (url && url.trim() !== '' && !String(url).startsWith('[DB_REF]:')) {
+                preview.style.backgroundImage = `url("${url}")`;
+                preview.innerHTML = `<span class="editor-preview-tag">COVER LOADED // 卡面已载入</span>`;
+            } else {
+                preview.style.backgroundImage = 'none';
+                preview.innerHTML = `<span class="editor-preview-tag" style="opacity:0.6;">CARD COVER // 卡片正面图</span>`;
             }
         }
 
@@ -34745,6 +35088,7 @@ ${blockedNote}
             chatBg: '',
             videoMedia: '',
             charAvatar: '',
+            charCover: '',
             personaAvatar: ''
         };
 
@@ -34787,11 +35131,12 @@ ${blockedNote}
 
         // ================= 修复 1：大图 / 视频免受 <input> 524KB 截断裂图 =================
 
-        // 1.1 特工立绘防截断
+        // 1.1 特工人物头像 & 卡片正面展示图双轨防截断
         const _origOpenCharacterEditor = openCharacterEditor;
         openCharacterEditor = function(charId = null) {
             _origOpenCharacterEditor(charId);
             const avInput = document.getElementById('form-char-avatar');
+            const cvInput = document.getElementById('form-char-cover');
             if (charId) {
                 const target = characterList.find(c => c.id === charId);
                 const av = (target && target.avatar) ? target.avatar : '';
@@ -34801,8 +35146,21 @@ ${blockedNote}
                 } else {
                     pendingMediaValues.charAvatar = '';
                 }
+
+                const cv = (target && target.cardCover) ? target.cardCover : '';
+                if (cv.startsWith('data:')) {
+                    pendingMediaValues.charCover = cv;
+                    if (cvInput) cvInput.value = LOCAL_MEDIA_TOKEN;
+                } else {
+                    pendingMediaValues.charCover = '';
+                    if (cvInput) cvInput.value = cv;
+                }
+                updateEditorCoverPreview(cv);
             } else {
                 pendingMediaValues.charAvatar = '';
+                pendingMediaValues.charCover = '';
+                if (cvInput) cvInput.value = '';
+                updateEditorCoverPreview('');
             }
         };
 
@@ -34816,6 +35174,18 @@ ${blockedNote}
                 pendingMediaValues.charAvatar = '';
             }
             return _origUpdateEditorAvatarPreview(v);
+        };
+
+        const _origUpdateEditorCoverPreview = updateEditorCoverPreview;
+        window.updateEditorCoverPreview = updateEditorCoverPreview = function(url) {
+            const v = String(url || '').trim();
+            if (v === LOCAL_MEDIA_TOKEN) {
+                return _origUpdateEditorCoverPreview(pendingMediaValues.charCover);
+            }
+            if (!v.startsWith('data:')) {
+                pendingMediaValues.charCover = '';
+            }
+            return _origUpdateEditorCoverPreview(v);
         };
 
         handleEditorFileUpload = function(e) {
@@ -34833,12 +35203,43 @@ ${blockedNote}
             reader.readAsDataURL(file);
         };
 
+        window.handleEditorCoverFileUpload = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const result = evt.target.result;
+                pendingMediaValues.charCover = result;
+                const cvInput = document.getElementById('form-char-cover');
+                if (cvInput) cvInput.value = LOCAL_MEDIA_TOKEN;
+                updateEditorCoverPreview(result);
+                e.target.value = '';
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.clearEditorAvatarInput = function() {
+            pendingMediaValues.charAvatar = '';
+            const avInput = document.getElementById('form-char-avatar');
+            if (avInput) avInput.value = '';
+            updateEditorAvatarPreview('');
+        };
+
+        window.clearEditorCoverInput = function() {
+            pendingMediaValues.charCover = '';
+            const cvInput = document.getElementById('form-char-cover');
+            if (cvInput) cvInput.value = '';
+            updateEditorCoverPreview('');
+        };
+
         saveCharacterDossier = async function() {
             const id = document.getElementById('form-char-id').value;
             const name = document.getElementById('form-char-name').value.trim();
             const sector = document.getElementById('form-char-sector').value;
             const rawAvatar = document.getElementById('form-char-avatar').value.trim();
             const avatar = rawAvatar === LOCAL_MEDIA_TOKEN ? pendingMediaValues.charAvatar : rawAvatar;
+            const rawCover = (document.getElementById('form-char-cover')?.value || '').trim();
+            const cardCover = rawCover === LOCAL_MEDIA_TOKEN ? pendingMediaValues.charCover : rawCover;
             const briefInput = document.getElementById('form-char-brief');
             const brief = briefInput ? briefInput.value.trim() : '';
             const desc = document.getElementById('form-char-desc').value.trim();
@@ -34855,6 +35256,7 @@ ${blockedNote}
                     characterList[index].name = name;
                     characterList[index].sector = sector;
                     characterList[index].avatar = avatar;
+                    characterList[index].cardCover = cardCover;
                     characterList[index].brief = brief;
                     characterList[index].desc = desc;
                     activeCharIndex = index;
@@ -34866,6 +35268,7 @@ ${blockedNote}
                     name: name,
                     sector: sector,
                     avatar: avatar,
+                    cardCover: cardCover,
                     brief: brief,
                     desc: desc
                 });
@@ -34874,6 +35277,9 @@ ${blockedNote}
 
             if (!avatar && finalCharId) {
                 await DossierDB.delete(`char_avatar_${finalCharId}`);
+            }
+            if (!cardCover && finalCharId) {
+                await DossierDB.delete(`char_cover_${finalCharId}`);
             }
 
             persistActiveCharSelection();
@@ -35613,13 +36019,16 @@ ${blockedNote}
             }
         };
 
-        // 3.2 特工名册：水合锁 + 增量只写变动媒体 + 顺序队列
+        // 3.2 特工名册：水合锁 + 增量只写变动媒体（含人物头像与卡片正面图）+ 顺序队列
         saveCharactersToStorage = function() {
             if (!isCharactersHydrated) return charactersSaveQueue;
             charactersSaveQueue = charactersSaveQueue.then(async () => {
                 for (let c of characterList) {
                     if (c.avatar && c.avatar.startsWith('data:image')) {
                         await saveAssetIfChanged(`char_avatar_${c.id}`, c.avatar);
+                    }
+                    if (c.cardCover && c.cardCover.startsWith('data:image')) {
+                        await saveAssetIfChanged(`char_cover_${c.id}`, c.cardCover);
                     }
                     if (c.chatConfig && c.chatConfig.wallpaper && c.chatConfig.wallpaper.startsWith('data:image')) {
                         await saveAssetIfChanged(`char_chatbg_${c.id}`, c.chatConfig.wallpaper);
@@ -35634,6 +36043,9 @@ ${blockedNote}
                     copy.avatar = c.avatar && c.avatar.startsWith('data:image')
                         ? `[DB_REF]:char_avatar_${c.id}`
                         : c.avatar;
+                    copy.cardCover = c.cardCover && c.cardCover.startsWith('data:image')
+                        ? `[DB_REF]:char_cover_${c.id}`
+                        : (c.cardCover || '');
                     if (c.chatConfig) {
                         copy.chatConfig = {
                             ...c.chatConfig,
@@ -35685,6 +36097,12 @@ ${blockedNote}
                         c.avatar = restoredImg;
                         persistedAssetCache.set(dbKey, restoredImg);
                     }
+                }
+                if (c.cardCover && c.cardCover.startsWith('[DB_REF]:')) {
+                    const covKey = c.cardCover.replace('[DB_REF]:', '');
+                    const restoredCov = await DossierDB.get(covKey);
+                    c.cardCover = restoredCov || '';
+                    if (restoredCov) persistedAssetCache.set(covKey, restoredCov);
                 }
                 if (c.chatConfig && c.chatConfig.wallpaper && c.chatConfig.wallpaper.startsWith('[DB_REF]:')) {
                     const bgKey = c.chatConfig.wallpaper.replace('[DB_REF]:', '');
@@ -37008,6 +37426,7 @@ ${blockedNote}
             delete chatHistories[id];
             await cleanupMessageDbAssets(removedMsgs);
             await DossierDB.delete(`char_avatar_${id}`);
+            await DossierDB.delete(`char_cover_${id}`);
             await DossierDB.delete(`char_chatbg_${id}`);
             await DossierDB.delete(`char_videomedia_${id}`);
             await DossierDB.delete(`story_bg_${id}`);
@@ -52250,9 +52669,10 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
         const barrierCanvas = document.getElementById('sp-digital-barrier');
         if (!splashEl || !canvas) return;
 
-        // 若已在见素中关闭开屏界面，直接移除开屏层并跳过 3D 实验室与密码
+        // 若已关闭开屏，或已切换为简约普通开屏，直接移除 3D 实验室以节省性能
         try {
-            if (localStorage.getItem(SPLASH_ENABLED_LS_KEY) === '0') {
+            const spStyle = localStorage.getItem('dossier_splash_style') || 'mecha';
+            if (localStorage.getItem(SPLASH_ENABLED_LS_KEY) === '0' || spStyle === 'minimal-light' || spStyle === 'minimal-dark') {
                 splashEl.remove();
                 return;
             }
@@ -55049,7 +55469,9 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 rebuildPreloadedAudio();
             }
 
-            const hasSplashScreen = readLs(KEYS.enabled, '1') !== '0' && Boolean(document.getElementById('dossier-launch-splash'));
+            const curSpStyle = readLs('dossier_splash_style', 'mecha');
+            const isMinimalSelected = curSpStyle === 'minimal-light' || curSpStyle === 'minimal-dark';
+            const hasSplashScreen = readLs(KEYS.enabled, '1') !== '0' && (Boolean(document.getElementById('dossier-launch-splash')) || isMinimalSelected);
             if (voiceCfg.enabled && getActiveVoiceSource() && !hasAlreadyPlayedBootVoice()) {
                 // 仅在顶部抢跑尚未触发（例如导入备份后首次恢复）时兜底立即补播
                 if ((!hasSplashScreen || voiceCfg.timing === 'enter') && !(early && early.listening)) {
@@ -57331,6 +57753,118 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
 
         // 同时注册进「溯影」深度合并白名单
         hydrateMarketData();
+    })();
+    </script>
+    <!-- ================= DOSSIER // 极简小巧字标开屏控制引擎 ================= -->
+    <script>
+    (function installMinimalEditorialSplashModule() {
+        const STYLE_KEY = 'dossier_splash_style';
+        const ENABLED_KEY = 'dossier_splash_enabled';
+
+        let autoDismissTimer = null;
+        let isPreviewRun = false;
+
+        function getSavedSplashStyle() {
+            try {
+                const v = localStorage.getItem(STYLE_KEY);
+                return (v === 'minimal-light' || v === 'minimal-dark') ? v : 'mecha';
+            } catch (e) {
+                return 'mecha';
+            }
+        }
+
+        function launchMinimalSplash(themeMode, previewMode = false) {
+            const el = document.getElementById('dossier-minimal-splash');
+            if (!el) return;
+            if (autoDismissTimer) { clearTimeout(autoDismissTimer); autoDismissTimer = null; }
+            isPreviewRun = Boolean(previewMode);
+
+            el.setAttribute('data-min-theme', themeMode === 'dark' ? 'dark' : 'light');
+            el.classList.remove('is-leaving', 'is-playing', 'is-dismissed', 'is-preview', 'active');
+            if (isPreviewRun) el.classList.add('is-preview');
+            void el.offsetWidth;
+            el.classList.add('active', 'is-playing');
+
+            autoDismissTimer = setTimeout(() => {
+                dismissMinimalSplash(false);
+            }, 2650);
+        }
+
+        window.dismissMinimalSplash = function() {
+            const el = document.getElementById('dossier-minimal-splash');
+            if (!el || !el.classList.contains('active') || el.classList.contains('is-leaving')) return;
+            if (autoDismissTimer) { clearTimeout(autoDismissTimer); autoDismissTimer = null; }
+
+            if (!isPreviewRun && typeof window.__playSplashVoiceAtHalfDoor === 'function') {
+                window.__playSplashVoiceAtHalfDoor();
+            }
+
+            el.classList.add('is-leaving');
+            setTimeout(() => {
+                el.classList.remove('active', 'is-playing', 'is-leaving', 'is-preview');
+                el.classList.add('is-dismissed');
+            }, 540);
+        };
+
+        function syncMinimalSplashStyleUI() {
+            const style = getSavedSplashStyle();
+            document.getElementById('cfg-sp-style-mecha')?.classList.toggle('active', style === 'mecha');
+            document.getElementById('cfg-sp-style-minimal-light')?.classList.toggle('active', style === 'minimal-light');
+            document.getElementById('cfg-sp-style-minimal-dark')?.classList.toggle('active', style === 'minimal-dark');
+
+            const tip = document.getElementById('cfg-splash-style-tip');
+            if (tip) {
+                if (style === 'minimal-light') tip.innerText = '当前：纯白英字 · #FFFFFF 纯白底 + 居中极简字标与进度条';
+                else if (style === 'minimal-dark') tip.innerText = '当前：曜黑英字 · #07090D 纯黑底 + 居中极简字标与进度条';
+                else tip.innerText = '当前：机甲 3D 实验室（含指纹与密钥门）';
+            }
+        }
+
+        window.setSplashStyleMode = async function(styleMode) {
+            const safe = (styleMode === 'minimal-light' || styleMode === 'minimal-dark') ? styleMode : 'mecha';
+            try { localStorage.setItem(STYLE_KEY, safe); } catch (e) {}
+            if (safe === 'mecha') document.documentElement.removeAttribute('data-splash-style');
+            else document.documentElement.setAttribute('data-splash-style', safe);
+
+            if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                await DossierDB.save(STYLE_KEY, safe);
+            }
+            syncMinimalSplashStyleUI();
+        };
+
+        window.previewMinimalSplashNow = function() {
+            const style = getSavedSplashStyle();
+            const theme = style === 'minimal-dark' ? 'dark' : 'light';
+            launchMinimalSplash(theme, true);
+        };
+
+        if (typeof window.syncSplashSettingsUI === 'function' && !window.syncSplashSettingsUI.__withMinimalStyle) {
+            const _prevSync = window.syncSplashSettingsUI;
+            window.syncSplashSettingsUI = function(...args) {
+                const res = _prevSync.apply(this, args);
+                syncMinimalSplashStyleUI();
+                return res;
+            };
+            window.syncSplashSettingsUI.__withMinimalStyle = true;
+        }
+
+        (function bootMinimalSplashIfSelected() {
+            syncMinimalSplashStyleUI();
+            let enabled = true;
+            try { enabled = localStorage.getItem(ENABLED_KEY) !== '0'; } catch (e) {}
+            const style = getSavedSplashStyle();
+            if (enabled && (style === 'minimal-light' || style === 'minimal-dark')) {
+                launchMinimalSplash(style === 'minimal-dark' ? 'dark' : 'light', false);
+            }
+            if (typeof DossierDB !== 'undefined' && DossierDB.init) {
+                DossierDB.init().then(() => DossierDB.get(STYLE_KEY)).then(dbStyle => {
+                    if ((dbStyle === 'mecha' || dbStyle === 'minimal-light' || dbStyle === 'minimal-dark') && !localStorage.getItem(STYLE_KEY)) {
+                        try { localStorage.setItem(STYLE_KEY, dbStyle); } catch (e) {}
+                        syncMinimalSplashStyleUI();
+                    }
+                }).catch(() => {});
+            }
+        })();
     })();
     </script>
 </body>
