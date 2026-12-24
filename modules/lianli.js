@@ -122,6 +122,9 @@
         doodleWidth: 2.2,
         doodleEraser: false,
         diaryAiLoading: false,
+        activeStickerId: '',
+        expandedVoiceId: '',
+        playingVoiceId: '',
 
         // 生理期日历
         calYear: new Date().getFullYear(),
@@ -855,66 +858,82 @@
         .ll-chat-board-img { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 6px; border: 0.6px solid rgba(128,128,128,0.22); margin: 6px 0; object-fit: contain; background: #FFFFFF; }
         html[data-ui-theme="night"] .ll-chat-board-img { background: #15161A; }
 
-        /* 活页纸面贴纸（可自由拖拽与缩放） */
+        /* 活页纸面贴纸：平时纯洁无框，点击进入编辑态可移动/缩放/旋转，确认后锁定 */
         .ll-sticker-item {
-            position: absolute; z-index: 5; width: 64px; height: 64px;
+            position: absolute; z-index: 5; width: 68px; height: 68px;
             display: flex; align-items: center; justify-content: center;
-            cursor: grab; touch-action: none; user-select: none;
+            cursor: pointer; touch-action: none; user-select: none;
+            border: 0.8px solid transparent; border-radius: 6px;
+            transition: border-color 0.14s ease;
         }
-        .ll-sticker-item:active { cursor: grabbing; }
+        .ll-sticker-item.is-editing {
+            z-index: 9;
+            border: 0.8px dashed var(--ll-line-strong);
+            background: rgba(161, 161, 170, 0.06);
+            cursor: grab;
+        }
+        .ll-sticker-item.is-editing:active { cursor: grabbing; }
         .ll-sticker-item img {
-            width: 100%; height: 100%; object-fit: contain; border-radius: 6px;
-            pointer-events: none; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.09));
+            width: 100%; height: 100%; object-fit: contain; border-radius: 5px;
+            pointer-events: none; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.08));
         }
         .ll-sticker-item svg { width: 84%; height: 84%; pointer-events: none; color: var(--ll-ink); }
-        .ll-sticker-del {
-            position: absolute; top: -6px; right: -6px; width: 17px; height: 17px;
-            border-radius: 50%; border: 0.7px solid var(--ll-line-strong);
+        .ll-sticker-del,
+        .ll-sticker-transform {
+            display: none;
+            position: absolute; width: 20px; height: 20px; border-radius: 50%;
+            border: 0.8px solid var(--ll-line-strong);
             background: var(--ll-surface); color: var(--ll-ink);
-            font-size: 11px; line-height: 15px; text-align: center; padding: 0;
-            cursor: pointer; opacity: 0.82;
+            font-size: 11px; line-height: 18px; text-align: center; padding: 0;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
         }
-        .ll-sticker-resize {
-            position: absolute; bottom: -6px; right: -6px; width: 18px; height: 18px;
-            border-radius: 50%; border: 0.7px solid var(--ll-line-strong);
-            background: var(--ll-surface); color: var(--ll-ink);
-            font-size: 10px; line-height: 16px; text-align: center; padding: 0;
-            cursor: nwse-resize; touch-action: none; opacity: 0.85;
+        .ll-sticker-item.is-editing .ll-sticker-del,
+        .ll-sticker-item.is-editing .ll-sticker-transform {
+            display: block;
         }
+        .ll-sticker-del { top: -9px; right: -9px; cursor: pointer; }
+        .ll-sticker-transform { bottom: -9px; right: -9px; cursor: grab; touch-action: none; font-size: 11.5px; }
 
-        /* 活页内嵌语音条（双方均可录/贴） */
-        .ll-voice-list {
-            position: relative; z-index: 3; margin-top: 10px; padding-top: 8px;
-            border-top: 0.6px dashed var(--ll-line); display: flex; flex-direction: column; gap: 7px;
+        /* 精致小巧可拖拽悬浮语音胶囊（点开展开，再点收回） */
+        .ll-voice-pill {
+            position: absolute; z-index: 6;
+            width: fit-content; min-width: 108px; max-width: 184px;
+            border: 0.8px solid var(--ll-line-strong); border-radius: 14px;
+            background: var(--ll-surface); padding: 5px 9px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+            cursor: grab; touch-action: none; user-select: none;
         }
-        .ll-voice-strip {
-            border: 0.8px solid var(--ll-line-strong); border-radius: 8px;
-            background: var(--ll-surface); padding: 7px 10px;
-        }
-        .ll-voice-strip.from-partner { border-left: 2px solid var(--ll-rose); }
+        .ll-voice-pill:active { cursor: grabbing; }
+        .ll-voice-pill.from-partner { border-left: 2.2px solid var(--ll-rose); }
+        .ll-voice-pill.is-expanded { width: 176px; border-radius: 10px; z-index: 8; }
         .ll-voice-main {
-            display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
         }
-        .ll-voice-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-        .ll-voice-waves { display: inline-flex; align-items: center; gap: 2.5px; height: 14px; }
+        .ll-voice-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+        .ll-voice-waves { display: inline-flex; align-items: center; gap: 2px; height: 12px; flex-shrink: 0; }
         .ll-voice-waves i {
-            display: block; width: 1.6px; background: var(--ll-ink); border-radius: 2px;
-            height: 6px; transition: height 0.2s ease;
+            display: block; width: 1.4px; background: var(--ll-ink); border-radius: 2px;
+            height: 5px; transition: height 0.2s ease;
         }
-        .ll-voice-waves i:nth-child(2) { height: 12px; }
-        .ll-voice-waves i:nth-child(3) { height: 8px; }
-        .ll-voice-waves i:nth-child(4) { height: 13px; }
-        .ll-voice-strip.is-playing .ll-voice-waves i { animation: llWavePulse 0.75s ease-in-out infinite alternate; }
-        .ll-voice-strip.is-playing .ll-voice-waves i:nth-child(2) { animation-delay: 0.15s; }
-        .ll-voice-strip.is-playing .ll-voice-waves i:nth-child(3) { animation-delay: 0.3s; }
-        .ll-voice-strip.is-playing .ll-voice-waves i:nth-child(4) { animation-delay: 0.45s; }
-        @keyframes llWavePulse { from { height: 4px; } to { height: 14px; } }
-        .ll-voice-meta { font-size: 11px; letter-spacing: 0.08em; color: var(--ll-ink); }
-        .ll-voice-dur { font-size: 10.5px; color: var(--ll-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+        .ll-voice-waves i:nth-child(2) { height: 10px; }
+        .ll-voice-waves i:nth-child(3) { height: 6.5px; }
+        .ll-voice-waves i:nth-child(4) { height: 11px; }
+        .ll-voice-pill.is-playing .ll-voice-waves i { animation: llWavePulse 0.72s ease-in-out infinite alternate; }
+        .ll-voice-pill.is-playing .ll-voice-waves i:nth-child(2) { animation-delay: 0.14s; }
+        .ll-voice-pill.is-playing .ll-voice-waves i:nth-child(3) { animation-delay: 0.28s; }
+        .ll-voice-pill.is-playing .ll-voice-waves i:nth-child(4) { animation-delay: 0.42s; }
+        @keyframes llWavePulse { from { height: 3.5px; } to { height: 12px; } }
+        .ll-voice-meta {
+            font-size: 10.5px; letter-spacing: 0.06em; color: var(--ll-ink);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 64px;
+        }
+        .ll-voice-dur { font-size: 10px; color: var(--ll-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+        .ll-voice-caret { font-size: 9px; color: var(--ll-soft); line-height: 1; }
         .ll-voice-transcript {
-            margin-top: 6px; padding-top: 6px; border-top: 0.6px dashed var(--ll-line);
-            font-size: 11.5px; line-height: 1.55; color: var(--ll-muted);
+            margin-top: 5px; padding-top: 5px; border-top: 0.6px dashed var(--ll-line);
+            font-size: 11px; line-height: 1.5; color: var(--ll-muted);
             font-family: "Songti SC", "Noto Serif SC", serif;
+            word-break: break-word;
         }
 
         /* 贴纸库弹窗网格 */
@@ -1266,49 +1285,51 @@
                             <span class="ll-paper-author-tag">${escHtml(authorName)} 记</span>
                         </div>
                         <input class="ll-paper-title-input" id="ll-paper-title" type="text" placeholder="写一行标题或今日小记..." value="${escHtml(page.title || '')}" />
-                        <textarea class="ll-paper-textarea" id="ll-paper-text" style="min-height:${(page.voices && page.voices.length) ? '224px' : '352px'};" placeholder="在这页纸上写下今天的事...">${escHtml(page.text || '')}</textarea>
-
-                        <!-- 纸面语音条 -->
-                        ${(page.voices && page.voices.length) ? `
-                            <div class="ll-voice-list">
-                                ${page.voices.map(v => {
-                                    const vName = v.author === 'partner' ? partner.name : user.name;
-                                    const isOpen = ui.expandedVoiceId === v.id;
-                                    const isPlay = ui.playingVoiceId === v.id;
-                                    return `
-                                        <div class="ll-voice-strip ${v.author === 'partner' ? 'from-partner' : ''} ${isPlay ? 'is-playing' : ''}" data-ll-voice-id="${escHtml(v.id)}">
-                                            <div class="ll-voice-main" data-ll-play-voice="${escHtml(v.id)}">
-                                                <div class="ll-voice-left">
-                                                    <span class="ll-voice-waves"><i></i><i></i><i></i><i></i></span>
-                                                    <span class="ll-voice-meta">${escHtml(vName)} 的语音</span>
-                                                </div>
-                                                <div style="display:flex;align-items:center;gap:8px;">
-                                                    <span class="ll-voice-dur">${Number(v.duration || 5)}"</span>
-                                                    <button type="button" class="ll-sticky-del" data-ll-del-voice="${escHtml(v.id)}" title="删除语音">×</button>
-                                                </div>
-                                            </div>
-                                            ${(isOpen || isPlay) && v.text ? `<div class="ll-voice-transcript">“${escHtml(v.text)}”</div>` : ''}
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        ` : ''}
+                        <textarea class="ll-paper-textarea" id="ll-paper-text" placeholder="在这页纸上写下今天的事...">${escHtml(page.text || '')}</textarea>
 
                         <canvas class="ll-doodle-canvas ${isDoodle ? 'is-drawing' : ''}" id="ll-doodle-canvas"></canvas>
 
-                        <!-- 纸面贴纸（支持拖拽、自定义图片与自由缩放） -->
+                        <!-- 纸面贴纸：仅选中态显示边框与缩放/旋转手柄，确认后纯净固定 -->
                         ${(page.stickers || []).map(st => {
                             const bItem = st.kind === 'builtin' ? BUILTIN_STICKERS.find(x => x.id === st.builtinId) : null;
-                            const sz = Math.max(32, Math.min(180, Number(st.size || 64)));
+                            const sz = Math.max(32, Math.min(200, Number(st.size || 68)));
+                            const editing = ui.activeStickerId === st.id;
                             return `
-                                <div class="ll-sticker-item"
+                                <div class="ll-sticker-item ${editing ? 'is-editing' : ''}"
                                      data-ll-sticker-id="${escHtml(st.id)}"
-                                     style="left:${Number(st.x || 66)}%;top:${Number(st.y || 18)}%;width:${sz}px;height:${sz}px;transform:rotate(${Number(st.rot || 0)}deg);">
+                                     style="left:${Number(st.x || 62)}%;top:${Number(st.y || 22)}%;width:${sz}px;height:${sz}px;transform:rotate(${Number(st.rot || 0)}deg);">
                                     ${st.kind === 'image' && st.src
                                         ? `<img src="${escHtml(st.src)}" alt="${escHtml(st.label || '贴纸')}" />`
                                         : (bItem ? bItem.svg : '')}
                                     <button type="button" class="ll-sticker-del" data-ll-del-sticker="${escHtml(st.id)}" title="撕掉贴纸">×</button>
-                                    <button type="button" class="ll-sticker-resize" data-ll-resize-sticker="${escHtml(st.id)}" title="拖动放大缩小">⤢</button>
+                                    <button type="button" class="ll-sticker-transform" data-ll-transform-sticker="${escHtml(st.id)}" title="拖动放大缩小并旋转">↻</button>
+                                </div>
+                            `;
+                        }).join('')}
+
+                        <!-- 精致小巧可拖拽悬浮语音胶囊 -->
+                        ${(page.voices || []).map((v, idx) => {
+                            const vName = v.author === 'partner' ? partner.name : user.name;
+                            const isOpen = ui.expandedVoiceId === v.id;
+                            const isPlay = ui.playingVoiceId === v.id;
+                            const vx = typeof v.x === 'number' ? v.x : (8 + (idx % 2) * 34);
+                            const vy = typeof v.y === 'number' ? v.y : Math.min(82, 66 + Math.floor(idx / 2) * 12);
+                            return `
+                                <div class="ll-voice-pill ${v.author === 'partner' ? 'from-partner' : ''} ${isOpen ? 'is-expanded' : ''} ${isPlay ? 'is-playing' : ''}"
+                                     data-ll-voice-id="${escHtml(v.id)}"
+                                     style="left:${vx}%;top:${vy}%;">
+                                    <div class="ll-voice-main">
+                                        <div class="ll-voice-left">
+                                            <span class="ll-voice-waves"><i></i><i></i><i></i><i></i></span>
+                                            <span class="ll-voice-meta">${escHtml(vName)}</span>
+                                            <span class="ll-voice-dur">${Number(v.duration || 5)}"</span>
+                                        </div>
+                                        <div style="display:flex;align-items:center;gap:4px;">
+                                            <span class="ll-voice-caret">${isOpen ? '▴' : '▾'}</span>
+                                            <button type="button" class="ll-sticky-del" data-ll-del-voice="${escHtml(v.id)}" title="删除语音">×</button>
+                                        </div>
+                                    </div>
+                                    ${isOpen && v.text ? `<div class="ll-voice-transcript">“${escHtml(v.text)}”</div>` : ''}
                                 </div>
                             `;
                         }).join('')}
@@ -1326,6 +1347,20 @@
                         `).join('')}
                     </div>
                 </div>
+
+                <!-- 贴纸专属编辑条：点贴纸进入，拖动可移动/右下角可缩放旋转，点确认固定 -->
+                ${ui.activeStickerId && (page.stickers || []).some(s => s.id === ui.activeStickerId) ? `
+                    <div class="ll-doodle-bar" style="margin-top:10px;border-color:var(--ll-line-strong);">
+                        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                            <span style="font-size:10.5px;color:var(--ll-muted);letter-spacing:0.08em;margin-right:2px;">贴纸编辑</span>
+                            <button type="button" class="ll-btn ll-btn-sm" id="ll-st-rot-l">↺ 左转</button>
+                            <button type="button" class="ll-btn ll-btn-sm" id="ll-st-rot-r">↻ 右转</button>
+                            <button type="button" class="ll-btn ll-btn-sm" id="ll-st-size-down">－</button>
+                            <button type="button" class="ll-btn ll-btn-sm" id="ll-st-size-up">＋</button>
+                        </div>
+                        <button type="button" class="ll-btn ll-btn-primary ll-btn-sm" id="ll-st-confirm">确认固定</button>
+                    </div>
+                ` : ''}
 
                 <div class="ll-doodle-bar">
                     <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -1771,62 +1806,145 @@
             };
         });
 
-        // 贴纸自由拖拽 + 右下角无级放大缩小
+        // 贴纸：点谁编辑谁，编辑态下可移动、右下角同步缩放+旋转，确认后固定
         paper.querySelectorAll('.ll-sticker-item').forEach(stEl => {
-            let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
             const stId = stEl.getAttribute('data-ll-sticker-id');
+            const isEditing = ui.activeStickerId === stId;
+            let dragging = false, moved = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
             stEl.onpointerdown = (e) => {
-                if (e.target.closest('.ll-sticker-del, .ll-sticker-resize')) return;
+                if (e.target.closest('.ll-sticker-del, .ll-sticker-transform')) return;
+                if (!isEditing) {
+                    // 未在编辑态：点击立刻切入该贴纸的专属编辑模式
+                    ui.activeStickerId = stId;
+                    ui.diaryTool = 'write';
+                    renderAll();
+                    return;
+                }
                 dragging = true;
+                moved = false;
                 stEl.setPointerCapture(e.pointerId);
                 startX = e.clientX; startY = e.clientY;
                 origLeft = stEl.offsetLeft; origTop = stEl.offsetTop;
             };
             stEl.onpointermove = (e) => {
                 if (!dragging) return;
+                if (Math.hypot(e.clientX - startX, e.clientY - startY) > 3) moved = true;
                 const pw = paper.clientWidth || 1, ph = paper.clientHeight || 1;
-                const nx = Math.max(4, Math.min(pw - stEl.offsetWidth - 4, origLeft + (e.clientX - startX)));
-                const ny = Math.max(36, Math.min(ph - stEl.offsetHeight - 4, origTop + (e.clientY - startY)));
+                const nx = Math.max(0, Math.min(pw - stEl.offsetWidth, origLeft + (e.clientX - startX)));
+                const ny = Math.max(24, Math.min(ph - stEl.offsetHeight, origTop + (e.clientY - startY)));
                 stEl.style.left = `${(nx / pw) * 100}%`;
                 stEl.style.top = `${(ny / ph) * 100}%`;
             };
-            stEl.onpointerup = async () => {
+            const finishDrag = async () => {
                 if (!dragging) return;
                 dragging = false;
-                const obj = (page.stickers || []).find(s => s.id === stId);
-                if (obj) { obj.x = parseFloat(stEl.style.left) || obj.x; obj.y = parseFloat(stEl.style.top) || obj.y; await saveState(); }
-            };
-
-            const resizeBtn = stEl.querySelector('.ll-sticker-resize');
-            if (resizeBtn) {
-                let resizing = false, rStartX = 0, rStartY = 0, origSize = 64;
-                resizeBtn.onpointerdown = (e) => {
-                    e.stopPropagation();
-                    resizing = true;
-                    resizeBtn.setPointerCapture(e.pointerId);
-                    rStartX = e.clientX;
-                    rStartY = e.clientY;
-                    origSize = stEl.offsetWidth || 64;
-                };
-                resizeBtn.onpointermove = (e) => {
-                    if (!resizing) return;
-                    const delta = Math.max(e.clientX - rStartX, e.clientY - rStartY);
-                    const nextSize = Math.round(Math.max(32, Math.min(180, origSize + delta)));
-                    stEl.style.width = `${nextSize}px`;
-                    stEl.style.height = `${nextSize}px`;
-                };
-                const finishResize = async () => {
-                    if (!resizing) return;
-                    resizing = false;
+                if (moved) {
                     const obj = (page.stickers || []).find(s => s.id === stId);
                     if (obj) {
-                        obj.size = Math.round(stEl.offsetWidth || 64);
+                        obj.x = parseFloat(stEl.style.left) || obj.x;
+                        obj.y = parseFloat(stEl.style.top) || obj.y;
+                        await saveState();
+                    }
+                }
+            };
+            stEl.onpointerup = finishDrag;
+            stEl.onpointercancel = finishDrag;
+
+            // 右下角手柄：围绕贴纸中心同时缩放与 360° 自由旋转
+            const tfBtn = stEl.querySelector('.ll-sticker-transform');
+            if (tfBtn && isEditing) {
+                let transforming = false;
+                let cx = 0, cy = 0, startDist = 1, startAngle = 0;
+                let origSize = 68, origRot = 0, origCenterX = 0, origCenterY = 0;
+
+                tfBtn.onpointerdown = (e) => {
+                    e.stopPropagation();
+                    const obj = (page.stickers || []).find(s => s.id === stId);
+                    const rect = stEl.getBoundingClientRect();
+                    cx = rect.left + rect.width / 2;
+                    cy = rect.top + rect.height / 2;
+                    startDist = Math.max(12, Math.hypot(e.clientX - cx, e.clientY - cy));
+                    startAngle = Math.atan2(e.clientY - cy, e.clientX - cx);
+                    origSize = stEl.offsetWidth || Number(obj?.size || 68);
+                    origRot = Number(obj?.rot || 0);
+                    origCenterX = stEl.offsetLeft + origSize / 2;
+                    origCenterY = stEl.offsetTop + origSize / 2;
+                    transforming = true;
+                    tfBtn.setPointerCapture(e.pointerId);
+                };
+                tfBtn.onpointermove = (e) => {
+                    if (!transforming) return;
+                    const pw = paper.clientWidth || 1, ph = paper.clientHeight || 1;
+                    const curDist = Math.max(12, Math.hypot(e.clientX - cx, e.clientY - cy));
+                    const curAngle = Math.atan2(e.clientY - cy, e.clientX - cx);
+                    const nextSize = Math.round(Math.max(32, Math.min(200, origSize * (curDist / startDist))));
+                    const nextRot = Math.round(origRot + (curAngle - startAngle) * (180 / Math.PI));
+                    const newLeft = origCenterX - nextSize / 2;
+                    const newTop = origCenterY - nextSize / 2;
+                    stEl.style.width = `${nextSize}px`;
+                    stEl.style.height = `${nextSize}px`;
+                    stEl.style.left = `${(newLeft / pw) * 100}%`;
+                    stEl.style.top = `${(newTop / ph) * 100}%`;
+                    stEl.style.transform = `rotate(${nextRot}deg)`;
+                    stEl.dataset.liveRot = String(nextRot);
+                };
+                const finishTf = async () => {
+                    if (!transforming) return;
+                    transforming = false;
+                    const obj = (page.stickers || []).find(s => s.id === stId);
+                    if (obj) {
+                        obj.size = Math.round(stEl.offsetWidth || 68);
+                        obj.rot = Number(stEl.dataset.liveRot ?? obj.rot ?? 0);
+                        obj.x = parseFloat(stEl.style.left) || obj.x;
+                        obj.y = parseFloat(stEl.style.top) || obj.y;
                         await saveState();
                     }
                 };
-                resizeBtn.onpointerup = finishResize;
-                resizeBtn.onpointercancel = finishResize;
+                tfBtn.onpointerup = finishTf;
+                tfBtn.onpointercancel = finishTf;
             }
+        });
+
+        // 悬浮语音胶囊：支持自由拖拽 + 轻点展开播放 / 再点立刻收起停播
+        paper.querySelectorAll('.ll-voice-pill').forEach(vEl => {
+            const vId = vEl.getAttribute('data-ll-voice-id');
+            let dragging = false, moved = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+            vEl.onpointerdown = (e) => {
+                if (e.target.closest('[data-ll-del-voice]')) return;
+                dragging = true;
+                moved = false;
+                vEl.setPointerCapture(e.pointerId);
+                startX = e.clientX; startY = e.clientY;
+                origLeft = vEl.offsetLeft; origTop = vEl.offsetTop;
+            };
+            vEl.onpointermove = (e) => {
+                if (!dragging) return;
+                if (Math.hypot(e.clientX - startX, e.clientY - startY) > 5) moved = true;
+                if (!moved) return;
+                const pw = paper.clientWidth || 1, ph = paper.clientHeight || 1;
+                const nx = Math.max(4, Math.min(pw - vEl.offsetWidth - 4, origLeft + (e.clientX - startX)));
+                const ny = Math.max(36, Math.min(ph - vEl.offsetHeight - 4, origTop + (e.clientY - startY)));
+                vEl.style.left = `${(nx / pw) * 100}%`;
+                vEl.style.top = `${(ny / ph) * 100}%`;
+            };
+            const finishVoicePtr = async () => {
+                if (!dragging) return;
+                dragging = false;
+                if (moved) {
+                    const obj = (page.voices || []).find(v => v.id === vId);
+                    if (obj) {
+                        obj.x = parseFloat(vEl.style.left) || obj.x;
+                        obj.y = parseFloat(vEl.style.top) || obj.y;
+                        await saveState();
+                    }
+                } else {
+                    playOrToggleVoiceStrip(vId);
+                }
+            };
+            vEl.onpointerup = finishVoicePtr;
+            vEl.onpointercancel = () => { dragging = false; };
         });
     }
 
@@ -2621,7 +2739,9 @@
         if (activeAudioPlayer) { try { activeAudioPlayer.pause(); } catch (e) {} activeAudioPlayer = null; }
         clearTimeout(activeVoiceTimer);
 
-        if (ui.playingVoiceId === voiceId) {
+        // 已展开或正在播放时，再次点击立刻停播并收起胶囊
+        if (ui.expandedVoiceId === voiceId || ui.playingVoiceId === voiceId) {
+            ui.expandedVoiceId = '';
             ui.playingVoiceId = '';
             renderAll();
             return;
@@ -2758,11 +2878,11 @@
         if (enterBtn) { ui.activeView = enterBtn.getAttribute('data-ll-enter'); ui.gameMode = 'menu'; renderAll(); return; }
 
         // 活页日记
-        if (t.closest('#ll-page-prev') && ui.pageIndex > 0) { ui.pageIndex -= 1; renderAll(); return; }
-        if (t.closest('#ll-page-next') && ui.pageIndex < state.diaries.length - 1) { ui.pageIndex += 1; renderAll(); return; }
+        if (t.closest('#ll-page-prev') && ui.pageIndex > 0) { ui.pageIndex -= 1; ui.activeStickerId = ''; renderAll(); return; }
+        if (t.closest('#ll-page-next') && ui.pageIndex < state.diaries.length - 1) { ui.pageIndex += 1; ui.activeStickerId = ''; renderAll(); return; }
         if (t.closest('#ll-page-new')) {
             state.diaries.unshift(createBlankPage('self'));
-            ui.pageIndex = 0; ui.diaryTool = 'write';
+            ui.pageIndex = 0; ui.diaryTool = 'write'; ui.activeStickerId = '';
             await saveState(); renderAll(); showMiniToast('已添一页新活页'); return;
         }
         if (t.closest('#ll-page-ai-write')) { await handleAiWriteDiaryPage(); return; }
@@ -2784,11 +2904,31 @@
         }
         if (t.closest('#ll-tool-ai-note')) { await handleAiAddStickyNote(); return; }
 
-        // 贴纸交互
+        // 贴纸交互 & 专属编辑条控制
         if (t.closest('#ll-tool-sticker')) { openStickerModal(); return; }
         if (t.id === 'll-sticker-modal' || t.closest('#ll-close-sticker-modal')) { closeStickerModal(); return; }
         if (t.closest('#ll-btn-upload-sticker')) { document.getElementById('ll-sticker-file-input')?.click(); return; }
         if (t.closest('#ll-btn-ai-sticker')) { await handleAiPlaceSticker(); return; }
+        if (t.closest('#ll-st-confirm')) {
+            ui.activeStickerId = '';
+            await saveState();
+            renderAll();
+            showMiniToast('贴纸已固定');
+            return;
+        }
+        if (t.closest('#ll-st-rot-l, #ll-st-rot-r, #ll-st-size-down, #ll-st-size-up')) {
+            const page = state.diaries[ui.pageIndex];
+            const st = (page?.stickers || []).find(s => s.id === ui.activeStickerId);
+            if (st) {
+                if (t.closest('#ll-st-rot-l')) st.rot = Math.round(Number(st.rot || 0) - 15);
+                if (t.closest('#ll-st-rot-r')) st.rot = Math.round(Number(st.rot || 0) + 15);
+                if (t.closest('#ll-st-size-down')) st.size = Math.max(32, Math.round(Number(st.size || 68) - 12));
+                if (t.closest('#ll-st-size-up')) st.size = Math.min(200, Math.round(Number(st.size || 68) + 12));
+                await saveState();
+                renderAll();
+            }
+            return;
+        }
         const rmCustomSt = t.closest('[data-ll-remove-custom-sticker]');
         if (rmCustomSt) {
             const cid = rmCustomSt.getAttribute('data-ll-remove-custom-sticker');
@@ -2802,7 +2942,10 @@
             const page = state.diaries[ui.pageIndex];
             if (b && page) {
                 if (!Array.isArray(page.stickers)) page.stickers = [];
-                page.stickers.push({ id: 'llst_' + Date.now(), author: 'self', kind: 'builtin', builtinId: b.id, label: b.name, x: 64, y: 18 + Math.floor(Math.random() * 35), rot: (Math.random() * 12 - 6).toFixed(1) });
+                const newId = 'llst_' + Date.now();
+                page.stickers.push({ id: newId, author: 'self', kind: 'builtin', builtinId: b.id, label: b.name, x: 52, y: 26, size: 68, rot: 0 });
+                ui.activeStickerId = newId; // 贴上后自动进入编辑态，调好点确认固定
+                ui.diaryTool = 'write';
                 await saveState(); closeStickerModal(); renderAll();
             }
             return;
@@ -2814,7 +2957,10 @@
             const page = state.diaries[ui.pageIndex];
             if (c && page) {
                 if (!Array.isArray(page.stickers)) page.stickers = [];
-                page.stickers.push({ id: 'llst_' + Date.now(), author: 'self', kind: 'image', src: c.src, label: c.name || '贴纸', x: 60, y: 20 + Math.floor(Math.random() * 35), rot: (Math.random() * 10 - 5).toFixed(1) });
+                const newId = 'llst_' + Date.now();
+                page.stickers.push({ id: newId, author: 'self', kind: 'image', src: c.src, label: c.name || '贴纸', x: 48, y: 26, size: 78, rot: 0 });
+                ui.activeStickerId = newId;
+                ui.diaryTool = 'write';
                 await saveState(); closeStickerModal(); renderAll();
             }
             return;
@@ -2822,12 +2968,13 @@
         const delStBtn = t.closest('[data-ll-del-sticker]');
         if (delStBtn) {
             const sid = delStBtn.getAttribute('data-ll-del-sticker');
+            if (ui.activeStickerId === sid) ui.activeStickerId = '';
             const page = state.diaries[ui.pageIndex];
             if (page) { page.stickers = (page.stickers || []).filter(s => s.id !== sid); await saveState(); renderAll(); }
             return;
         }
 
-        // 语音条交互
+        // 语音条交互（拖拽与点击展开/收起已由胶囊指针事件精准区分，避免误触）
         if (t.closest('#ll-tool-voice')) { openVoiceModal(); return; }
         if (t.id === 'll-voice-modal' || t.closest('#ll-close-voice-modal')) { closeVoiceModal(); return; }
         if (t.closest('#ll-btn-toggle-rec')) { await toggleVoiceRecording(); return; }
@@ -2839,36 +2986,35 @@
             if (page) {
                 if (!Array.isArray(page.voices)) page.voices = [];
                 const dur = mediaRecState.duration || Math.max(2, Math.min(30, Math.round(txt.length / 3.6)));
+                const idx = page.voices.length;
                 page.voices.push({
                     id: 'llv_' + Date.now(),
                     author: 'self',
                     text: txt || '（语音留言）',
                     audioUrl: mediaRecState.audioUrl || '',
                     duration: dur,
+                    x: 10 + (idx % 2) * 32,
+                    y: Math.min(82, 66 + Math.floor(idx / 2) * 12),
                     date: formatYMD(new Date())
                 });
                 await saveState();
                 closeVoiceModal();
                 renderAll();
-                showMiniToast('语音条已贴入本页');
+                showMiniToast('语音条已贴入，可随意拖动摆放');
             }
             return;
         }
         const delVoiceBtn = t.closest('[data-ll-del-voice]');
         if (delVoiceBtn) {
             const vid = delVoiceBtn.getAttribute('data-ll-del-voice');
-            if (ui.playingVoiceId === vid) {
+            if (ui.playingVoiceId === vid || ui.expandedVoiceId === vid) {
                 if (activeAudioPlayer) { try { activeAudioPlayer.pause(); } catch (e) {} activeAudioPlayer = null; }
                 clearTimeout(activeVoiceTimer);
                 ui.playingVoiceId = '';
+                ui.expandedVoiceId = '';
             }
             const page = state.diaries[ui.pageIndex];
             if (page) { page.voices = (page.voices || []).filter(v => v.id !== vid); await saveState(); renderAll(); }
-            return;
-        }
-        const playVoiceBtn = t.closest('[data-ll-play-voice]');
-        if (playVoiceBtn) {
-            playOrToggleVoiceStrip(playVoiceBtn.getAttribute('data-ll-play-voice'));
             return;
         }
 
