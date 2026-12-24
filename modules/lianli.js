@@ -50,8 +50,7 @@
         { id: 'st_star', name: '星芒', svg: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M24 7l3.2 13.8L41 24l-13.8 3.2L24 41l-3.2-13.8L7 24l13.8-3.2z"/></svg>` },
         { id: 'st_heart', name: '素心', svg: `<svg viewBox="0 0 48 48" fill="none" stroke="#C86D6B" stroke-width="1.5" stroke-linejoin="round"><path d="M24 37S10 28.5 10 18.5A7.2 7.2 0 0 1 24 15a7.2 7.2 0 0 1 14 3.5C38 28.5 24 37 24 37z"/></svg>` },
         { id: 'st_leaf', name: '折枝', svg: `<svg viewBox="0 0 48 48" fill="none" stroke="#6E8A74" stroke-width="1.4" stroke-linecap="round"><path d="M12 37C16 25 24 17 36 12c-1 12-9 20-21 23M12 37l12-12"/></svg>` },
-        { id: 'st_tea', name: '茶盏', svg: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M12 22h20v8a9 9 0 0 1-9 9h-2a9 9 0 0 1-9-9v-8zm20 2h4a3.5 3.5 0 0 1 0 7h-4M18 14c0 2 1.5 2.5 1.5 4.5M25 13c0 2 1.5 2.5 1.5 4.5"/></svg>` },
-        { id: 'st_seal', name: '连理印', svg: `<svg viewBox="0 0 48 48" fill="none"><rect x="10" y="10" width="28" height="28" rx="4" stroke="#C86D6B" stroke-width="1.4"/><text x="24" y="28.5" text-anchor="middle" font-size="12" fill="#C86D6B" font-family="Songti SC, serif" letter-spacing="2">安</text></svg>` }
+        { id: 'st_tea', name: '茶盏', svg: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M12 22h20v8a9 9 0 0 1-9 9h-2a9 9 0 0 1-9-9v-8zm20 2h4a3.5 3.5 0 0 1 0 7h-4M18 14c0 2 1.5 2.5 1.5 4.5M25 13c0 2 1.5 2.5 1.5 4.5"/></svg>` }
     ];
 
     // 不规则拼图路径：左块 3凹1凸，右块 3凸1凹，接缝 x=82 精准咬合
@@ -951,6 +950,16 @@
         .ll-sticker-cell img { width: 100%; height: 100%; object-fit: contain; }
         .ll-sticker-cell svg { width: 32px; height: 32px; color: var(--ll-ink); }
         .ll-sticker-cell span { font-size: 9px; color: var(--ll-muted); margin-top: 2px; }
+        .ll-lib-del-btn {
+            position: absolute; top: 3px; right: 3px; z-index: 3;
+            width: 18px; height: 18px; border-radius: 50%;
+            border: 0.7px solid var(--ll-line-strong);
+            background: var(--ll-surface); color: var(--ll-ink);
+            font-size: 11px; line-height: 16px; text-align: center; padding: 0;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+        }
+        .ll-lib-del-btn:active { transform: scale(0.9); }
     `;
 
     BUS.mountStyle('dossier-lianli-style', LIANLI_CSS);
@@ -2571,7 +2580,7 @@
                     ${customList.map(c => `
                         <div class="ll-sticker-cell" data-ll-pick-custom="${escHtml(c.id)}">
                             <img src="${escHtml(c.src)}" alt="" />
-                            <button type="button" class="ll-sticker-del" style="top:2px;right:2px;" data-ll-remove-custom-sticker="${escHtml(c.id)}" title="从贴纸库移除">×</button>
+                            <button type="button" class="ll-lib-del-btn" data-ll-remove-custom-sticker="${escHtml(c.id)}" title="从贴纸库移除">×</button>
                         </div>
                     `).join('')}
                 </div>
@@ -2933,7 +2942,7 @@
         if (rmCustomSt) {
             const cid = rmCustomSt.getAttribute('data-ll-remove-custom-sticker');
             state.customStickers = (state.customStickers || []).filter(c => c.id !== cid);
-            await saveState(); openStickerModal(); return;
+            await saveState(); openStickerModal(); showMiniToast('已从贴纸库移除'); return;
         }
         const pickBuilt = t.closest('[data-ll-pick-builtin]');
         if (pickBuilt) {
