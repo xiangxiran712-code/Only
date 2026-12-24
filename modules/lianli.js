@@ -123,6 +123,7 @@
         gomokuMoves: [],
         gomokuBanter: '',
         gomokuThinking: false,
+        gomokuSessionId: 0,
         gomokuResultOpen: false,
         gomokuRoundFinished: false,
         gomokuEndComment: '',
@@ -466,14 +467,25 @@
         });
         lines.push(`- 你们共同的所有纪念日（均牢记于心）：${anniLines.join('；')}。`);
 
-        // 3. 最新活页日记
-        const latest = state.diaries[0];
-        if (latest && (latest.text || latest.title)) {
-            const who = latest.author === 'self' ? '对方' : '你';
-            lines.push(`- 连理活页本最新一页（${latest.date}，${who}写）：${latest.title ? `《${latest.title}》` : ''}${(latest.text || '').slice(0, 90)}`);
+        // 3. 最近 5 页完整活页日记（含全文、便签与涂鸦提示）
+        const user = getUserInfo();
+        const partner = getPartnerInfo();
+        const recentPages = (state.diaries || [])
+            .filter(p => p && (p.title || p.text || p.doodle || (p.notes && p.notes.length)))
+            .slice(0, 5);
+        if (recentPages.length > 0) {
+            const diaryBlocks = recentPages.map((p, idx) => {
+                const who = p.author === 'partner' ? (partner?.name || '你') : user.name;
+                const doodleHint = p.doodle ? '（该页附有手绘涂鸦）' : '';
+                const noteStr = (p.notes || []).length
+                    ? '；页上便签：' + p.notes.map(n => `${n.author === 'partner' ? (partner?.name || '你') : user.name}「${n.text}」`).join('、')
+                    : '';
+                return `  ${idx + 1}. [${p.date} · ${who}写] ${p.title ? `《${p.title}》` : ''}${p.text || '（手绘涂鸦页）'}${doodleHint}${noteStr}`;
+            });
+            lines.push(`- 连理活页本近期记录（最近 ${recentPages.length} 页完整内容）：\n${diaryBlocks.join('\n')}`);
         }
 
-        lines.push(`- 以上信息已自然存入你的记忆，在合适情境下自然惦记与体贴，不必生硬播报条目；若想顺手在活页本留下一页短日记，可在回复末尾附 [LIANLI_DIARY:正文]。`);
+        lines.push(`- 以上信息已自然存入你的记忆，在合适情境下自然惦记与体贴，不必生硬播报条目。若想在活页本新写一页日记，可在回复末尾附 [LIANLI_DIARY:正文]；若想顺手在对方最新一页活页上贴一张便签留言，可附 [LIANLI_NOTE:便签内容]（均按需自然使用，不必每次都附）。`);
         return lines.join('\n');
     }
 
@@ -1377,7 +1389,7 @@
                                     : `你执黑先行，每手结束后由 ${escHtml(partner.name)} 亲自落白子回应。`
                             }
                         </div>
-                        <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-share-board" style="flex-shrink:0;">分享棋盘</button>
+                        <button type="button" class="ll-btn ll-btn-sm" data-ll-share-board style="flex-shrink:0;">分享棋盘</button>
                     </div>
                 </div>
             `;
@@ -1493,7 +1505,7 @@
                 <div style="display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap;">
                     <div style="display:flex;gap:6px;">
                         <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-clear-score">清零</button>
-                        <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-share-board">分享棋盘</button>
+                        <button type="button" class="ll-btn ll-btn-sm" data-ll-share-board>分享棋盘</button>
                     </div>
                     <div style="display:flex;gap:6px;">
                         <button type="button" class="ll-btn ll-btn-sm" id="ll-gomoku-modal-close">看棋盘</button>
@@ -1589,10 +1601,14 @@
     // 9. 五子棋：角色大模型真实思考落子 + 结算逻辑
     // ----------------------------------------------------------------------
     function resetGomoku(resetRoundIfFinished = false) {
-        if (resetRoundIfFinished && ui.gomokuRoundFinished) {
+        const roundDone = ui.gomokuRoundFinished ||
+            state.games.gomokuRound.user >= ROUND_TARGET_WINS ||
+            state.games.gomokuRound.partner >= ROUND_TARGET_WINS;
+        if (resetRoundIfFinished && roundDone) {
             state.games.gomokuRound = { user: 0, partner: 0 };
             saveState();
         }
+        ui.gomokuSessionId += 1;
         ui.gomokuBoard = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
         ui.gomokuTurn = 1;
         ui.gomokuWinner = 0;
@@ -1826,11 +1842,13 @@
             }
 
             // 轮到角色亲自思考并落子
+            const curSession = ui.gomokuSessionId;
             ui.gomokuTurn = 2;
             ui.gomokuThinking = true;
             renderAll();
 
             const move = await requestCharacterGomokuMove(partner, { r, c });
+            if (curSession !== ui.gomokuSessionId) return;
             ui.gomokuThinking = false;
 
             if (move && ui.gomokuBoard[move.r][move.c] === 0) {
@@ -2064,6 +2082,51 @@
         showMiniToast('棋盘与战果已分享至单聊');
     }
 
+    function flattenDoodleForVision(doodleDataUrl) {
+        return new Promise((resolve) => {
+            if (!doodleDataUrl) { resolve(''); return; }
+            const img = new Image();
+            img.onerror = () => resolve('');
+            img.onload = () => {
+                const maxW = 720;
+                const ratio = Math.min(1, maxW / (img.width || maxW));
+                const w = Math.max(1, Math.round((img.width || 400) * ratio));
+                const h = Math.max(1, Math.round((img.height || 500) * ratio));
+                const c = document.createElement('canvas');
+                c.width = w; c.height = h;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                resolve(c.toDataURL('image/jpeg', 0.8));
+            };
+            img.src = doodleDataUrl;
+        });
+    }
+
+    async function callLlmWithOptionalImage(sys, textPrompt, imageDataUrl, minTokens = 320) {
+        if (imageDataUrl) {
+            try {
+                return (await CORE.callLLM(sys, '', {
+                    minTokens,
+                    messages: [
+                        { role: 'system', content: sys },
+                        {
+                            role: 'user',
+                            content: [
+                                { type: 'text', text: textPrompt },
+                                { type: 'image_url', image_url: { url: imageDataUrl } }
+                            ]
+                        }
+                    ]
+                })).trim();
+            } catch (visionErr) {
+                // 非多模态模型自动回退纯文字
+            }
+        }
+        return (await CORE.callLLM(sys, textPrompt, { minTokens })).trim();
+    }
+
     async function handleAiWriteDiaryPage() {
         const partner = getPartnerInfo();
         if (!partner || ui.diaryAiLoading) return;
@@ -2072,12 +2135,15 @@
         try {
             const sys = buildCharacterContextPrompt(partner);
             const recentDiaries = formatRecentDiariesForPrompt(5);
+            const curPage = state.diaries[ui.pageIndex];
+            const doodleImg = curPage?.doodle ? await flattenDoodleForVision(curPage.doodle) : '';
             const usr = [
                 `你们在连理活页本相守第 ${getTogetherDays()} 天。`,
                 recentDiaries ? `【活页本近期记录】\n${recentDiaries}` : '',
+                doodleImg ? `附图是对方在活页纸上随手画的涂鸦，你可以自然留意到里面画的内容。` : '',
                 `请结合最近单聊与上面活页本的内容，以你的口吻新起一页日常活页日记（80~160字）。第一行写短标题（不超过8字），换行后写正文。`
             ].filter(Boolean).join('\n\n');
-            const raw = (await CORE.callLLM(sys, usr, { minTokens: 400 })).trim();
+            const raw = await callLlmWithOptionalImage(sys, usr, doodleImg, 400);
             const lines = raw.split(/\n+/).map(s => s.trim()).filter(Boolean);
             const title = lines.length >= 2 && lines[0].length <= 12 ? lines[0] : '日常小记';
             const body = lines.length >= 2 && lines[0].length <= 12 ? lines.slice(1).join('\n') : raw;
@@ -2104,10 +2170,11 @@
         try {
             const sys = buildCharacterContextPrompt(partner);
             const curNotes = (page.notes || []).map(n => n.text).join('；');
-            const usr = page.text
-                ? `你在连理活页本上看到当前这一页（${page.date}）：${page.title ? `《${page.title}》` : ''}${page.text}${curNotes ? `\n页上已有便签：${curNotes}` : ''}\n请写一张简短手写便签贴在这页纸上（15~45字），直接输出便签内容。`
+            const doodleImg = page.doodle ? await flattenDoodleForVision(page.doodle) : '';
+            const usr = (page.text || doodleImg)
+                ? `你在连理活页本上看到当前这一页（${page.date}）：${page.title ? `《${page.title}》` : ''}${page.text || '（这页以手绘涂鸦为主）'}${curNotes ? `\n页上已有便签：${curNotes}` : ''}${doodleImg ? `\n附图是纸面上的手绘涂鸦，请结合画面与文字一起看。` : ''}\n请写一张简短手写便签贴在这页纸上（15~45字），直接输出便签内容。`
                 : `你在连理活页本的空白页上留一张简短便签给对方（15~40字），直接输出便签内容。`;
-            const txt = (await CORE.callLLM(sys, usr, { minTokens: 200 })).trim();
+            const txt = await callLlmWithOptionalImage(sys, usr, doodleImg, 200);
             page.notes.push({
                 id: 'lln_' + Date.now(), author: 'partner', text: txt,
                 x: 42 + Math.floor(Math.random() * 18), y: 44 + Math.floor(Math.random() * 24),
@@ -2247,10 +2314,11 @@
         if (t.closest('#ll-page-share') && state.partnerId) {
             const page = state.diaries[ui.pageIndex];
             if (page) {
+                const doodleImg = page.doodle ? await flattenDoodleForVision(page.doodle) : '';
                 CORE.pushToSingleChat(state.partnerId, {
                     role: 'self', type: 'lianli_diary',
-                    text: `[连理活页] ${page.title ? page.title + '：' : ''}${page.text || '（手绘涂鸦页）'}`,
-                    lianliData: { title: page.title || '连理活页记', body: page.text || '含手绘涂鸦或便签，点开查看', date: page.date }
+                    text: `[连理活页] ${page.title ? page.title + '：' : ''}${page.text || '（手绘涂鸦页）'}${doodleImg ? '（附手绘涂鸦）' : ''}`,
+                    lianliData: { title: page.title || '连理活页记', body: page.text || '含手绘涂鸦或便签，点开查看', doodleImg, date: page.date }
                 });
                 showMiniToast('活页卡片已发至单聊');
             }
@@ -2316,6 +2384,9 @@
         const gOpen = t.closest('[data-ll-game-open]');
         if (gOpen) {
             ui.gameMode = gOpen.getAttribute('data-ll-game-open');
+            if (ui.gameMode === 'gomoku' && ui.gomokuMoves.length === 0) {
+                resetGomoku(true);
+            }
             if (ui.gameMode === 'draw') { ui.drawStrokes = 0; ui.drawLastResult = null; }
             renderAll(); return;
         }
@@ -2346,7 +2417,7 @@
             showMiniToast('本轮战绩已清零重算');
             return;
         }
-        if (t.closest('#ll-gomoku-share-board')) {
+        if (t.closest('[data-ll-share-board]')) {
             shareGomokuBoardToChat();
             return;
         }
@@ -2441,6 +2512,7 @@
             <div class="ll-chat-card" onclick="window.openLianliSpace && window.openLianliSpace()">
                 <div class="ll-chat-card-top"><span>连理 // ${escHtml(badge)}</span><span>${escHtml(d.date || '')}</span></div>
                 <div class="ll-chat-card-title">${escHtml(d.title || badge)}</div>
+                ${d.doodleImg ? `<img class="ll-chat-board-img" src="${escHtml(d.doodleImg)}" alt="活页涂鸦" />` : ''}
                 <div class="ll-chat-card-body">${escHtml(d.body || msg.text || '')}</div>
                 <div class="ll-chat-card-foot"><span>进入连理空间</span><span>→</span></div>
             </div>
@@ -2499,6 +2571,39 @@
             const np = createBlankPage('partner');
             np.title = '随笔一页'; np.text = body;
             state.diaries.unshift(np);
+            await saveState();
+            if (overlayEl.classList.contains('active')) renderAll();
+        }
+    });
+
+    BUS.registerReplyTag(['LIANLI_NOTE', '连理便签'], {
+        onParse(inner) {
+            if (!inner) return null;
+            return {
+                type: 'lianli_diary',
+                text: `[连理便签] ${inner}`,
+                lianliData: { title: '活页便签', body: inner, date: formatYMD(new Date()) }
+            };
+        },
+        async onDeliver(burst, charId) {
+            if (!state.partnerId || charId !== state.partnerId) return;
+            const noteText = burst.lianliData?.body || burst.text || '';
+            if (!noteText) return;
+            if (!Array.isArray(state.diaries) || state.diaries.length === 0) {
+                state.diaries = [createBlankPage('self')];
+            }
+            // 优先贴在您最新写的那一页，若暂无则贴在最新一页
+            const targetPage = state.diaries.find(p => p && p.author === 'self') || state.diaries[0];
+            if (!Array.isArray(targetPage.notes)) targetPage.notes = [];
+            targetPage.notes.push({
+                id: 'lln_' + Date.now(),
+                author: 'partner',
+                text: noteText,
+                x: 42 + Math.floor(Math.random() * 18),
+                y: 44 + Math.floor(Math.random() * 24),
+                tone: 'blush',
+                rot: (Math.random() * 4 - 2).toFixed(1)
+            });
             await saveState();
             if (overlayEl.classList.contains('active')) renderAll();
         }
