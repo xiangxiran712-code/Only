@@ -44,6 +44,16 @@
 
     const STICKY_TONES = ['snow', 'mist', 'blush', 'ice'];
 
+    // 内置极简细线条贴纸（纯 SVG，无廉价配色）
+    const BUILTIN_STICKERS = [
+        { id: 'st_moon', name: '新月', svg: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M31 12a13 13 0 1 0 5 22 10.5 10.5 0 0 1-5-22z"/><circle cx="34" cy="14" r="1.2" fill="currentColor"/></svg>` },
+        { id: 'st_star', name: '星芒', svg: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M24 7l3.2 13.8L41 24l-13.8 3.2L24 41l-3.2-13.8L7 24l13.8-3.2z"/></svg>` },
+        { id: 'st_heart', name: '素心', svg: `<svg viewBox="0 0 48 48" fill="none" stroke="#C86D6B" stroke-width="1.5" stroke-linejoin="round"><path d="M24 37S10 28.5 10 18.5A7.2 7.2 0 0 1 24 15a7.2 7.2 0 0 1 14 3.5C38 28.5 24 37 24 37z"/></svg>` },
+        { id: 'st_leaf', name: '折枝', svg: `<svg viewBox="0 0 48 48" fill="none" stroke="#6E8A74" stroke-width="1.4" stroke-linecap="round"><path d="M12 37C16 25 24 17 36 12c-1 12-9 20-21 23M12 37l12-12"/></svg>` },
+        { id: 'st_tea', name: '茶盏', svg: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M12 22h20v8a9 9 0 0 1-9 9h-2a9 9 0 0 1-9-9v-8zm20 2h4a3.5 3.5 0 0 1 0 7h-4M18 14c0 2 1.5 2.5 1.5 4.5M25 13c0 2 1.5 2.5 1.5 4.5"/></svg>` },
+        { id: 'st_seal', name: '连理印', svg: `<svg viewBox="0 0 48 48" fill="none"><rect x="10" y="10" width="28" height="28" rx="4" stroke="#C86D6B" stroke-width="1.4"/><text x="24" y="28.5" text-anchor="middle" font-size="12" fill="#C86D6B" font-family="Songti SC, serif" letter-spacing="2">安</text></svg>` }
+    ];
+
     // 不规则拼图路径：左块 3凹1凸，右块 3凸1凹，接缝 x=82 精准咬合
     const PUZZLE_LEFT_PATH =
         'M 14 14 L 41 14 C 41 17 37 18 38 22 C 39 26 43 28 48 28 C 53 28 57 26 58 22 C 59 18 55 17 55 14 L 82 14 ' +
@@ -66,6 +76,8 @@
             text: '',
             doodle: '',
             notes: [],
+            stickers: [], // [{ id, author, kind:'builtin'|'image', builtinId?, src?, label, x, y, rot }]
+            voices: [],   // [{ id, author, text, audioUrl?, duration, date }]
             createdAt: Date.now()
         };
     }
@@ -77,6 +89,7 @@
             startDate: '',
             wallCustomImage: '',
             coupleMotto: '岁岁常安',
+            customStickers: [], // 用户本地上传的专属贴纸库 [{ id, name, src }]
             diaries: [],
             period: {
                 cycleLength: 28,
@@ -215,6 +228,7 @@
                                 : { ...legacyWins }
                         }
                     };
+                    if (!Array.isArray(state.customStickers)) state.customStickers = [];
                     if (!Array.isArray(state.diaries)) state.diaries = [];
                     state.diaries = state.diaries.map(d => {
                         const page = {
@@ -225,6 +239,8 @@
                             text: d.text || '',
                             doodle: d.doodle || '',
                             notes: Array.isArray(d.notes) ? d.notes : [],
+                            stickers: Array.isArray(d.stickers) ? d.stickers : [],
+                            voices: Array.isArray(d.voices) ? d.voices : [],
                             createdAt: d.createdAt || Date.now()
                         };
                         if (d.comment && d.comment.text && page.notes.length === 0) {
@@ -309,7 +325,7 @@
         };
     }
 
-    function compressImageFile(file, maxW = 1080, quality = 0.84) {
+    function compressImageFile(file, maxW = 1080, quality = 0.84, keepAlpha = false) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onerror = reject;
@@ -324,7 +340,7 @@
                     canvas.width = w;
                     canvas.height = h;
                     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                    resolve(canvas.toDataURL('image/jpeg', quality));
+                    resolve(keepAlpha ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality));
                 };
                 img.src = reader.result;
             };
@@ -467,11 +483,11 @@
         });
         lines.push(`- 你们共同的所有纪念日（均牢记于心）：${anniLines.join('；')}。`);
 
-        // 3. 最近 5 页完整活页日记（含全文、便签与涂鸦提示）
+        // 3. 最近 5 页完整活页日记（含全文、便签、语音与涂鸦提示）
         const user = getUserInfo();
         const partner = getPartnerInfo();
         const recentPages = (state.diaries || [])
-            .filter(p => p && (p.title || p.text || p.doodle || (p.notes && p.notes.length)))
+            .filter(p => p && (p.title || p.text || p.doodle || (p.notes && p.notes.length) || (p.voices && p.voices.length)))
             .slice(0, 5);
         if (recentPages.length > 0) {
             const diaryBlocks = recentPages.map((p, idx) => {
@@ -480,12 +496,15 @@
                 const noteStr = (p.notes || []).length
                     ? '；页上便签：' + p.notes.map(n => `${n.author === 'partner' ? (partner?.name || '你') : user.name}「${n.text}」`).join('、')
                     : '';
-                return `  ${idx + 1}. [${p.date} · ${who}写] ${p.title ? `《${p.title}》` : ''}${p.text || '（手绘涂鸦页）'}${doodleHint}${noteStr}`;
+                const voiceStr = (p.voices || []).length
+                    ? '；页上语音：' + p.voices.map(v => `${v.author === 'partner' ? (partner?.name || '你') : user.name}「${v.text}」`).join('、')
+                    : '';
+                return `  ${idx + 1}. [${p.date} · ${who}写] ${p.title ? `《${p.title}》` : ''}${p.text || '（手绘/语音页）'}${doodleHint}${noteStr}${voiceStr}`;
             });
             lines.push(`- 连理活页本近期记录（最近 ${recentPages.length} 页完整内容）：\n${diaryBlocks.join('\n')}`);
         }
 
-        lines.push(`- 以上信息已自然存入你的记忆，在合适情境下自然惦记与体贴，不必生硬播报条目。若想在活页本新写一页日记，可在回复末尾附 [LIANLI_DIARY:正文]；若想顺手在对方最新一页活页上贴一张便签留言，可附 [LIANLI_NOTE:便签内容]（均按需自然使用，不必每次都附）。`);
+        lines.push(`- 以上信息已自然存入你的记忆，在合适情境下自然惦记与体贴，不必生硬播报条目。若想在活页本新写一页日记，可在回复末尾附 [LIANLI_DIARY:正文]；若想在对方最新一页贴便签，可附 [LIANLI_NOTE:便签内容]；若想留一条活页语音，可附 [LIANLI_VOICE:语音口白]（均按需自然使用，不必每次都附）。`);
         return lines.join('\n');
     }
 
@@ -813,6 +832,77 @@
         .ll-chat-card-foot { margin-top: 8px; padding-top: 6px; border-top: 0.6px solid rgba(128,128,128,0.16); font-size: 9.5px; opacity: 0.6; display: flex; justify-content: space-between; }
         .ll-chat-board-img { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 6px; border: 0.6px solid rgba(128,128,128,0.22); margin: 6px 0; object-fit: contain; background: #FFFFFF; }
         html[data-ui-theme="night"] .ll-chat-board-img { background: #15161A; }
+
+        /* 活页纸面贴纸（可自由拖拽） */
+        .ll-sticker-item {
+            position: absolute; z-index: 5; width: 58px; height: 58px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: grab; touch-action: none; user-select: none;
+        }
+        .ll-sticker-item:active { cursor: grabbing; }
+        .ll-sticker-item img {
+            width: 100%; height: 100%; object-fit: contain; border-radius: 6px;
+            pointer-events: none; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.09));
+        }
+        .ll-sticker-item svg { width: 46px; height: 46px; pointer-events: none; color: var(--ll-ink); }
+        .ll-sticker-del {
+            position: absolute; top: -6px; right: -6px; width: 17px; height: 17px;
+            border-radius: 50%; border: 0.7px solid var(--ll-line-strong);
+            background: var(--ll-surface); color: var(--ll-ink);
+            font-size: 11px; line-height: 15px; text-align: center; padding: 0;
+            cursor: pointer; opacity: 0.82;
+        }
+
+        /* 活页内嵌语音条（双方均可录/贴） */
+        .ll-voice-list {
+            position: relative; z-index: 3; margin-top: 10px; padding-top: 8px;
+            border-top: 0.6px dashed var(--ll-line); display: flex; flex-direction: column; gap: 7px;
+        }
+        .ll-voice-strip {
+            border: 0.8px solid var(--ll-line-strong); border-radius: 8px;
+            background: var(--ll-surface); padding: 7px 10px;
+        }
+        .ll-voice-strip.from-partner { border-left: 2px solid var(--ll-rose); }
+        .ll-voice-main {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+        }
+        .ll-voice-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .ll-voice-waves { display: inline-flex; align-items: center; gap: 2.5px; height: 14px; }
+        .ll-voice-waves i {
+            display: block; width: 1.6px; background: var(--ll-ink); border-radius: 2px;
+            height: 6px; transition: height 0.2s ease;
+        }
+        .ll-voice-waves i:nth-child(2) { height: 12px; }
+        .ll-voice-waves i:nth-child(3) { height: 8px; }
+        .ll-voice-waves i:nth-child(4) { height: 13px; }
+        .ll-voice-strip.is-playing .ll-voice-waves i { animation: llWavePulse 0.75s ease-in-out infinite alternate; }
+        .ll-voice-strip.is-playing .ll-voice-waves i:nth-child(2) { animation-delay: 0.15s; }
+        .ll-voice-strip.is-playing .ll-voice-waves i:nth-child(3) { animation-delay: 0.3s; }
+        .ll-voice-strip.is-playing .ll-voice-waves i:nth-child(4) { animation-delay: 0.45s; }
+        @keyframes llWavePulse { from { height: 4px; } to { height: 14px; } }
+        .ll-voice-meta { font-size: 11px; letter-spacing: 0.08em; color: var(--ll-ink); }
+        .ll-voice-dur { font-size: 10.5px; color: var(--ll-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+        .ll-voice-transcript {
+            margin-top: 6px; padding-top: 6px; border-top: 0.6px dashed var(--ll-line);
+            font-size: 11.5px; line-height: 1.55; color: var(--ll-muted);
+            font-family: "Songti SC", "Noto Serif SC", serif;
+        }
+
+        /* 贴纸库弹窗网格 */
+        .ll-sticker-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+            max-height: 230px; overflow-y: auto; margin: 10px 0;
+        }
+        .ll-sticker-cell {
+            position: relative; aspect-ratio: 1 / 1; border: 0.8px solid var(--ll-line);
+            border-radius: 8px; background: var(--ll-surface-2);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 6px; cursor: pointer; overflow: hidden;
+        }
+        .ll-sticker-cell:hover { border-color: var(--ll-line-strong); }
+        .ll-sticker-cell img { width: 100%; height: 100%; object-fit: contain; }
+        .ll-sticker-cell svg { width: 32px; height: 32px; color: var(--ll-ink); }
+        .ll-sticker-cell span { font-size: 9px; color: var(--ll-muted); margin-top: 2px; }
     `;
 
     BUS.mountStyle('dossier-lianli-style', LIANLI_CSS);
@@ -825,8 +915,11 @@
             <div class="ll-topbar" id="ll-topbar"></div>
             <div class="ll-scroll-shell" id="ll-scroll-shell"></div>
             <input type="file" id="ll-wall-file-input" accept="image/*" style="display:none;" />
+            <input type="file" id="ll-sticker-file-input" accept="image/*" style="display:none;" />
             <div class="ll-modal-mask" id="ll-char-filter-modal"></div>
             <div class="ll-modal-mask" id="ll-gomoku-result-modal"></div>
+            <div class="ll-modal-mask" id="ll-sticker-modal"></div>
+            <div class="ll-modal-mask" id="ll-voice-modal"></div>
             <div class="ll-sheet-backdrop" id="ll-settings-sheet"></div>
             <div id="ll-mini-toast"></div>
         </div>
@@ -1091,7 +1184,12 @@
                 <button type="button" class="ll-entry-btn" data-ll-enter="game">
                     <div>
                         <div class="ll-entry-top">
-                            <svg class="ll-entry-icon" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="15.5" cy="15.5" r="3.2"/><path d="M4 19.5h16M4 4.5h16" stroke-dasharray="2 3"/></svg>
+                            <svg class="ll-entry-icon" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M6.5 8.5h11a4.5 4.5 0 0 1 4.4 5.3l-.6 3a2.6 2.6 0 0 1-4.5 1.2l-1.9-2H9.1l-1.9 2a2.6 2.6 0 0 1-4.5-1.2l-.6-3A4.5 4.5 0 0 1 6.5 8.5z"/>
+                                <path d="M7.5 12v3M6 13.5h3"/>
+                                <circle cx="15.4" cy="12.5" r="0.7" fill="currentColor"/>
+                                <circle cx="17.6" cy="14.5" r="0.7" fill="currentColor"/>
+                            </svg>
                             <span class="ll-entry-arrow">↗</span>
                         </div>
                         <div class="ll-entry-title">游戏</div>
@@ -1138,8 +1236,51 @@
                             <span class="ll-paper-author-tag">${escHtml(authorName)} 记</span>
                         </div>
                         <input class="ll-paper-title-input" id="ll-paper-title" type="text" placeholder="写一行标题或今日小记..." value="${escHtml(page.title || '')}" />
-                        <textarea class="ll-paper-textarea" id="ll-paper-text" placeholder="在这页纸上写下今天的事...">${escHtml(page.text || '')}</textarea>
+                        <textarea class="ll-paper-textarea" id="ll-paper-text" style="min-height:${(page.voices && page.voices.length) ? '230px' : '340px'};" placeholder="在这页纸上写下今天的事...">${escHtml(page.text || '')}</textarea>
+
+                        <!-- 纸面语音条 -->
+                        ${(page.voices && page.voices.length) ? `
+                            <div class="ll-voice-list">
+                                ${page.voices.map(v => {
+                                    const vName = v.author === 'partner' ? partner.name : user.name;
+                                    const isOpen = ui.expandedVoiceId === v.id;
+                                    const isPlay = ui.playingVoiceId === v.id;
+                                    return `
+                                        <div class="ll-voice-strip ${v.author === 'partner' ? 'from-partner' : ''} ${isPlay ? 'is-playing' : ''}" data-ll-voice-id="${escHtml(v.id)}">
+                                            <div class="ll-voice-main" data-ll-play-voice="${escHtml(v.id)}">
+                                                <div class="ll-voice-left">
+                                                    <span class="ll-voice-waves"><i></i><i></i><i></i><i></i></span>
+                                                    <span class="ll-voice-meta">${escHtml(vName)} 的语音</span>
+                                                </div>
+                                                <div style="display:flex;align-items:center;gap:8px;">
+                                                    <span class="ll-voice-dur">${Number(v.duration || 5)}"</span>
+                                                    <button type="button" class="ll-sticky-del" data-ll-del-voice="${escHtml(v.id)}" title="删除语音">×</button>
+                                                </div>
+                                            </div>
+                                            ${(isOpen || isPlay) && v.text ? `<div class="ll-voice-transcript">“${escHtml(v.text)}”</div>` : ''}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        ` : ''}
+
                         <canvas class="ll-doodle-canvas ${isDoodle ? 'is-drawing' : ''}" id="ll-doodle-canvas"></canvas>
+
+                        <!-- 纸面贴纸（支持拖拽与自定义图片） -->
+                        ${(page.stickers || []).map(st => {
+                            const bItem = st.kind === 'builtin' ? BUILTIN_STICKERS.find(x => x.id === st.builtinId) : null;
+                            return `
+                                <div class="ll-sticker-item"
+                                     data-ll-sticker-id="${escHtml(st.id)}"
+                                     style="left:${Number(st.x || 66)}%;top:${Number(st.y || 18)}%;transform:rotate(${Number(st.rot || 0)}deg);">
+                                    ${st.kind === 'image' && st.src
+                                        ? `<img src="${escHtml(st.src)}" alt="${escHtml(st.label || '贴纸')}" />`
+                                        : (bItem ? bItem.svg : '')}
+                                    <button type="button" class="ll-sticker-del" data-ll-del-sticker="${escHtml(st.id)}" title="撕掉贴纸">×</button>
+                                </div>
+                            `;
+                        }).join('')}
+
                         ${(page.notes || []).map(n => `
                             <div class="ll-sticky-note tone-${escHtml(n.tone || 'snow')}"
                                  data-ll-note-id="${escHtml(n.id)}"
@@ -1158,7 +1299,9 @@
                     <div style="display:flex;gap:5px;flex-wrap:wrap;">
                         <button class="ll-btn ll-btn-sm ${!isDoodle ? 'll-btn-primary' : ''}" id="ll-tool-write">写字</button>
                         <button class="ll-btn ll-btn-sm ${isDoodle ? 'll-btn-primary' : ''}" id="ll-tool-doodle">涂鸦</button>
-                        <button class="ll-btn ll-btn-sm" id="ll-tool-add-note">贴便签</button>
+                        <button class="ll-btn ll-btn-sm" id="ll-tool-sticker">贴纸</button>
+                        <button class="ll-btn ll-btn-sm" id="ll-tool-voice">语音</button>
+                        <button class="ll-btn ll-btn-sm" id="ll-tool-add-note">便签</button>
                         <button class="ll-btn ll-btn-sm" id="ll-tool-ai-note" ${ui.diaryAiLoading ? 'disabled' : ''}>TA 贴便签</button>
                     </div>
                     <div style="display:flex;gap:5px;">
@@ -1595,6 +1738,33 @@
                 if (obj) { obj.x = parseFloat(noteEl.style.left) || obj.x; obj.y = parseFloat(noteEl.style.top) || obj.y; await saveState(); }
             };
         });
+
+        // 贴纸自由拖拽
+        paper.querySelectorAll('.ll-sticker-item').forEach(stEl => {
+            let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+            const stId = stEl.getAttribute('data-ll-sticker-id');
+            stEl.onpointerdown = (e) => {
+                if (e.target.closest('.ll-sticker-del')) return;
+                dragging = true;
+                stEl.setPointerCapture(e.pointerId);
+                startX = e.clientX; startY = e.clientY;
+                origLeft = stEl.offsetLeft; origTop = stEl.offsetTop;
+            };
+            stEl.onpointermove = (e) => {
+                if (!dragging) return;
+                const pw = paper.clientWidth || 1, ph = paper.clientHeight || 1;
+                const nx = Math.max(4, Math.min(pw - stEl.offsetWidth - 4, origLeft + (e.clientX - startX)));
+                const ny = Math.max(36, Math.min(ph - stEl.offsetHeight - 4, origTop + (e.clientY - startY)));
+                stEl.style.left = `${(nx / pw) * 100}%`;
+                stEl.style.top = `${(ny / ph) * 100}%`;
+            };
+            stEl.onpointerup = async () => {
+                if (!dragging) return;
+                dragging = false;
+                const obj = (page.stickers || []).find(s => s.id === stId);
+                if (obj) { obj.x = parseFloat(stEl.style.left) || obj.x; obj.y = parseFloat(stEl.style.top) || obj.y; await saveState(); }
+            };
+        });
     }
 
     // ----------------------------------------------------------------------
@@ -2026,7 +2196,7 @@
         const user = getUserInfo();
         const partner = getPartnerInfo();
         const list = (state.diaries || [])
-            .filter(p => p && (p.title || p.text || (p.notes && p.notes.length)))
+            .filter(p => p && (p.title || p.text || p.doodle || (p.notes && p.notes.length) || (p.voices && p.voices.length)))
             .slice(0, limit);
         if (list.length === 0) return '';
         return list.map((p, idx) => {
@@ -2034,7 +2204,10 @@
             const noteStr = (p.notes || []).length
                 ? '\n  便签：' + p.notes.map(n => `${n.author === 'partner' ? (partner?.name || '你') : user.name}「${n.text}」`).join('；')
                 : '';
-            return `[第${idx + 1}近页 · ${p.date} · ${who}写] ${p.title ? `《${p.title}》` : ''}${p.text || '（无文字）'}${noteStr}`;
+            const voiceStr = (p.voices || []).length
+                ? '\n  语音：' + p.voices.map(v => `${v.author === 'partner' ? (partner?.name || '你') : user.name}「${v.text}」`).join('；')
+                : '';
+            return `[第${idx + 1}近页 · ${p.date} · ${who}写] ${p.title ? `《${p.title}》` : ''}${p.text || '（手绘/语音页）'}${noteStr}${voiceStr}`;
         }).join('\n');
     }
 
@@ -2190,6 +2363,227 @@
         }
     }
 
+    // ---- 活页贴纸库 & AI 选贴纸 ----
+    function openStickerModal() {
+        const modal = document.getElementById('ll-sticker-modal');
+        const partner = getPartnerInfo();
+        if (!modal) return;
+        const customList = state.customStickers || [];
+        modal.innerHTML = `
+            <div class="ll-modal-card">
+                <div class="ll-section-head">
+                    <span class="ll-section-title">活页贴纸</span>
+                    <button type="button" class="ll-btn ll-btn-sm" id="ll-close-sticker-modal">关闭</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="ll-btn ll-btn-primary ll-btn-sm" id="ll-btn-upload-sticker">＋ 上传自定义贴纸/图片</button>
+                    <button type="button" class="ll-btn ll-btn-sm" id="ll-btn-ai-sticker" ${ui.diaryAiLoading ? 'disabled' : ''}>
+                        请 ${escHtml(partner?.name || 'TA')} 贴一枚
+                    </button>
+                </div>
+                <div class="ll-sticker-grid">
+                    ${BUILTIN_STICKERS.map(b => `
+                        <div class="ll-sticker-cell" data-ll-pick-builtin="${escHtml(b.id)}">
+                            ${b.svg}<span>${escHtml(b.name)}</span>
+                        </div>
+                    `).join('')}
+                    ${customList.map(c => `
+                        <div class="ll-sticker-cell" data-ll-pick-custom="${escHtml(c.id)}">
+                            <img src="${escHtml(c.src)}" alt="" />
+                            <button type="button" class="ll-sticker-del" style="top:2px;right:2px;" data-ll-remove-custom-sticker="${escHtml(c.id)}" title="从贴纸库移除">×</button>
+                        </div>
+                    `).join('')}
+                </div>
+                <div style="font-size:10px;color:var(--ll-muted);">点选贴纸直接贴上当前活页，贴上后可自由拖动摆放位置。</div>
+            </div>
+        `;
+        modal.classList.add('active');
+    }
+
+    function closeStickerModal() {
+        const modal = document.getElementById('ll-sticker-modal');
+        if (modal) { modal.classList.remove('active'); modal.innerHTML = ''; }
+    }
+
+    async function handleAiPlaceSticker() {
+        const partner = getPartnerInfo();
+        const page = state.diaries[ui.pageIndex];
+        if (!partner || !page) return;
+        const pool = [
+            ...BUILTIN_STICKERS.map(b => ({ kind: 'builtin', builtinId: b.id, label: b.name })),
+            ...(state.customStickers || []).map((c, idx) => ({ kind: 'image', src: c.src, label: c.name || `自定义图${idx + 1}` }))
+        ];
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        if (!chosen) return;
+        if (!Array.isArray(page.stickers)) page.stickers = [];
+        page.stickers.push({
+            id: 'llst_' + Date.now(),
+            author: 'partner',
+            ...chosen,
+            x: 56 + Math.floor(Math.random() * 22),
+            y: 14 + Math.floor(Math.random() * 44),
+            rot: (Math.random() * 14 - 7).toFixed(1)
+        });
+        await saveState();
+        closeStickerModal();
+        renderAll();
+        showMiniToast(`${partner.name} 往纸面上贴了一枚「${chosen.label}」`);
+    }
+
+    // ---- 活页语音条（真实录音 / 文字语音条 / AI 录语音） ----
+    let mediaRecState = { recorder: null, stream: null, chunks: [], startTs: 0, recording: false, audioUrl: '', duration: 0 };
+    let activeAudioPlayer = null;
+    let activeVoiceTimer = null;
+
+    function openVoiceModal() {
+        const modal = document.getElementById('ll-voice-modal');
+        const partner = getPartnerInfo();
+        if (!modal) return;
+        const draftVal = document.getElementById('ll-voice-text-input')?.value || '';
+        modal.innerHTML = `
+            <div class="ll-modal-card">
+                <div class="ll-section-head">
+                    <span class="ll-section-title">添加语音条</span>
+                    <button type="button" class="ll-btn ll-btn-sm" id="ll-close-voice-modal">关闭</button>
+                </div>
+                <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+                    <button type="button" class="ll-btn ${mediaRecState.recording ? 'll-btn-rose' : ''} ll-btn-sm" id="ll-btn-toggle-rec">
+                        ${mediaRecState.recording ? '■ 停止录音' : '● 麦克风录音'}
+                    </button>
+                    <button type="button" class="ll-btn ll-btn-sm" id="ll-btn-ai-voice" ${ui.diaryAiLoading ? 'disabled' : ''}>
+                        ${ui.diaryAiLoading ? '录制中...' : `请 ${escHtml(partner?.name || 'TA')} 录一条`}
+                    </button>
+                </div>
+                ${mediaRecState.audioUrl ? `<div style="font-size:11px;color:var(--ll-sage);margin-bottom:8px;">已录制音频（${mediaRecState.duration}"），可顺手填一句转写文字</div>` : ''}
+                <input class="ll-input" id="ll-voice-text-input" type="text" maxlength="100" value="${escHtml(draftVal)}" placeholder="输入语音内容（不录音也能直接生成语音条）..." />
+                <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+                    <button type="button" class="ll-btn ll-btn-primary ll-btn-sm" id="ll-btn-save-voice">贴进本页</button>
+                </div>
+            </div>
+        `;
+        modal.classList.add('active');
+    }
+
+    function closeVoiceModal() {
+        if (mediaRecState.recorder) {
+            mediaRecState.recorder.onstop = null;
+            if (mediaRecState.recording) {
+                try { mediaRecState.recorder.stop(); } catch (e) {}
+            }
+        }
+        if (mediaRecState.stream) {
+            try { mediaRecState.stream.getTracks().forEach(tr => tr.stop()); } catch (e) {}
+        }
+        mediaRecState = { recorder: null, stream: null, chunks: [], startTs: 0, recording: false, audioUrl: '', duration: 0 };
+        const modal = document.getElementById('ll-voice-modal');
+        if (modal) { modal.classList.remove('active'); modal.innerHTML = ''; }
+    }
+
+    async function toggleVoiceRecording() {
+        if (mediaRecState.recording && mediaRecState.recorder) {
+            mediaRecState.recorder.stop();
+            return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+            showMiniToast('当前浏览器不支持麦克风，可直接输入文字生成语音条');
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const rec = new MediaRecorder(stream);
+            mediaRecState.chunks = [];
+            mediaRecState.startTs = Date.now();
+            mediaRecState.recorder = rec;
+            mediaRecState.stream = stream;
+            mediaRecState.recording = true;
+            rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) mediaRecState.chunks.push(ev.data); };
+            rec.onstop = () => {
+                stream.getTracks().forEach(tr => tr.stop());
+                mediaRecState.stream = null;
+                mediaRecState.recording = false;
+                mediaRecState.duration = Math.max(1, Math.round((Date.now() - mediaRecState.startTs) / 1000));
+                const blob = new Blob(mediaRecState.chunks, { type: rec.mimeType || 'audio/webm' });
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    if (!document.getElementById('ll-voice-modal')?.classList.contains('active')) return;
+                    mediaRecState.audioUrl = reader.result || '';
+                    openVoiceModal();
+                };
+                reader.readAsDataURL(blob);
+            };
+            rec.start();
+            openVoiceModal();
+        } catch (err) {
+            showMiniToast('未开启麦克风权限，可直接输入文字生成语音条');
+        }
+    }
+
+    async function handleAiAddVoiceStrip() {
+        const partner = getPartnerInfo();
+        const page = state.diaries[ui.pageIndex];
+        if (!partner || !page || ui.diaryAiLoading) return;
+        ui.diaryAiLoading = true;
+        openVoiceModal();
+        try {
+            const sys = buildCharacterContextPrompt(partner);
+            const usr = page.text
+                ? `你在连理活页本上看了当前这一页（${page.date}）：${page.title ? `《${page.title}》` : ''}${page.text}。请对着麦克风录一条留在这页日记上的自然语音（15~45字，带口语停顿感，直接输出语音口白正文）。`
+                : `你在连理活页本这页上录一条简短语音留给对方（15~40字，自然口语，直接输出口白正文）。`;
+            const txt = (await CORE.callLLM(sys, usr, { minTokens: 180 })).trim().replace(/^[“"「]|[”"」]$/g, '');
+            const dur = Math.max(3, Math.min(28, Math.round(txt.length / 3.6)));
+            if (!Array.isArray(page.voices)) page.voices = [];
+            page.voices.push({
+                id: 'llv_' + Date.now(),
+                author: 'partner',
+                text: txt,
+                audioUrl: '',
+                duration: dur,
+                date: formatYMD(new Date())
+            });
+            await saveState();
+            closeVoiceModal();
+            showMiniToast(`${partner.name} 录了一条 ${dur}" 语音`);
+        } catch (e) {
+            showMiniToast(e.message || '请先配置接口枢纽 API');
+        } finally {
+            ui.diaryAiLoading = false;
+            renderAll();
+        }
+    }
+
+    function playOrToggleVoiceStrip(voiceId) {
+        const page = state.diaries[ui.pageIndex];
+        const v = (page?.voices || []).find(x => x.id === voiceId);
+        if (!v) return;
+        if (activeAudioPlayer) { try { activeAudioPlayer.pause(); } catch (e) {} activeAudioPlayer = null; }
+        clearTimeout(activeVoiceTimer);
+
+        if (ui.playingVoiceId === voiceId) {
+            ui.playingVoiceId = '';
+            renderAll();
+            return;
+        }
+        ui.expandedVoiceId = voiceId;
+        ui.playingVoiceId = voiceId;
+        renderAll();
+
+        if (v.audioUrl) {
+            try {
+                activeAudioPlayer = new Audio(v.audioUrl);
+                activeAudioPlayer.onended = () => { ui.playingVoiceId = ''; renderAll(); };
+                activeAudioPlayer.onerror = () => { ui.playingVoiceId = ''; renderAll(); };
+                activeAudioPlayer.play().catch(() => {});
+                return;
+            } catch (e) {}
+        }
+        activeVoiceTimer = setTimeout(() => {
+            if (ui.playingVoiceId === voiceId) {
+                ui.playingVoiceId = '';
+                renderAll();
+            }
+        }, Math.min(6000, Math.max(2200, (v.duration || 4) * 600)));
+    }
+
     function openSettingsSheet() {
         const sheet = document.getElementById('ll-settings-sheet');
         const partner = getPartnerInfo();
@@ -2296,6 +2690,95 @@
             return;
         }
         if (t.closest('#ll-tool-ai-note')) { await handleAiAddStickyNote(); return; }
+
+        // 贴纸交互
+        if (t.closest('#ll-tool-sticker')) { openStickerModal(); return; }
+        if (t.id === 'll-sticker-modal' || t.closest('#ll-close-sticker-modal')) { closeStickerModal(); return; }
+        if (t.closest('#ll-btn-upload-sticker')) { document.getElementById('ll-sticker-file-input')?.click(); return; }
+        if (t.closest('#ll-btn-ai-sticker')) { await handleAiPlaceSticker(); return; }
+        const rmCustomSt = t.closest('[data-ll-remove-custom-sticker]');
+        if (rmCustomSt) {
+            const cid = rmCustomSt.getAttribute('data-ll-remove-custom-sticker');
+            state.customStickers = (state.customStickers || []).filter(c => c.id !== cid);
+            await saveState(); openStickerModal(); return;
+        }
+        const pickBuilt = t.closest('[data-ll-pick-builtin]');
+        if (pickBuilt) {
+            const bid = pickBuilt.getAttribute('data-ll-pick-builtin');
+            const b = BUILTIN_STICKERS.find(x => x.id === bid);
+            const page = state.diaries[ui.pageIndex];
+            if (b && page) {
+                if (!Array.isArray(page.stickers)) page.stickers = [];
+                page.stickers.push({ id: 'llst_' + Date.now(), author: 'self', kind: 'builtin', builtinId: b.id, label: b.name, x: 64, y: 18 + Math.floor(Math.random() * 35), rot: (Math.random() * 12 - 6).toFixed(1) });
+                await saveState(); closeStickerModal(); renderAll();
+            }
+            return;
+        }
+        const pickCust = t.closest('[data-ll-pick-custom]');
+        if (pickCust) {
+            const cid = pickCust.getAttribute('data-ll-pick-custom');
+            const c = (state.customStickers || []).find(x => x.id === cid);
+            const page = state.diaries[ui.pageIndex];
+            if (c && page) {
+                if (!Array.isArray(page.stickers)) page.stickers = [];
+                page.stickers.push({ id: 'llst_' + Date.now(), author: 'self', kind: 'image', src: c.src, label: c.name || '贴纸', x: 60, y: 20 + Math.floor(Math.random() * 35), rot: (Math.random() * 10 - 5).toFixed(1) });
+                await saveState(); closeStickerModal(); renderAll();
+            }
+            return;
+        }
+        const delStBtn = t.closest('[data-ll-del-sticker]');
+        if (delStBtn) {
+            const sid = delStBtn.getAttribute('data-ll-del-sticker');
+            const page = state.diaries[ui.pageIndex];
+            if (page) { page.stickers = (page.stickers || []).filter(s => s.id !== sid); await saveState(); renderAll(); }
+            return;
+        }
+
+        // 语音条交互
+        if (t.closest('#ll-tool-voice')) { openVoiceModal(); return; }
+        if (t.id === 'll-voice-modal' || t.closest('#ll-close-voice-modal')) { closeVoiceModal(); return; }
+        if (t.closest('#ll-btn-toggle-rec')) { await toggleVoiceRecording(); return; }
+        if (t.closest('#ll-btn-ai-voice')) { await handleAiAddVoiceStrip(); return; }
+        if (t.closest('#ll-btn-save-voice')) {
+            const txt = (document.getElementById('ll-voice-text-input')?.value || '').trim();
+            if (!txt && !mediaRecState.audioUrl) { showMiniToast('请先录音或输入语音文字'); return; }
+            const page = state.diaries[ui.pageIndex];
+            if (page) {
+                if (!Array.isArray(page.voices)) page.voices = [];
+                const dur = mediaRecState.duration || Math.max(2, Math.min(30, Math.round(txt.length / 3.6)));
+                page.voices.push({
+                    id: 'llv_' + Date.now(),
+                    author: 'self',
+                    text: txt || '（语音留言）',
+                    audioUrl: mediaRecState.audioUrl || '',
+                    duration: dur,
+                    date: formatYMD(new Date())
+                });
+                await saveState();
+                closeVoiceModal();
+                renderAll();
+                showMiniToast('语音条已贴入本页');
+            }
+            return;
+        }
+        const delVoiceBtn = t.closest('[data-ll-del-voice]');
+        if (delVoiceBtn) {
+            const vid = delVoiceBtn.getAttribute('data-ll-del-voice');
+            if (ui.playingVoiceId === vid) {
+                if (activeAudioPlayer) { try { activeAudioPlayer.pause(); } catch (e) {} activeAudioPlayer = null; }
+                clearTimeout(activeVoiceTimer);
+                ui.playingVoiceId = '';
+            }
+            const page = state.diaries[ui.pageIndex];
+            if (page) { page.voices = (page.voices || []).filter(v => v.id !== vid); await saveState(); renderAll(); }
+            return;
+        }
+        const playVoiceBtn = t.closest('[data-ll-play-voice]');
+        if (playVoiceBtn) {
+            playOrToggleVoiceStrip(playVoiceBtn.getAttribute('data-ll-play-voice'));
+            return;
+        }
+
         const delNoteBtn = t.closest('[data-ll-del-note]');
         if (delNoteBtn) {
             const nid = delNoteBtn.getAttribute('data-ll-del-note');
@@ -2501,6 +2984,24 @@
             }
             e.target.value = '';
         }
+        if (e.target.id === 'll-sticker-file-input' && e.target.files?.[0]) {
+            try {
+                const file = e.target.files[0];
+                const src = await compressImageFile(file, 320, 0.86, true);
+                if (!Array.isArray(state.customStickers)) state.customStickers = [];
+                state.customStickers.unshift({
+                    id: 'llcs_' + Date.now(),
+                    name: (file.name || '贴纸').replace(/\.[^.]+$/, '').slice(0, 8),
+                    src
+                });
+                await saveState();
+                openStickerModal();
+                showMiniToast('已存入你的贴纸库，点选即可贴上');
+            } catch (err) {
+                showMiniToast('贴纸读取失败');
+            }
+            e.target.value = '';
+        }
     });
 
     // ----------------------------------------------------------------------
@@ -2609,6 +3110,35 @@
         }
     });
 
+    BUS.registerReplyTag(['LIANLI_VOICE', '连理语音'], {
+        onParse(inner) {
+            if (!inner) return null;
+            return {
+                type: 'lianli_diary',
+                text: `[连理语音] ${inner}`,
+                lianliData: { title: '活页语音留言', body: inner, date: formatYMD(new Date()) }
+            };
+        },
+        async onDeliver(burst, charId) {
+            if (!state.partnerId || charId !== state.partnerId) return;
+            const txt = burst.lianliData?.body || burst.text || '';
+            if (!txt) return;
+            if (!Array.isArray(state.diaries) || state.diaries.length === 0) state.diaries = [createBlankPage('self')];
+            const targetPage = state.diaries.find(p => p && p.author === 'self') || state.diaries[0];
+            if (!Array.isArray(targetPage.voices)) targetPage.voices = [];
+            targetPage.voices.push({
+                id: 'llv_' + Date.now(),
+                author: 'partner',
+                text: txt,
+                audioUrl: '',
+                duration: Math.max(3, Math.min(28, Math.round(txt.length / 3.6))),
+                date: formatYMD(new Date())
+            });
+            await saveState();
+            if (overlayEl.classList.contains('active')) renderAll();
+        }
+    });
+
     BUS.registerCharCleanup(async (deletedCharId) => {
         if (state.partnerId && state.partnerId === deletedCharId) {
             const keepPeriod = state.period;
@@ -2636,9 +3166,14 @@
     }
 
     function closeLianliSpace() {
+        if (activeAudioPlayer) { try { activeAudioPlayer.pause(); } catch (e) {} activeAudioPlayer = null; }
+        clearTimeout(activeVoiceTimer);
+        ui.playingVoiceId = '';
         overlayEl.classList.remove('active');
         overlayEl.setAttribute('aria-hidden', 'true');
         closeSettingsSheet();
+        closeStickerModal();
+        closeVoiceModal();
         CORE.setDockVisible(true);
     }
 
