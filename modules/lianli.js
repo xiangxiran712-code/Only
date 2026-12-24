@@ -750,14 +750,36 @@
         .ll-binder-ring::before { content: ''; position: absolute; left: -10px; top: 4px; width: 15px; height: 2px; border-radius: 2px; background: var(--ll-ring); }
         .ll-binder-paper {
             position: relative; flex: 1; min-height: 450px; padding: 16px 16px 20px;
-            background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 31px, var(--ll-paper-line) 31px, var(--ll-paper-line) 32px);
-            background-position: 0 54px; overflow: hidden;
+            background: var(--ll-surface); overflow: hidden;
         }
-        .ll-paper-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 8px; border-bottom: 0.8px solid var(--ll-line); margin-bottom: 8px; position: relative; z-index: 2; }
+        .ll-paper-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 8px; border-bottom: 0.8px solid var(--ll-line); margin-bottom: 4px; position: relative; z-index: 2; }
         .ll-paper-date { font-size: 11px; letter-spacing: 0.14em; color: var(--ll-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
         .ll-paper-author-tag { font-size: 10.5px; letter-spacing: 0.12em; color: var(--ll-ink); border: 0.7px solid var(--ll-line-strong); padding: 1px 7px; border-radius: 999px; }
-        .ll-paper-title-input { position: relative; z-index: 2; width: 100%; border: none; background: transparent; color: var(--ll-ink); font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif; font-size: 16px; font-weight: 500; letter-spacing: 0.1em; padding: 4px 0; outline: none; }
-        .ll-paper-textarea { position: relative; z-index: 2; width: 100%; min-height: 340px; border: none; background: transparent; color: var(--ll-ink); font-family: "Songti SC", "Noto Serif SC", "Kaiti SC", Georgia, serif; font-size: 14px; line-height: 32px; letter-spacing: 0.06em; resize: none; outline: none; }
+        .ll-paper-title-input {
+            position: relative; z-index: 2; width: 100%; height: 34px; line-height: 34px;
+            border: none; border-bottom: 0.8px solid var(--ll-paper-line); margin-bottom: 2px;
+            background: transparent; color: var(--ll-ink);
+            font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+            font-size: 15.5px; font-weight: 500; letter-spacing: 0.1em; padding: 0; outline: none;
+        }
+        .ll-paper-textarea {
+            position: relative; z-index: 2; width: 100%; min-height: 352px;
+            border: none; padding: 0; margin: 0; display: block;
+            background-color: transparent;
+            background-image: repeating-linear-gradient(
+                to bottom,
+                transparent 0px,
+                transparent 31px,
+                var(--ll-paper-line) 31px,
+                var(--ll-paper-line) 32px
+            );
+            background-size: 100% 32px;
+            background-position: 0 0;
+            background-attachment: local;
+            color: var(--ll-ink);
+            font-family: "Songti SC", "Noto Serif SC", "Kaiti SC", Georgia, serif;
+            font-size: 14px; line-height: 32px; letter-spacing: 0.06em; resize: none; outline: none;
+        }
         .ll-doodle-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; touch-action: none; pointer-events: none; }
         .ll-doodle-canvas.is-drawing { pointer-events: auto; cursor: crosshair; }
         .ll-sticky-note {
@@ -833,9 +855,9 @@
         .ll-chat-board-img { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 6px; border: 0.6px solid rgba(128,128,128,0.22); margin: 6px 0; object-fit: contain; background: #FFFFFF; }
         html[data-ui-theme="night"] .ll-chat-board-img { background: #15161A; }
 
-        /* 活页纸面贴纸（可自由拖拽） */
+        /* 活页纸面贴纸（可自由拖拽与缩放） */
         .ll-sticker-item {
-            position: absolute; z-index: 5; width: 58px; height: 58px;
+            position: absolute; z-index: 5; width: 64px; height: 64px;
             display: flex; align-items: center; justify-content: center;
             cursor: grab; touch-action: none; user-select: none;
         }
@@ -844,13 +866,20 @@
             width: 100%; height: 100%; object-fit: contain; border-radius: 6px;
             pointer-events: none; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.09));
         }
-        .ll-sticker-item svg { width: 46px; height: 46px; pointer-events: none; color: var(--ll-ink); }
+        .ll-sticker-item svg { width: 84%; height: 84%; pointer-events: none; color: var(--ll-ink); }
         .ll-sticker-del {
             position: absolute; top: -6px; right: -6px; width: 17px; height: 17px;
             border-radius: 50%; border: 0.7px solid var(--ll-line-strong);
             background: var(--ll-surface); color: var(--ll-ink);
             font-size: 11px; line-height: 15px; text-align: center; padding: 0;
             cursor: pointer; opacity: 0.82;
+        }
+        .ll-sticker-resize {
+            position: absolute; bottom: -6px; right: -6px; width: 18px; height: 18px;
+            border-radius: 50%; border: 0.7px solid var(--ll-line-strong);
+            background: var(--ll-surface); color: var(--ll-ink);
+            font-size: 10px; line-height: 16px; text-align: center; padding: 0;
+            cursor: nwse-resize; touch-action: none; opacity: 0.85;
         }
 
         /* 活页内嵌语音条（双方均可录/贴） */
@@ -920,6 +949,7 @@
             <div class="ll-modal-mask" id="ll-gomoku-result-modal"></div>
             <div class="ll-modal-mask" id="ll-sticker-modal"></div>
             <div class="ll-modal-mask" id="ll-voice-modal"></div>
+            <div class="ll-modal-mask" id="ll-confirm-modal"></div>
             <div class="ll-sheet-backdrop" id="ll-settings-sheet"></div>
             <div id="ll-mini-toast"></div>
         </div>
@@ -1236,7 +1266,7 @@
                             <span class="ll-paper-author-tag">${escHtml(authorName)} 记</span>
                         </div>
                         <input class="ll-paper-title-input" id="ll-paper-title" type="text" placeholder="写一行标题或今日小记..." value="${escHtml(page.title || '')}" />
-                        <textarea class="ll-paper-textarea" id="ll-paper-text" style="min-height:${(page.voices && page.voices.length) ? '230px' : '340px'};" placeholder="在这页纸上写下今天的事...">${escHtml(page.text || '')}</textarea>
+                        <textarea class="ll-paper-textarea" id="ll-paper-text" style="min-height:${(page.voices && page.voices.length) ? '224px' : '352px'};" placeholder="在这页纸上写下今天的事...">${escHtml(page.text || '')}</textarea>
 
                         <!-- 纸面语音条 -->
                         ${(page.voices && page.voices.length) ? `
@@ -1266,17 +1296,19 @@
 
                         <canvas class="ll-doodle-canvas ${isDoodle ? 'is-drawing' : ''}" id="ll-doodle-canvas"></canvas>
 
-                        <!-- 纸面贴纸（支持拖拽与自定义图片） -->
+                        <!-- 纸面贴纸（支持拖拽、自定义图片与自由缩放） -->
                         ${(page.stickers || []).map(st => {
                             const bItem = st.kind === 'builtin' ? BUILTIN_STICKERS.find(x => x.id === st.builtinId) : null;
+                            const sz = Math.max(32, Math.min(180, Number(st.size || 64)));
                             return `
                                 <div class="ll-sticker-item"
                                      data-ll-sticker-id="${escHtml(st.id)}"
-                                     style="left:${Number(st.x || 66)}%;top:${Number(st.y || 18)}%;transform:rotate(${Number(st.rot || 0)}deg);">
+                                     style="left:${Number(st.x || 66)}%;top:${Number(st.y || 18)}%;width:${sz}px;height:${sz}px;transform:rotate(${Number(st.rot || 0)}deg);">
                                     ${st.kind === 'image' && st.src
                                         ? `<img src="${escHtml(st.src)}" alt="${escHtml(st.label || '贴纸')}" />`
                                         : (bItem ? bItem.svg : '')}
                                     <button type="button" class="ll-sticker-del" data-ll-del-sticker="${escHtml(st.id)}" title="撕掉贴纸">×</button>
+                                    <button type="button" class="ll-sticker-resize" data-ll-resize-sticker="${escHtml(st.id)}" title="拖动放大缩小">⤢</button>
                                 </div>
                             `;
                         }).join('')}
@@ -1739,12 +1771,12 @@
             };
         });
 
-        // 贴纸自由拖拽
+        // 贴纸自由拖拽 + 右下角无级放大缩小
         paper.querySelectorAll('.ll-sticker-item').forEach(stEl => {
             let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
             const stId = stEl.getAttribute('data-ll-sticker-id');
             stEl.onpointerdown = (e) => {
-                if (e.target.closest('.ll-sticker-del')) return;
+                if (e.target.closest('.ll-sticker-del, .ll-sticker-resize')) return;
                 dragging = true;
                 stEl.setPointerCapture(e.pointerId);
                 startX = e.clientX; startY = e.clientY;
@@ -1764,6 +1796,37 @@
                 const obj = (page.stickers || []).find(s => s.id === stId);
                 if (obj) { obj.x = parseFloat(stEl.style.left) || obj.x; obj.y = parseFloat(stEl.style.top) || obj.y; await saveState(); }
             };
+
+            const resizeBtn = stEl.querySelector('.ll-sticker-resize');
+            if (resizeBtn) {
+                let resizing = false, rStartX = 0, rStartY = 0, origSize = 64;
+                resizeBtn.onpointerdown = (e) => {
+                    e.stopPropagation();
+                    resizing = true;
+                    resizeBtn.setPointerCapture(e.pointerId);
+                    rStartX = e.clientX;
+                    rStartY = e.clientY;
+                    origSize = stEl.offsetWidth || 64;
+                };
+                resizeBtn.onpointermove = (e) => {
+                    if (!resizing) return;
+                    const delta = Math.max(e.clientX - rStartX, e.clientY - rStartY);
+                    const nextSize = Math.round(Math.max(32, Math.min(180, origSize + delta)));
+                    stEl.style.width = `${nextSize}px`;
+                    stEl.style.height = `${nextSize}px`;
+                };
+                const finishResize = async () => {
+                    if (!resizing) return;
+                    resizing = false;
+                    const obj = (page.stickers || []).find(s => s.id === stId);
+                    if (obj) {
+                        obj.size = Math.round(stEl.offsetWidth || 64);
+                        await saveState();
+                    }
+                };
+                resizeBtn.onpointerup = finishResize;
+                resizeBtn.onpointercancel = finishResize;
+            }
         });
     }
 
@@ -2622,6 +2685,36 @@
         document.getElementById('ll-settings-sheet')?.classList.remove('active');
     }
 
+    function openDeletePageModal() {
+        const modal = document.getElementById('ll-confirm-modal');
+        const page = state.diaries[ui.pageIndex];
+        if (!modal || !page) return;
+        const label = page.title ? `《${page.title}》` : `${page.date} 这一页`;
+        const hint = state.diaries.length <= 1
+            ? '当前仅剩这一页，确认后将清空本页文字、涂鸦、贴纸与语音，恢复为空白页。'
+            : '撕掉后该页的文字、涂鸦、贴纸、便签与语音将无法找回。';
+        modal.innerHTML = `
+            <div class="ll-modal-card">
+                <div class="ll-section-head">
+                    <span class="ll-section-title">确认撕掉这一页？</span>
+                    <span class="ll-section-sub">${escHtml(page.date)}</span>
+                </div>
+                <div style="font-size:12.5px;color:var(--ll-ink);margin-bottom:6px;">${escHtml(label)}</div>
+                <div style="font-size:11.5px;color:var(--ll-muted);line-height:1.6;margin-bottom:14px;">${escHtml(hint)}</div>
+                <div style="display:flex;justify-content:flex-end;gap:8px;">
+                    <button type="button" class="ll-btn ll-btn-sm" id="ll-cancel-del-page">再留着</button>
+                    <button type="button" class="ll-btn ll-btn-rose ll-btn-sm" id="ll-confirm-del-page">确认撕页</button>
+                </div>
+            </div>
+        `;
+        modal.classList.add('active');
+    }
+
+    function closeDeletePageModal() {
+        const modal = document.getElementById('ll-confirm-modal');
+        if (modal) { modal.classList.remove('active'); modal.innerHTML = ''; }
+    }
+
     // ----------------------------------------------------------------------
     // 12. 统一事件委托
     // ----------------------------------------------------------------------
@@ -2808,9 +2901,21 @@
             return;
         }
         if (t.closest('#ll-page-del')) {
+            openDeletePageModal();
+            return;
+        }
+        if (t.id === 'll-confirm-modal' || t.closest('#ll-cancel-del-page')) {
+            closeDeletePageModal();
+            return;
+        }
+        if (t.closest('#ll-confirm-del-page')) {
+            closeDeletePageModal();
             if (state.diaries.length <= 1) state.diaries[0] = createBlankPage('self');
             else { state.diaries.splice(ui.pageIndex, 1); ui.pageIndex = Math.min(ui.pageIndex, state.diaries.length - 1); }
-            await saveState(); renderAll(); return;
+            await saveState();
+            renderAll();
+            showMiniToast('已撕掉该页');
+            return;
         }
 
         // 生理期（自动同步角色记忆）
@@ -3174,6 +3279,7 @@
         closeSettingsSheet();
         closeStickerModal();
         closeVoiceModal();
+        closeDeletePageModal();
         CORE.setDockVisible(true);
     }
 
