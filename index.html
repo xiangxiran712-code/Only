@@ -23439,7 +23439,7 @@
             const total = (chatHistories[currentChatCharId] || []).length;
             if (chatVisibleCount >= total) return;
             chatVisibleCount = Math.min(total, chatVisibleCount + CHAT_PAGE_SIZE);
-            renderChatStream({ preserveScroll: true });
+            renderChatStream({ preserveScroll: true, anchorBottom: true });
         }
 
         // 渲染消息流：仅渲染最近 chatVisibleCount 条，支持顶部加载更早轮次与精准锚定滚动位置
@@ -23864,14 +23864,45 @@
             renderChatStream({ preserveScroll: true });
         }
 
-        // ================= 批量多选治理体系 =================
+        // ================= 批量多选治理体系（原地无重绘 + 像素级防移位锚定） =================
+        function captureStreamVisualAnchor(streamEl, preferredRowId = null) {
+            if (!streamEl) return null;
+            let anchorEl = preferredRowId ? document.getElementById(preferredRowId) : null;
+            if (!anchorEl || !streamEl.contains(anchorEl)) {
+                const sRect = streamEl.getBoundingClientRect();
+                const rows = streamEl.querySelectorAll('.chat-bubble-row');
+                for (let i = 0; i < rows.length; i++) {
+                    const r = rows[i].getBoundingClientRect();
+                    if (r.bottom > sRect.top + 8 && r.top < sRect.bottom - 8) {
+                        anchorEl = rows[i];
+                        break;
+                    }
+                }
+            }
+            if (!anchorEl) return null;
+            return { el: anchorEl, top: anchorEl.getBoundingClientRect().top };
+        }
+
+        function restoreStreamVisualAnchor(streamEl, anchor) {
+            if (!streamEl || !anchor || !anchor.el || !streamEl.contains(anchor.el)) return;
+            const afterTop = anchor.el.getBoundingClientRect().top;
+            const diff = afterTop - anchor.top;
+            if (Math.abs(diff) > 0.5) {
+                streamEl.scrollTop = Math.max(0, streamEl.scrollTop + diff);
+            }
+        }
+
         function enterBatchSelectMode() {
+            const firstId = activeLongPressMsgId;
             dismissMsgActionBubble();
+
+            const stream = document.getElementById('chat-message-stream');
+            const anchor = captureStreamVisualAnchor(stream, firstId ? `chat-row-${firstId}` : null);
+
             isBatchSelectMode = true;
             selectedMsgIds.clear();
-
-            if (activeLongPressMsgId) {
-                selectedMsgIds.add(activeLongPressMsgId);
+            if (firstId) {
+                selectedMsgIds.add(firstId);
             }
 
             const chamber = document.getElementById('view-chat-chamber');
@@ -23879,11 +23910,26 @@
             if (chamber) chamber.classList.add('batch-mode');
             if (batchBar) batchBar.classList.add('active');
 
+            if (stream) {
+                stream.querySelectorAll('.chat-bubble-row').forEach(row => {
+                    row.classList.add('selectable');
+                    const cb = row.querySelector('.msg-select-checkbox');
+                    if (cb) {
+                        const rowMsgId = row.id.replace(/^chat-row-/, '');
+                        cb.classList.toggle('checked', selectedMsgIds.has(rowMsgId));
+                    }
+                });
+            }
+
             updateBatchCount();
-            renderChatStream({ preserveScroll: true });
+            restoreStreamVisualAnchor(stream, anchor);
+            if (typeof renderChatBubbleTimestamps === 'function') renderChatBubbleTimestamps();
         }
 
         function exitBatchSelectMode() {
+            const stream = document.getElementById('chat-message-stream');
+            const anchor = captureStreamVisualAnchor(stream);
+
             isBatchSelectMode = false;
             selectedMsgIds.clear();
 
@@ -23892,7 +23938,16 @@
             if (chamber) chamber.classList.remove('batch-mode');
             if (batchBar) batchBar.classList.remove('active');
 
-            renderChatStream({ preserveScroll: true });
+            if (stream) {
+                stream.querySelectorAll('.chat-bubble-row').forEach(row => {
+                    row.classList.remove('selectable');
+                    const cb = row.querySelector('.msg-select-checkbox');
+                    if (cb) cb.classList.remove('checked');
+                });
+            }
+
+            restoreStreamVisualAnchor(stream, anchor);
+            if (typeof renderChatBubbleTimestamps === 'function') renderChatBubbleTimestamps();
         }
 
         function toggleSelectMessage(msgId, e) {
@@ -23902,8 +23957,10 @@
             } else {
                 selectedMsgIds.add(msgId);
             }
+            const row = document.getElementById(`chat-row-${msgId}`);
+            const cb = row ? row.querySelector('.msg-select-checkbox') : null;
+            if (cb) cb.classList.toggle('checked', selectedMsgIds.has(msgId));
             updateBatchCount();
-            renderChatStream({ preserveScroll: true });
         }
 
         function updateBatchCount() {
@@ -35037,7 +35094,7 @@ ${fullLyricDigest}
             const selfName = activePersona ? activePersona.name : '用户';
             const charName = cfg.alias || target.name;
 
-            // 真实静默时长：始终从上一条真实消息算起（第 1 次沉默后，第 2 次会精确算出 2 分钟）
+            // 真实静默时长：单聊上一条真实消息时刻
             const lastMsgTs = getCharLastInteractionTs(charId);
             const idleLabel = formatIdleElapsedLabel(Date.now() - lastMsgTs);
             const lastMsgClock = formatRealWorldTime(lastMsgTs);
@@ -35047,24 +35104,148 @@ ${fullLyricDigest}
             charLastProactiveCheckMap[charId] = Date.now();
 
             try {
-                const validHist = (chatHistories[charId] || []).filter(m => m.type !== 'typing');
-                const wbResult = evaluateWorldbookForChat(charId, validHist);
-                const memoryInject = buildActiveMemoryPrompt(charId, validHist);
-                const contextLimit = Math.max(1, Math.min(20, parseInt(cfg.contextCount) || 15));
+                const validHist = (chatHistories[charId] || []).filter(m => m && m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白')));
+                const contextLimit = Math.max(1, Math.min(60, parseInt(cfg.contextCount) || 15));
+                const onlineWindow = validHist.slice(-contextLimit);
 
-                const recentDigest = validHist.slice(-contextLimit).map(m => {
+                // 1. 收集单聊、线下剧情、已勾选群聊，统一按真实发送时间戳升序混排
+                const timelineItems = onlineWindow.map((m, idx) => ({
+                    channel: 'online',
+                    channelKey: 'online',
+                    channelLabel: '线上手机单聊',
+                    ts: getMessageTimestamp(m) || Number(m.timestamp) || 0,
+                    seq: idx,
+                    msg: m
+                }));
+
+                let hasStoryBridge = false;
+                const extraScanMsgs = [];
+                if (cfg.bridgeStoryEnabled && window.__DossierStoryBridge?.getRecentStoryItems) {
+                    const storyLimit = Math.max(1, Math.min(100, parseInt(cfg.bridgeStoryCount) || 6));
+                    const storyItems = window.__DossierStoryBridge.getRecentStoryItems(charId, storyLimit, charName, selfName) || [];
+                    if (storyItems.length > 0) {
+                        hasStoryBridge = true;
+                        storyItems.forEach((st, idx) => {
+                            timelineItems.push({
+                                channel: 'story',
+                                channelKey: 'story',
+                                channelLabel: '线下当面剧情',
+                                ts: Number(st.ts) || 0,
+                                seq: 10000 + idx,
+                                item: st
+                            });
+                            extraScanMsgs.push({ role: st.role, type: 'text', text: st.text });
+                        });
+                    }
+                }
+
+                let hasGroupBridge = false;
+                if (cfg.bridgeGroupEnabled && Array.isArray(cfg.bridgeGroupIds) && cfg.bridgeGroupIds.length > 0 && window.__DossierGroupBridge?.getGroupMessagesById) {
+                    const grpLimit = Math.max(1, Math.min(100, parseInt(cfg.bridgeGroupCount) || 10));
+                    cfg.bridgeGroupIds.forEach((gid, gIdx) => {
+                        const gName = window.__DossierGroupBridge.getGroupNameById?.(gid);
+                        const gMsgs = window.__DossierGroupBridge.getGroupMessagesById(gid) || [];
+                        if (!gName || gMsgs.length === 0) return;
+                        gMsgs.slice(-grpLimit).forEach((gm, mIdx) => {
+                            if (!gm || gm.type === 'typing') return;
+                            hasGroupBridge = true;
+                            timelineItems.push({
+                                channel: 'group',
+                                channelKey: `group_${gid}`,
+                                channelLabel: `群聊 · ${gName}`,
+                                groupName: gName,
+                                ts: Number(gm.timestamp) || getMessageTimestamp(gm) || 0,
+                                seq: 20000 + gIdx * 1000 + mIdx,
+                                msg: gm
+                            });
+                            if (gm.text) extraScanMsgs.push({ role: gm.role, type: 'text', text: gm.text });
+                        });
+                    });
+                }
+
+                // 严格按真实发生时间从早到晚排序，杜绝时间先后错乱
+                timelineItems.sort((a, b) => (a.ts - b.ts) || (a.seq - b.seq));
+
+                const scanCombined = [...onlineWindow, ...extraScanMsgs];
+                const wbResult = evaluateWorldbookForChat(charId, scanCombined);
+
+                // 屏蔽旧钩子向 systemPrompt 重复无序塞入群聊与线下剧情，统一走下方时间轴
+                window.__inOnlineTimelineMerge = true;
+                let memoryInject = '';
+                try {
+                    memoryInject = buildActiveMemoryPrompt(charId, scanCombined);
+                } finally {
+                    window.__inOnlineTimelineMerge = false;
+                }
+
+                // 2. 格式化跨室统一时间轴（清晰标注频道切换与每条消息的精确时刻）
+                const formatTimeTag = (ts) => ts ? `[${formatRealWorldTime(ts)}] ` : '[较早时刻] ';
+
+                const formatOnlineLine = (m, ts) => {
                     const who = m.role === 'self' ? selfName : charName;
-                    const msgTs = getMessageTimestamp(m);
-                    const timeTag = msgTs ? `[${formatRealWorldTime(msgTs)}] ` : '';
+                    const tTag = formatTimeTag(ts);
                     const blkTag = m.blockedMark ? '[被拉黑期间发出] ' : '';
-                    if (m.type === 'image') return `${timeTag}${who}：${blkTag}[图片]`;
-                    if (m.type === 'voice') return `${timeTag}${who}：${blkTag}[语音] ${m.text || ''}`;
-                    if (m.type === 'sticker') return `${timeTag}${who}：${blkTag}[表情:${m.desc || ''}]`;
-                    if (m.type === 'transfer') return `${timeTag}${who}：${blkTag}[转账 ${m.amount || ''}]`;
-                    if (m.type === 'location') return `${timeTag}${who}：${blkTag}[定位 ${m.locationName || ''}]`;
-                    if (m.type === 'call') return `${timeTag}${formatCallRecordForContext(m, selfName, charName)}`;
-                    return `${timeTag}${who}：${blkTag}${m.text || ''}`;
-                }).join('\n');
+                    if (m.type === 'image') return `${tTag}${who}：${blkTag}[图片]`;
+                    if (m.type === 'voice') return `${tTag}${who}：${blkTag}[语音] ${m.text || ''}`;
+                    if (m.type === 'sticker') return `${tTag}${who}：${blkTag}[表情:${m.desc || ''}]`;
+                    if (m.type === 'transfer') return `${tTag}${who}：${blkTag}[转账 ${m.amount || ''}${m.note ? ' · ' + m.note : ''}]`;
+                    if (m.type === 'location') return `${tTag}${who}：${blkTag}[定位 ${m.locationName || ''}]`;
+                    if (m.type === 'call') return `${tTag}${formatCallRecordForContext(m, selfName, charName)}`;
+                    if (m.type === 'forum_post') return `${tTag}${who}：${blkTag}[清谈分享] ${m.postSnapshot?.title || (m.postSnapshot?.content || '').slice(0, 60) || m.text || ''}`;
+                    if (m.type === 'chat_forward') return `${tTag}${who}：${blkTag}[转发聊天记录] ${m.forwardSnapshot?.sourceTitle || m.text || ''}`;
+                    if (m.type === 'market_gift') return `${tTag}${who}：${blkTag}[集物礼匣] ${m.giftSnapshot?.itemsText || m.text || ''}`;
+                    const qTag = m.quote ? `[引用：${m.quote}] ` : '';
+                    return `${tTag}${who}：${blkTag}${qTag}${m.text || ''}`;
+                };
+
+                const formatGroupLine = (gm, ts) => {
+                    const tTag = formatTimeTag(ts);
+                    if (gm.type === 'system') return `${tTag}[群动态] ${gm.text || ''}`;
+                    const who = gm.role === 'self' ? selfName : (gm.senderName || '群成员');
+                    if (gm.type === 'redpacket') return `${tTag}${who}：[拼手气红包 ¥${Number(gm.totalAmount || 0).toFixed(2)} · ${gm.note || ''}]`;
+                    if (gm.type === 'image') return `${tTag}${who}：[图片]`;
+                    if (gm.type === 'voice') return `${tTag}${who}：[语音] ${gm.text || ''}`;
+                    if (gm.type === 'sticker') return `${tTag}${who}：[表情:${gm.desc || ''}]`;
+                    if (gm.type === 'location') return `${tTag}${who}：[定位:${gm.locationName || ''}]`;
+                    if (gm.type === 'call') return `${tTag}${who}：[${gm.summaryLabel || '群内通话'}]`;
+                    if (gm.type === 'forum_post') return `${tTag}${who}：[清谈分享] ${gm.postSnapshot?.title || (gm.postSnapshot?.content || '').slice(0, 40) || ''}`;
+                    if (gm.type === 'chat_forward') return `${tTag}${who}：[转发聊天记录] ${gm.forwardSnapshot?.sourceTitle || ''}`;
+                    const qTag = gm.quote ? `[引用：${gm.quote}] ` : '';
+                    return `${tTag}${who}：${qTag}${gm.text || ''}`;
+                };
+
+                const timelineLines = [];
+                let prevChannelKey = '';
+                timelineItems.forEach(entry => {
+                    if ((hasStoryBridge || hasGroupBridge) && entry.channelKey !== prevChannelKey) {
+                        timelineLines.push(`\n---【${entry.channelLabel}】---`);
+                        prevChannelKey = entry.channelKey;
+                    }
+                    if (entry.channel === 'story') {
+                        const who = entry.item.role === 'self' ? selfName : charName;
+                        timelineLines.push(`${formatTimeTag(entry.ts)}${who}：${String(entry.item.text || '').slice(0, 1000)}`);
+                    } else if (entry.channel === 'group') {
+                        timelineLines.push(formatGroupLine(entry.msg, entry.ts));
+                    } else {
+                        timelineLines.push(formatOnlineLine(entry.msg, entry.ts));
+                    }
+                });
+                const recentDigest = timelineLines.join('\n').trim();
+
+                // 精准标出「最新一条跨室动态」相对于「单聊静默」的时间关系
+                const latestEntry = timelineItems.length > 0 ? timelineItems[timelineItems.length - 1] : null;
+                let latestCrossChannelNote = '';
+                if (latestEntry && latestEntry.channel !== 'online' && latestEntry.ts > 0) {
+                    const latestAgo = formatIdleElapsedLabel(Date.now() - latestEntry.ts);
+                    const orderDesc = latestEntry.ts >= lastMsgTs
+                        ? '（发生在单聊最后一条消息之后，是目前最新进展）'
+                        : '（发生在单聊最后一条消息之前）';
+                    latestCrossChannelNote = `\n【最新跨室动态】：位于「${latestEntry.channelLabel}」，时刻 ${formatRealWorldTime(latestEntry.ts)}（距今约 ${latestAgo}）${orderDesc}`;
+                }
+
+                const bridgeRuleBlock = (hasStoryBridge || hasGroupBridge)
+                    ? `\n【跨室时间轴互通准则】：\n- 下方记录已严格按照真实发生的先后时间戳，将「线上手机单聊」${hasStoryBridge ? '、「线下当面剧情」' : ''}${hasGroupBridge ? '、「群聊消息」' : ''}按从早到晚完整混排。\n- 请严格分辨每件事发生的前后顺序：紧承时间轴最末尾刚刚发生的最新进展与情绪来斟酌要不要发消息以及说什么，切勿把早先的旧对话错当成刚刚发生，也切勿忽略刚刚在线下剧情或群里发生的事。\n- 若决定发消息，你是通过【一对一手机单聊】主动发给对方的，请保持手机短消息口吻（用 ||| 分条），严禁写成小说长文，也严禁输出 [时间]、频道标题或角色名前缀。`
+                    : '';
 
                 const proPlan = buildTurnReplyPlan(cfg);
                 const voiceTip = proPlan.wantVoice
@@ -35081,6 +35262,7 @@ ${fullLyricDigest}
                     ? `【特别提醒】：对方目前已经将你拉黑（对方发不了消息，你发出的消息在对方眼里会带感叹号「!」）。你清楚自己正被拉黑，请自行斟酌此刻是保持沉默，还是忍不住再发消息过去。`
                     : '';
 
+                const nowClock = formatRealWorldTime(Date.now());
                 const sysPrompt = `
 ${wbResult.beforeChar ? '【世界书 · 前置法则】:\n' + wbResult.beforeChar + '\n\n' : ''}[你正在扮演角色: ${target.name}]
 【角色深层设定准则】:
@@ -35088,25 +35270,37 @@ ${target.desc || '保持自然语调。'}
 ${wbResult.afterChar ? '\n【世界书 · 设定补充】:\n' + wbResult.afterChar : ''}
 ${memoryInject ? '\n【识海拾遗 · 专属记忆】:\n' + memoryInject : ''}
 【对方（主人）面具】：${selfName}（${activePersona?.desc || '无额外设定'}）
-【当前现实时间】：${formatRealWorldTime(Date.now())}
-【上一条消息发送时刻】：${lastMsgClock}
-【距离上次聊天已经过去了】：${idleLabel}
-${blockedNote}
+【当前现实时间】：${nowClock}
+【线上单聊上一条消息时刻】：${onlineWindow.length > 0 ? lastMsgClock : '尚未开始单聊'}
+【线上单聊已静默时长】：${idleLabel}${latestCrossChannelNote}
+${blockedNote}${bridgeRuleBlock}
 
 【自主寻访决策任务】：
-结合上一条消息的发送时间以及已经流逝的静默时长，完全遵从你的人格、此刻心情与你们的关系，考虑「现在要不要主动给对方发消息」：
+结合下方按真实时间先后排列的全部近期互动记录与已经流逝的时长，完全遵从你的人格、此刻心情与你们的关系，考虑「现在要不要在手机单聊里主动给对方发消息」：
 1. 如果你决定此刻【不打扰、不发消息】，请严格只回复：[SILENT]
 2. 如果你决定【主动找对方聊天】，请直接自然拆分发出 ${minBurst} 到 ${maxBurst} 条简短消息（每条之间严格用 ||| 分隔），不要解释你的思考过程，也不要在消息里输出 [时间] 前缀。${voiceTip}${stickerTip}
 `.trim();
 
                 const userPrompt = recentDigest
-                    ? `【最近的聊天记录（含真实发送时刻）】:\n${recentDigest}\n\n现在已是 ${formatRealWorldTime(Date.now())}，距上一条消息已过去 ${idleLabel}，请决定此刻沉默还是主动发消息。`
+                    ? `【按真实发生时间从早到晚排列的近期记录】:\n${recentDigest}\n\n现在已是 ${nowClock}（距线上单聊上一条消息已过去 ${idleLabel}），请严格依照上述时间先后顺序，决定此刻保持沉默还是在手机单聊中主动发消息。`
                     : `你们尚未开始新对话，距设定计时已过去 ${idleLabel}，请决定此刻沉默还是主动向对方打招呼。`;
 
-                const rawReply = await callLlmSimpleForVoice(chosenModel, [
+                const proactiveMessages = [
                     { role: 'system', content: sysPrompt },
                     { role: 'user', content: userPrompt }
-                ], 1024);
+                ];
+                if (typeof applyWorldbookDepthInjections === 'function' && wbResult.depthInjections && wbResult.depthInjections.length > 0) {
+                    applyWorldbookDepthInjections(proactiveMessages, wbResult.depthInjections);
+                }
+
+                // 标记后台主动寻访的目标角色 ID，使 DossierBus（如连理空间等插件）能精准命中对应角色
+                window.__proactiveTargetCharId = charId;
+                let rawReply = '';
+                try {
+                    rawReply = await callLlmSimpleForVoice(chosenModel, proactiveMessages, 1024);
+                } finally {
+                    window.__proactiveTargetCharId = null;
+                }
 
                 const cleaned = String(rawReply || '').trim();
                 if (!cleaned || /^\[SILENT\]/i.test(cleaned)) {
@@ -37536,9 +37730,11 @@ ${blockedNote}
                 stream.appendChild(row);
             });
 
-            if (options && options.preserveScroll) {
+            if (options && options.anchorBottom) {
                 const delta = stream.scrollHeight - prevScrollHeight;
                 stream.scrollTop = Math.max(0, prevScrollTop + delta);
+            } else if (options && options.preserveScroll) {
+                stream.scrollTop = prevScrollTop;
             } else {
                 stream.scrollTop = stream.scrollHeight;
             }
@@ -37649,11 +37845,16 @@ ${blockedNote}
             }
             if (!confirm(`确认彻底销毁所勾选的 ${selectedMsgIds.size} 条消息？`)) return;
 
+            const idsToDelete = new Set(selectedMsgIds);
             const list = chatHistories[currentChatCharId] || [];
-            const removed = list.filter(m => selectedMsgIds.has(m.id));
-            chatHistories[currentChatCharId] = list.filter(m => !selectedMsgIds.has(m.id));
+            const removed = list.filter(m => idsToDelete.has(m.id));
+            chatHistories[currentChatCharId] = list.filter(m => !idsToDelete.has(m.id));
             await cleanupMessageDbAssets(removed);
             saveChatToStorage();
+
+            idsToDelete.forEach(id => {
+                document.getElementById(`chat-row-${id}`)?.remove();
+            });
             exitBatchSelectMode();
         };
 
@@ -39385,7 +39586,7 @@ ${blockedNote}
             const total = (groupHistories[currentGroupId] || []).length;
             if (groupVisibleCount >= total) return;
             groupVisibleCount = Math.min(total, groupVisibleCount + GRP_PAGE_SIZE);
-            renderGroupStream({ preserveScroll: true });
+            renderGroupStream({ preserveScroll: true, anchorBottom: true });
         };
 
         window.renderGroupStream = function(options = {}) {
@@ -39572,9 +39773,11 @@ ${blockedNote}
                 stream.appendChild(row);
             });
 
-            if (options && options.preserveScroll) {
+            if (options && options.anchorBottom) {
                 const delta = stream.scrollHeight - prevScrollHeight;
                 stream.scrollTop = Math.max(0, prevScrollTop + delta);
+            } else if (options && options.preserveScroll) {
+                stream.scrollTop = prevScrollTop;
             } else {
                 stream.scrollTop = stream.scrollHeight;
             }
@@ -39789,39 +39992,76 @@ ${blockedNote}
         window.enterGroupBatchMode = function() {
             const firstId = grpLongPressMsgId;
             dismissGroupActionBubble();
+
+            const stream = document.getElementById('group-message-stream');
+            const anchor = typeof captureStreamVisualAnchor === 'function'
+                ? captureStreamVisualAnchor(stream, firstId ? `grp-row-${firstId}` : null)
+                : null;
+
             isGrpBatchMode = true;
             grpSelectedIds.clear();
             if (firstId) grpSelectedIds.add(firstId);
             document.getElementById('view-group-chamber')?.classList.add('batch-mode');
             document.getElementById('grp-batch-bar')?.classList.add('active');
             document.getElementById('grp-batch-count').innerText = `已选 ${grpSelectedIds.size} 项`;
-            renderGroupStream({ preserveScroll: true });
+
+            if (stream) {
+                stream.querySelectorAll('.chat-bubble-row').forEach(row => {
+                    row.classList.add('selectable');
+                    const cb = row.querySelector('.msg-select-checkbox');
+                    if (cb) {
+                        const rowMsgId = row.id.replace(/^grp-row-/, '');
+                        cb.classList.toggle('checked', grpSelectedIds.has(rowMsgId));
+                    }
+                });
+            }
+            if (typeof restoreStreamVisualAnchor === 'function') restoreStreamVisualAnchor(stream, anchor);
         };
 
         window.exitGroupBatchMode = function() {
+            const stream = document.getElementById('group-message-stream');
+            const anchor = typeof captureStreamVisualAnchor === 'function'
+                ? captureStreamVisualAnchor(stream)
+                : null;
+
             isGrpBatchMode = false;
             grpSelectedIds.clear();
             document.getElementById('view-group-chamber')?.classList.remove('batch-mode');
             document.getElementById('grp-batch-bar')?.classList.remove('active');
-            if (currentGroupId) renderGroupStream({ preserveScroll: true });
+
+            if (stream) {
+                stream.querySelectorAll('.chat-bubble-row').forEach(row => {
+                    row.classList.remove('selectable');
+                    const cb = row.querySelector('.msg-select-checkbox');
+                    if (cb) cb.classList.remove('checked');
+                });
+            }
+            if (typeof restoreStreamVisualAnchor === 'function') restoreStreamVisualAnchor(stream, anchor);
         };
 
         window.toggleSelectGroupMessage = function(msgId, e) {
             if (e) e.stopPropagation();
             if (grpSelectedIds.has(msgId)) grpSelectedIds.delete(msgId);
             else grpSelectedIds.add(msgId);
+            const row = document.getElementById(`grp-row-${msgId}`);
+            const cb = row ? row.querySelector('.msg-select-checkbox') : null;
+            if (cb) cb.classList.toggle('checked', grpSelectedIds.has(msgId));
             document.getElementById('grp-batch-count').innerText = `已选 ${grpSelectedIds.size} 项`;
-            renderGroupStream({ preserveScroll: true });
         };
 
         window.executeGroupBatchDelete = async function() {
             if (grpSelectedIds.size === 0) return alert('请先勾选要销毁的消息');
             if (!confirm(`确认销毁选中的 ${grpSelectedIds.size} 条群消息？`)) return;
+            const idsToDelete = new Set(grpSelectedIds);
             const list = groupHistories[currentGroupId] || [];
-            const removed = list.filter(m => grpSelectedIds.has(m.id));
-            groupHistories[currentGroupId] = list.filter(m => !grpSelectedIds.has(m.id));
+            const removed = list.filter(m => idsToDelete.has(m.id));
+            groupHistories[currentGroupId] = list.filter(m => !idsToDelete.has(m.id));
             await cleanupGroupMessagesAssets(removed);
             await saveGroupsToStorage();
+
+            idsToDelete.forEach(id => {
+                document.getElementById(`grp-row-${id}`)?.remove();
+            });
             exitGroupBatchMode();
         };
         window.triggerGroupForwardMessage = function() {
@@ -58735,7 +58975,7 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                                 const extras = [];
                                 promptHooks.forEach(fn => {
                                     try {
-                                        const chunk = fn({ targetCharId: currentChatCharId, isGroup, sysText, payload });
+                                        const chunk = fn({ targetCharId: window.__proactiveTargetCharId || currentChatCharId, isGroup, sysText, payload });
                                         if (typeof chunk === 'string' && chunk.trim()) extras.push(chunk.trim());
                                     } catch (e) {}
                                 });
