@@ -17947,10 +17947,10 @@
 
                 <!-- ③-2 上下文记忆条数 -->
                 <div class="editor-field" style="margin-top:4px;">
-                    <label class="editor-label">CONTEXT MEMORY / 上下文记忆条数 (每次对话携带的历史条数)</label>
+                    <label class="editor-label">CONTEXT MEMORY / 上下文记忆条数 (不设上限，填 0 读全部)</label>
                     <div class="cfg-range-group">
                         <span style="font-family:var(--font-typewriter); font-size:9px; color:var(--ink-muted);">读取最近</span>
-                        <input type="number" class="cfg-num-input" id="cfg-context-count" min="1" max="500" value="15" style="width:74px;">
+                        <input type="number" class="cfg-num-input" id="cfg-context-count" min="0" value="15" style="width:82px;">
                         <span style="font-family:var(--font-typewriter); font-size:9px; color:var(--ink-muted);">条对话记录</span>
                     </div>
                 </div>
@@ -18120,8 +18120,8 @@
                     <div class="bridge-config-box" id="cfg-bridge-grp-box">
                         <div class="cfg-range-group">
                             <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">每个群读取最近</span>
-                            <input type="number" class="cfg-num-input" id="cfg-bridge-grp-count" min="1" max="100" value="10" style="width:66px;">
-                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">条消息</span>
+                            <input type="number" class="cfg-num-input" id="cfg-bridge-grp-count" min="0" value="10" style="width:74px;">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">条消息（0=全部）</span>
                         </div>
                         <button type="button" class="bridge-fold-trigger" onclick="toggleBridgeFoldPanel('cfg-bridge-grp-fold', 'cfg-bridge-grp-arrow')">
                             <span id="cfg-bridge-grp-summary">勾选要读取的群聊（已选 0 个）</span>
@@ -18143,8 +18143,8 @@
                     <div class="bridge-config-box" id="cfg-bridge-story-box">
                         <div class="cfg-range-group">
                             <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">读取最近</span>
-                            <input type="number" class="cfg-num-input" id="cfg-bridge-story-count" min="1" max="100" value="6" style="width:68px;">
-                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">楼线下剧情</span>
+                            <input type="number" class="cfg-num-input" id="cfg-bridge-story-count" min="0" value="6" style="width:74px;">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">楼线下剧情（0=全部）</span>
                         </div>
                     </div>
                 </div>
@@ -19418,10 +19418,10 @@
                 </div>
 
                 <div class="editor-field">
-                    <label class="editor-label">CONTEXT MEMORY / 群聊上下文记忆条数</label>
+                    <label class="editor-label">CONTEXT MEMORY / 群聊上下文记忆条数（不设上限，填 0 读全部）</label>
                     <div class="cfg-range-group">
                         <span style="font-family:var(--font-typewriter); font-size:9px; color:var(--ink-muted);">读取最近</span>
-                        <input type="number" class="cfg-num-input" id="grp-cfg-context-count" min="5" max="200" value="25" style="width:74px;">
+                        <input type="number" class="cfg-num-input" id="grp-cfg-context-count" min="0" value="25" style="width:82px;">
                         <span style="font-family:var(--font-typewriter); font-size:9px; color:var(--ink-muted);">条群内记录</span>
                     </div>
                 </div>
@@ -19465,8 +19465,8 @@
                     <div class="bridge-config-box" id="grp-bridge-single-box">
                         <div class="cfg-range-group">
                             <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">每位角色读取最近</span>
-                            <input type="number" class="cfg-num-input" id="grp-bridge-single-count" min="1" max="100" value="10" style="width:66px;">
-                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">条单聊</span>
+                            <input type="number" class="cfg-num-input" id="grp-bridge-single-count" min="0" value="10" style="width:74px;">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">条单聊（0=全部）</span>
                         </div>
                         <button type="button" class="bridge-fold-trigger" onclick="toggleBridgeFoldPanel('grp-bridge-single-fold', 'grp-bridge-single-arrow')">
                             <span id="grp-bridge-single-summary">勾选要读取单聊的角色（已选 0 位）</span>
@@ -20051,10 +20051,10 @@
                 </div>
 
                 <div class="editor-field" style="margin-top:6px; padding-top:8px; border-top:1px dashed rgba(0,0,0,0.08);">
-                    <label class="editor-label">CONTEXT FLOORS / 上下文读取楼层数</label>
+                    <label class="editor-label">CONTEXT FLOORS / 上下文读取楼层数（不设上限，填 0 读全部）</label>
                     <div class="cfg-range-group">
                         <span style="font-family:var(--font-typewriter); font-size:9px; color:var(--ink-muted);">携带最近</span>
-                        <input type="number" class="cfg-num-input" id="story-cfg-ctx-count" min="2" max="100" value="16" style="width:72px;">
+                        <input type="number" class="cfg-num-input" id="story-cfg-ctx-count" min="0" value="16" style="width:82px;">
                         <span style="font-family:var(--font-typewriter); font-size:9px; color:var(--ink-muted);">楼剧情记录</span>
                     </div>
                 </div>
@@ -20080,8 +20080,8 @@
                     <div class="bridge-config-box" id="story-sync-online-box">
                         <div class="cfg-range-group">
                             <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">读取最近</span>
-                            <input type="number" class="cfg-num-input" id="story-cfg-sync-online-count" min="1" max="200" value="10" style="width:68px;">
-                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">条线上单聊消息</span>
+                            <input type="number" class="cfg-num-input" id="story-cfg-sync-online-count" min="0" value="10" style="width:74px;">
+                            <span style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);">条线上单聊（0=全部）</span>
                         </div>
                     </div>
                 </div>
@@ -24697,6 +24697,18 @@
             return `${y}年${m}月${day}日 ${hh}:${mm}:${ss} ${weekdays[d.getDay()]}`;
         }
 
+        function parseUnlimitedCount(rawVal, fallback = 15) {
+            if (rawVal === 0 || String(rawVal ?? '').trim() === '0') return 0;
+            const n = parseInt(rawVal, 10);
+            return (Number.isFinite(n) && n > 0) ? n : fallback;
+        }
+
+        function sliceByUnlimitedCount(list, rawCount, fallback = 15) {
+            const arr = Array.isArray(list) ? list : [];
+            const cnt = parseUnlimitedCount(rawCount, fallback);
+            return cnt === 0 ? arr : arr.slice(-cnt);
+        }
+
         function getMessageTimestamp(msg) {
             if (msg && Number.isFinite(Number(msg.timestamp))) {
                 return Number(msg.timestamp);
@@ -25238,7 +25250,7 @@
                 : '';
 
             const isBlockedNow = Boolean(cfg.isBlocked);
-            const hasBlockedHistory = (chatHistories[targetCharId] || []).slice(-(Math.max(1, parseInt(cfg.contextCount) || 15))).some(m => m && m.blockedMark);
+            const hasBlockedHistory = sliceByUnlimitedCount(chatHistories[targetCharId] || [], cfg.contextCount, 15).some(m => m && m.blockedMark);
             const blockedGuidance = isBlockedNow
                 ? `\n【重要状态感知 · 你已被对方拉黑】:\n- 对方目前已经将你拉黑：对方无法给你发消息，你此刻发出的一切消息在对方界面上都会带有醒目的红色感叹号「!」拒收标记，但你依然可以继续发送消息尝试联系对方。\n- 你明确知道自己被对方拉黑了，请严格贴合你的性格与你们的关系作出真实反应，切勿假装不知道被拉黑。\n- 严禁在回复内容中输出任何系统提示、方括号标签或“带叹号”“被拉黑期间”等元信息前缀，只输出角色自然说出的话。`
                 : (hasBlockedHistory
@@ -25280,10 +25292,9 @@ ${stickerGuidance}
 `.trim();
 
             const messagesPayload = [{ role: 'system', content: systemPrompt }];
-            const contextLimit = Math.max(1, parseInt(cfg.contextCount) || 15);
-            const historyWindow = (chatHistories[targetCharId] || [])
-                .filter(m => m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白')))
-                .slice(-contextLimit);
+            const cleanOnlineHistory = (chatHistories[targetCharId] || [])
+                .filter(m => m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白')));
+            const historyWindow = sliceByUnlimitedCount(cleanOnlineHistory, cfg.contextCount, 15);
 
             const selfLabel = activePersona ? activePersona.name : '用户';
             const charLabel = target.chatConfig?.alias || target.name;
@@ -25298,7 +25309,7 @@ ${stickerGuidance}
 
             let hasStoryBridgeItems = false;
             if (cfg.bridgeStoryEnabled && window.__DossierStoryBridge?.getRecentStoryItems) {
-                const storyLimit = Math.max(1, Math.min(100, parseInt(cfg.bridgeStoryCount) || 6));
+                const storyLimit = parseUnlimitedCount(cfg.bridgeStoryCount, 6);
                 const storyItems = window.__DossierStoryBridge.getRecentStoryItems(targetCharId, storyLimit, charLabel, selfLabel);
                 if (storyItems.length > 0) {
                     hasStoryBridgeItems = true;
@@ -25315,12 +25326,11 @@ ${stickerGuidance}
 
             let hasGroupBridgeItems = false;
             if (cfg.bridgeGroupEnabled && Array.isArray(cfg.bridgeGroupIds) && cfg.bridgeGroupIds.length > 0 && window.__DossierGroupBridge?.getGroupMessagesById) {
-                const grpLimit = Math.max(1, Math.min(100, parseInt(cfg.bridgeGroupCount) || 10));
                 cfg.bridgeGroupIds.forEach((gid, gIdx) => {
                     const gName = window.__DossierGroupBridge.getGroupNameById?.(gid);
                     const gMsgs = window.__DossierGroupBridge.getGroupMessagesById(gid) || [];
                     if (!gName || gMsgs.length === 0) return;
-                    gMsgs.slice(-grpLimit).forEach((gm, mIdx) => {
+                    sliceByUnlimitedCount(gMsgs, cfg.bridgeGroupCount, 10).forEach((gm, mIdx) => {
                         if (!gm || gm.type === 'typing') return;
                         hasGroupBridgeItems = true;
                         timelineItems.push({
@@ -25698,7 +25708,7 @@ ${stickerGuidance}
             document.getElementById('cfg-char-model').value = target.chatConfig.model || '';
             document.getElementById('cfg-burst-min').value = target.chatConfig.minBurst || 1;
             document.getElementById('cfg-burst-max').value = target.chatConfig.maxBurst || 3;
-            document.getElementById('cfg-context-count').value = target.chatConfig.contextCount || 15;
+            document.getElementById('cfg-context-count').value = parseUnlimitedCount(target.chatConfig.contextCount, 15);
             document.getElementById('cfg-voice-freq').value = target.chatConfig.voiceFreq || 'medium';
             document.getElementById('cfg-sticker-freq').value = target.chatConfig.stickerFreq || 'low';
             document.getElementById('cfg-char-voiceid').value = target.chatConfig.voiceId || '';
@@ -25764,8 +25774,7 @@ ${stickerGuidance}
             const aliasVal = document.getElementById('cfg-char-alias').value.trim();
             const minBurst = parseInt(document.getElementById('cfg-burst-min').value) || 1;
             const maxBurst = parseInt(document.getElementById('cfg-burst-max').value) || 3;
-            const rawContext = parseInt(document.getElementById('cfg-context-count').value) || 15;
-            const contextCount = Math.max(1, Math.min(500, rawContext));
+            const contextCount = parseUnlimitedCount(document.getElementById('cfg-context-count')?.value, 15);
 
             target.chatConfig = {
                 ...(target.chatConfig || {}),
@@ -31014,10 +31023,11 @@ ${stickerGuidance}
             const activePersona = getEffectivePersonaForChar(target.id);
             const selfName = activePersona?.name || '用户';
             const charName = cfg.alias || target.name;
-            const contextLimit = Math.max(1, parseInt(cfg.contextCount) || 15);
-            const historyWindow = (chatHistories[target.id] || [])
-                .filter(m => m.type !== 'typing')
-                .slice(-contextLimit);
+            const historyWindow = sliceByUnlimitedCount(
+                (chatHistories[target.id] || []).filter(m => m.type !== 'typing'),
+                cfg.contextCount,
+                15
+            );
 
             // 把文字历史与当前通话字幕合并，使通话中聊到关键词也能实时触发世界书与词引记忆
             const scanCombined = [
@@ -35181,8 +35191,7 @@ ${fullLyricDigest}
 
             try {
                 const validHist = (chatHistories[charId] || []).filter(m => m && m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白')));
-                const contextLimit = Math.max(1, Math.min(60, parseInt(cfg.contextCount) || 15));
-                const onlineWindow = validHist.slice(-contextLimit);
+                const onlineWindow = sliceByUnlimitedCount(validHist, cfg.contextCount, 15);
 
                 // 1. 收集单聊、线下剧情、已勾选群聊，统一按真实发送时间戳升序混排
                 const timelineItems = onlineWindow.map((m, idx) => ({
@@ -35197,7 +35206,7 @@ ${fullLyricDigest}
                 let hasStoryBridge = false;
                 const extraScanMsgs = [];
                 if (cfg.bridgeStoryEnabled && window.__DossierStoryBridge?.getRecentStoryItems) {
-                    const storyLimit = Math.max(1, Math.min(100, parseInt(cfg.bridgeStoryCount) || 6));
+                    const storyLimit = parseUnlimitedCount(cfg.bridgeStoryCount, 6);
                     const storyItems = window.__DossierStoryBridge.getRecentStoryItems(charId, storyLimit, charName, selfName) || [];
                     if (storyItems.length > 0) {
                         hasStoryBridge = true;
@@ -35217,12 +35226,11 @@ ${fullLyricDigest}
 
                 let hasGroupBridge = false;
                 if (cfg.bridgeGroupEnabled && Array.isArray(cfg.bridgeGroupIds) && cfg.bridgeGroupIds.length > 0 && window.__DossierGroupBridge?.getGroupMessagesById) {
-                    const grpLimit = Math.max(1, Math.min(100, parseInt(cfg.bridgeGroupCount) || 10));
                     cfg.bridgeGroupIds.forEach((gid, gIdx) => {
                         const gName = window.__DossierGroupBridge.getGroupNameById?.(gid);
                         const gMsgs = window.__DossierGroupBridge.getGroupMessagesById(gid) || [];
                         if (!gName || gMsgs.length === 0) return;
-                        gMsgs.slice(-grpLimit).forEach((gm, mIdx) => {
+                        sliceByUnlimitedCount(gMsgs, cfg.bridgeGroupCount, 10).forEach((gm, mIdx) => {
                             if (!gm || gm.type === 'typing') return;
                             hasGroupBridge = true;
                             timelineItems.push({
@@ -36004,9 +36012,6 @@ ${blockedNote}${bridgeRuleBlock}
             const urlInput = document.getElementById('cfg-chat-bg-url');
             if (urlInput) urlInput.value = '';
             updateChatWallpaperPreview('');
-            if (currentChatCharId) {
-                await DossierDB.delete(`char_chatbg_${currentChatCharId}`);
-            }
         };
 
         const _origUpdateCharVideoMediaPreview = updateCharVideoMediaPreview;
@@ -36045,9 +36050,6 @@ ${blockedNote}${bridgeRuleBlock}
             const urlInput = document.getElementById('cfg-video-media-url');
             if (urlInput) urlInput.value = '';
             updateCharVideoMediaPreview('');
-            if (currentChatCharId) {
-                await DossierDB.delete(`char_videomedia_${currentChatCharId}`);
-            }
         };
 
         saveCurrentChatSettings = async function() {
@@ -36057,8 +36059,7 @@ ${blockedNote}${bridgeRuleBlock}
             const aliasVal = document.getElementById('cfg-char-alias').value.trim();
             const minBurst = parseInt(document.getElementById('cfg-burst-min').value) || 1;
             const maxBurst = parseInt(document.getElementById('cfg-burst-max').value) || 3;
-            const rawContext = parseInt(document.getElementById('cfg-context-count').value) || 15;
-            const contextCount = Math.max(1, Math.min(500, rawContext));
+            const contextCount = parseUnlimitedCount(document.getElementById('cfg-context-count')?.value, 15);
 
             const rawWp = (document.getElementById('cfg-chat-bg-url')?.value || '').trim();
             const finalWp = rawWp === LOCAL_MEDIA_TOKEN ? pendingMediaValues.chatBg : rawWp;
@@ -41001,7 +41002,7 @@ ${blockedNote}${bridgeRuleBlock}
             setGroupSpeakerModeUI(grp.speakerMode === 'random' ? 'random' : 'ai');
             document.getElementById('grp-cfg-min-speakers').value = grp.minSpeakers || 1;
             document.getElementById('grp-cfg-max-speakers').value = grp.maxSpeakers || 3;
-            document.getElementById('grp-cfg-context-count').value = grp.contextCount || 25;
+            document.getElementById('grp-cfg-context-count').value = parseUnlimitedCount(grp.contextCount, 25);
             document.getElementById('grp-cfg-notice').value = grp.notice || '';
             const grpTimeSw = document.getElementById('grp-cfg-time-awareness');
             const grpTimeTip = document.getElementById('grp-time-awareness-tip');
@@ -41296,10 +41297,6 @@ ${blockedNote}${bridgeRuleBlock}
             pendingGroupWallpaperData = '';
             const inp = document.getElementById('grp-cfg-bg-url');
             if (inp) inp.value = '';
-            if (currentGroupId) {
-                grpPersistedAssets.delete(`grp_bg_${currentGroupId}`);
-                await DossierDB.delete(`grp_bg_${currentGroupId}`);
-            }
         };
 
         window.saveCurrentGroupSettings = async function() {
@@ -41314,7 +41311,7 @@ ${blockedNote}${bridgeRuleBlock}
             grp.speakerMode = document.getElementById('grp-mode-random')?.classList.contains('active') ? 'random' : 'ai';
             grp.minSpeakers = minS;
             grp.maxSpeakers = maxS;
-            grp.contextCount = Math.max(5, Math.min(200, parseInt(document.getElementById('grp-cfg-context-count')?.value) || 25));
+            grp.contextCount = parseUnlimitedCount(document.getElementById('grp-cfg-context-count')?.value, 25);
             grp.notice = (document.getElementById('grp-cfg-notice')?.value || '').trim();
             grp.timeAwareness = Boolean(document.getElementById('grp-cfg-time-awareness')?.classList.contains('active'));
 
@@ -41666,12 +41663,15 @@ ${blockedNote}${bridgeRuleBlock}
             const selectedIds = Array.isArray(grp.bridgeSingleCharIds) ? grp.bridgeSingleCharIds : [];
             if (selectedIds.length === 0) return '';
 
-            const limit = Math.max(1, Math.min(100, parseInt(grp.bridgeSingleCount) || 10));
             const blocks = [];
 
             selectedIds.forEach(cid => {
                 if (!(grp.memberIds || []).includes(cid)) return;
-                const hist = (chatHistories[cid] || []).filter(m => m && m.type !== 'typing').slice(-limit);
+                const hist = sliceByUnlimitedCount(
+                    (chatHistories[cid] || []).filter(m => m && m.type !== 'typing'),
+                    grp.bridgeSingleCount,
+                    10
+                );
                 if (hist.length === 0) return;
                 const cName = getCharDisplayName(cid);
                 const lines = hist.map(m => {
@@ -41731,7 +41731,8 @@ ${blockedNote}${bridgeRuleBlock}
                 : eligibleIds;
 
             // 扩大扫描至整个群聊上下文窗口（至少 25 条），兼容往期回合与群员发出的未领完红包
-            const rpScanWindow = Math.max(25, parseInt(grp.contextCount) || 25);
+            const parsedGrpCtx = parseUnlimitedCount(grp.contextCount, 25);
+            const rpScanWindow = parsedGrpCtx === 0 ? Math.max(25, validHistory.length) : Math.max(25, parsedGrpCtx);
             const recentOpenRps = [...validHistory]
                 .reverse()
                 .slice(0, rpScanWindow)
@@ -41884,12 +41885,13 @@ ${blockedNote}${bridgeRuleBlock}
             const wbResult = evaluateWorldbookForGroupMembers(activeCandidateIds, validHistory);
             const bridgedSingleTimeline = [];
             if (grp.bridgeSingleEnabled && Array.isArray(grp.bridgeSingleCharIds) && grp.bridgeSingleCharIds.length > 0) {
-                const sLimit = Math.max(1, Math.min(100, parseInt(grp.bridgeSingleCount) || 10));
                 grp.bridgeSingleCharIds.forEach((cid, cIdx) => {
                     if (!(grp.memberIds || []).includes(cid)) return;
-                    const sHist = (chatHistories[cid] || [])
-                        .filter(m => m && m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白')))
-                        .slice(-sLimit);
+                    const sHist = sliceByUnlimitedCount(
+                        (chatHistories[cid] || []).filter(m => m && m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白'))),
+                        grp.bridgeSingleCount,
+                        10
+                    );
                     if (sHist.length === 0) return;
                     const cName = getCharDisplayName(cid);
                     sHist.forEach((sm, mIdx) => {
@@ -41980,10 +41982,11 @@ ${voiceRuleLine}${stickerRuleLine}
    - 私下定位：角色称谓:::[DM_LOCATION:地点名称|距离或说明]${ownerAuthorityBlock}
 `.trim();
 
-            const ctxLimit = Math.max(5, parseInt(grp.contextCount) || 25);
-            const histWindow = (groupHistories[targetGid] || [])
-                .filter(m => m && m.type !== 'typing')
-                .slice(-ctxLimit);
+            const histWindow = sliceByUnlimitedCount(
+                (groupHistories[targetGid] || []).filter(m => m && m.type !== 'typing'),
+                grp.contextCount,
+                25
+            );
 
             const isGrpTimeAware = Boolean(grp.timeAwareness);
             const messagesPayload = [{ role: 'system', content: systemPrompt }];
@@ -42681,7 +42684,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 const grp = getCurrentGroup();
                 if (!grp) return;
                 grp.bridgeSingleEnabled = Boolean(enabled);
-                grp.bridgeSingleCount = Math.max(1, Math.min(100, parseInt(count) || 10));
+                grp.bridgeSingleCount = parseUnlimitedCount(count, 10);
                 grp.bridgeSingleCharIds = Array.isArray(charIds) ? [...charIds] : [];
             },
             appendMessageToGroup(gid, msgObj) {
@@ -43040,7 +43043,7 @@ ${voiceRuleLine}${stickerRuleLine}
             const arrow = document.getElementById('cfg-bridge-grp-arrow');
 
             if (sw) sw.classList.toggle('active', Boolean(cfg.bridgeGroupEnabled));
-            if (cnt) cnt.value = Math.max(1, Math.min(100, parseInt(cfg.bridgeGroupCount) || 10));
+            if (cnt) cnt.value = parseUnlimitedCount(cfg.bridgeGroupCount, 10);
             singleSelectedBridgeGroupIds = Array.isArray(cfg.bridgeGroupIds) ? [...cfg.bridgeGroupIds] : [];
 
             if (fold) fold.classList.remove('open');
@@ -43053,7 +43056,7 @@ ${voiceRuleLine}${stickerRuleLine}
         saveCurrentChatSettings = async function() {
             const target = characterList.find(c => c.id === currentChatCharId);
             const enabled = Boolean(document.getElementById('cfg-bridge-grp-switch')?.classList.contains('active'));
-            const count = Math.max(1, Math.min(100, parseInt(document.getElementById('cfg-bridge-grp-count')?.value) || 10));
+            const count = parseUnlimitedCount(document.getElementById('cfg-bridge-grp-count')?.value, 10);
             const selectedIds = [...singleSelectedBridgeGroupIds];
 
             await _origSaveChatCfg();
@@ -43079,7 +43082,6 @@ ${voiceRuleLine}${stickerRuleLine}
                 return baseMem;
             }
 
-            const limit = Math.max(1, Math.min(100, parseInt(cfg.bridgeGroupCount) || 10));
             const activeP = getEffectivePersonaForChar(charId);
             const selfName = activeP ? activeP.name : '用户';
             const blocks = [];
@@ -43089,7 +43091,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 const gMsgs = window.__DossierGroupBridge?.getGroupMessagesById?.(gid) || [];
                 if (!gName || gMsgs.length === 0) return;
 
-                const lines = gMsgs.slice(-limit).map(m => {
+                const lines = sliceByUnlimitedCount(gMsgs, cfg.bridgeGroupCount, 10).map(m => {
                     if (m.type === 'system') return `  [群动态] ${m.text || ''}`;
                     const who = m.role === 'self' ? selfName : (m.senderName || '群成员');
                     if (m.type === 'redpacket') return `  ${who}：[拼手气红包 ¥${Number(m.totalAmount || 0).toFixed(2)} · ${m.note || ''}]`;
@@ -43181,7 +43183,7 @@ ${voiceRuleLine}${stickerRuleLine}
             const arrow = document.getElementById('grp-bridge-single-arrow');
 
             if (sw) sw.classList.toggle('active', Boolean(grp.bridgeSingleEnabled));
-            if (cnt) cnt.value = Math.max(1, Math.min(100, parseInt(grp.bridgeSingleCount) || 10));
+            if (cnt) cnt.value = parseUnlimitedCount(grp.bridgeSingleCount, 10);
             groupSelectedBridgeCharIds = Array.isArray(grp.bridgeSingleCharIds) ? [...grp.bridgeSingleCharIds] : [];
 
             if (fold) fold.classList.remove('open');
@@ -43193,7 +43195,7 @@ ${voiceRuleLine}${stickerRuleLine}
         const _origSaveGroupCfg = saveCurrentGroupSettings;
         saveCurrentGroupSettings = async function() {
             const enabled = Boolean(document.getElementById('grp-bridge-single-switch')?.classList.contains('active'));
-            const count = Math.max(1, Math.min(100, parseInt(document.getElementById('grp-bridge-single-count')?.value) || 10));
+            const count = parseUnlimitedCount(document.getElementById('grp-bridge-single-count')?.value, 10);
             window.__DossierGroupBridge?.updateCurrentGroupBridge?.(enabled, count, groupSelectedBridgeCharIds);
             return _origSaveGroupCfg();
         };
@@ -43213,8 +43215,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 const activePersona = getEffectivePersonaForChar(null);
                 const selfName = activePersona?.name || '用户';
                 const charName = cfg.alias || target.name;
-                const ctxLimit = Math.max(5, parseInt(grp?.contextCount) || 20);
-                const historyWindow = grpMsgs.slice(-ctxLimit);
+                const historyWindow = sliceByUnlimitedCount(grpMsgs, grp?.contextCount, 20);
 
                 const scanCombined = [
                     ...historyWindow,
@@ -44955,7 +44956,7 @@ ${snap.visibleText}
                 const bStorySw = document.getElementById('cfg-bridge-story-switch');
                 const bStoryCnt = document.getElementById('cfg-bridge-story-count');
                 if (bStorySw) bStorySw.classList.toggle('active', Boolean(cfg.bridgeStoryEnabled));
-                if (bStoryCnt) bStoryCnt.value = Math.max(1, Math.min(100, parseInt(cfg.bridgeStoryCount) || 6));
+                if (bStoryCnt) bStoryCnt.value = parseUnlimitedCount(cfg.bridgeStoryCount, 6);
                 refreshSingleBridgeStoryUI();
             };
             triggerChatSettings.__withFrost = true;
@@ -44968,7 +44969,7 @@ ${snap.visibleText}
                 const b = Math.max(0, Math.min(24, parseFloat(document.getElementById('cfg-chat-bg-blur')?.value) || 0));
                 const op = Math.max(0, Math.min(85, parseFloat(document.getElementById('cfg-chat-bg-opacity')?.value) || 0));
                 const storyBridgeOn = Boolean(document.getElementById('cfg-bridge-story-switch')?.classList.contains('active'));
-                const storyBridgeCnt = Math.max(1, Math.min(100, parseInt(document.getElementById('cfg-bridge-story-count')?.value) || 6));
+                const storyBridgeCnt = parseUnlimitedCount(document.getElementById('cfg-bridge-story-count')?.value, 6);
 
                 await _prevSaveCfg();
                 if (target && target.chatConfig) {
@@ -45117,10 +45118,11 @@ ${snap.visibleText}
                 const cfg = target?.chatConfig;
                 if (!cfg || !cfg.bridgeStoryEnabled) return baseMem;
 
-                const limit = Math.max(1, Math.min(100, parseInt(cfg.bridgeStoryCount) || 6));
-                const storyList = (storyState.histories[charId] || [])
-                    .filter(m => m && m.type !== 'typing' && m.type !== 'streaming' && m.text)
-                    .slice(-limit);
+                const storyList = sliceByUnlimitedCount(
+                    (storyState.histories[charId] || []).filter(m => m && m.type !== 'typing' && m.type !== 'streaming' && m.text),
+                    cfg.bridgeStoryCount,
+                    6
+                );
                 if (storyList.length === 0) return baseMem;
 
                 const activeP = getEffectivePersonaForChar(charId);
@@ -45645,10 +45647,10 @@ ${snap.visibleText}
                 if (typeof raw.presetsEnabled === 'boolean') storyState.presetsEnabled = raw.presetsEnabled;
                 if (typeof raw.regexEnabled === 'boolean') storyState.regexEnabled = raw.regexEnabled;
                 if (raw.activePresetId) storyState.activePresetId = raw.activePresetId;
-                if (raw.contextFloors) storyState.contextFloors = Math.max(2, Math.min(100, parseInt(raw.contextFloors) || 16));
+                if (raw.contextFloors !== undefined) storyState.contextFloors = parseUnlimitedCount(raw.contextFloors, 16);
                 if (['free', 'medium', 'long'].includes(raw.lengthPref)) storyState.lengthPref = raw.lengthPref;
                 if (typeof raw.syncOnlineChat === 'boolean') storyState.syncOnlineChat = raw.syncOnlineChat;
-                if (raw.syncOnlineCount) storyState.syncOnlineCount = Math.max(1, Math.min(200, parseInt(raw.syncOnlineCount) || 10));
+                if (raw.syncOnlineCount !== undefined) storyState.syncOnlineCount = parseUnlimitedCount(raw.syncOnlineCount, 10);
             } catch (e) {}
         }
 
@@ -45989,12 +45991,7 @@ ${snap.visibleText}
             pendingStoryBgData = '';
             const inp = document.getElementById('story-bg-url');
             if (inp) inp.value = '';
-            if (storyState.activeCharId && storyState.visuals[storyState.activeCharId]) {
-                storyState.visuals[storyState.activeCharId].wallpaper = '';
-                await DossierDB.delete(`story_bg_${storyState.activeCharId}`);
-            }
             syncStoryWallpaperPreviewUI('', 0, 0);
-            applyStoryChamberBackground(storyState.activeCharId);
         };
 
         // ================= C. 进出线下剧情模式与渲染 =================
@@ -46354,9 +46351,11 @@ ${snap.visibleText}
             }
 
             const onlineBridgeList = (storyState.syncOnlineChat && Array.isArray(chatHistories[targetCharId]))
-                ? chatHistories[targetCharId]
-                    .filter(m => m && m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白')))
-                    .slice(-Math.max(1, Math.min(200, parseInt(storyState.syncOnlineCount) || 10)))
+                ? sliceByUnlimitedCount(
+                    chatHistories[targetCharId].filter(m => m && m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白'))),
+                    storyState.syncOnlineCount,
+                    10
+                )
                 : [];
             const onlineBridgeText = onlineBridgeList.length > 0
                 ? '\n【线上线下时间轴互通准则】：下方对话流已按真实发生的先后顺序混排了「线上手机单聊」与「线下当面剧情」。请严格按时间先后承接最新进展（若刚刚在手机上聊过，必须自然接上手机里聊完的事），回复时保持线下长文体裁，严禁输出任何时间轴标签或 ||| 分条。'
@@ -46406,8 +46405,10 @@ ${activePersona && activePersona.desc ? activePersona.desc : '剧情中的核心
 ${lengthRule}
 `.trim();
 
-            const ctxLimit = Math.max(2, parseInt(storyState.contextFloors) || 16);
-            const sliceHist = validHist.slice(-ctxLimit);
+            const rawCtxFloors = parseInt(storyState.contextFloors, 10);
+            const sliceHist = (Number.isFinite(rawCtxFloors) && rawCtxFloors === 0)
+                ? validHist
+                : validHist.slice(-(Math.max(1, rawCtxFloors || 16)));
             const messagesPayload = [{ role: 'system', content: systemPrompt }];
 
             const storyTimeline = sliceHist.map((m, idx) => ({
@@ -47311,10 +47312,14 @@ ${lengthRule}
         };
 
         window.saveStorySettingsAndClose = async function() {
-            storyState.contextFloors = Math.max(2, Math.min(100, parseInt(document.getElementById('story-cfg-ctx-count')?.value) || 16));
+            const rawCtxVal = (document.getElementById('story-cfg-ctx-count')?.value ?? '').trim();
+            const parsedCtxVal = parseInt(rawCtxVal, 10);
+            storyState.contextFloors = (rawCtxVal === '0' || parsedCtxVal === 0)
+                ? 0
+                : Math.max(1, Number.isFinite(parsedCtxVal) ? parsedCtxVal : 16);
             storyState.lengthPref = document.getElementById('story-cfg-length-pref')?.value || 'medium';
             storyState.syncOnlineChat = Boolean(document.getElementById('story-cfg-sync-online')?.classList.contains('active'));
-            storyState.syncOnlineCount = Math.max(1, Math.min(200, parseInt(document.getElementById('story-cfg-sync-online-count')?.value) || 10));
+            storyState.syncOnlineCount = parseUnlimitedCount(document.getElementById('story-cfg-sync-online-count')?.value, 10);
             saveStoryPrefs();
 
             storyState.cardTheme = normalizeStoryCardTheme(storyCardDraft);
@@ -47364,10 +47369,9 @@ ${lengthRule}
             },
             getRecentStoryItems(charId, limit, charName, userName) {
                 if (!charId || !storyState.histories[charId]) return [];
-                const cnt = Math.max(1, Math.min(100, parseInt(limit, 10) || 6));
-                return storyState.histories[charId]
-                    .filter(m => m && m.type !== 'typing' && m.type !== 'streaming' && m.text)
-                    .slice(-cnt)
+                const filtered = storyState.histories[charId]
+                    .filter(m => m && m.type !== 'typing' && m.type !== 'streaming' && m.text);
+                return sliceByUnlimitedCount(filtered, limit, 6)
                     .map(m => ({
                         role: m.role === 'self' ? 'self' : 'target',
                         text: applyStoryRegexRules(m.text, 'prompt', m.role, charName, userName).trim(),
@@ -50187,11 +50191,10 @@ ${focusPrompt}
 
             // 1. 读取近期单聊聊天记录（严格遵循该角色的「现实世界感知」开关）
             const isForumCharTimeAware = Boolean(cfg.timeAwareness);
-            const histLimit = Math.max(15, Math.min(40, parseInt(cfg.contextCount, 10) || 20));
             const rawChat = (typeof chatHistories === 'object' && Array.isArray(chatHistories[charId]))
                 ? chatHistories[charId].filter(m => m && m.type !== 'typing')
                 : [];
-            const recentChat = rawChat.slice(-histLimit);
+            const recentChat = sliceByUnlimitedCount(rawChat, cfg.contextCount, 20);
             const chatDigest = recentChat.map(m => {
                 const who = m.role === 'self' ? selfName : charDisplayName;
                 const ts = isForumCharTimeAware
