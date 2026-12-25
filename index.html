@@ -31280,8 +31280,9 @@ ${modeRules}
                 const cfg = target.chatConfig || {};
                 const chosenModel = (cfg.model && cfg.model.trim()) ? cfg.model.trim() : (appApiConfig.llm.model || 'gpt-4o');
                 const originGid = window.__DossierGroupBridge?.getActiveCallGroupId?.();
+                const originGrp = originGid ? window.__DossierGroupBridge?.getGroupInfoById?.(originGid) : null;
                 const activePersona = getEffectivePersonaForChar(originGid ? null : target.id);
-                const isTimeAware = Boolean(cfg.timeAwareness);
+                const isTimeAware = originGid ? Boolean(originGrp?.timeAwareness) : Boolean(cfg.timeAwareness);
                 const selfLabel = activePersona?.name || '用户';
                 const charLabel = cfg.alias || target.name;
                 const recentMsgs = originGid
@@ -32327,8 +32328,9 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                 const cfg = target.chatConfig || {};
                 const chosenModel = (cfg.model && cfg.model.trim()) ? cfg.model.trim() : (appApiConfig.llm.model || 'gpt-4o');
                 const originGid = window.__DossierGroupBridge?.getActiveCallGroupId?.();
+                const originGrp = originGid ? window.__DossierGroupBridge?.getGroupInfoById?.(originGid) : null;
                 const activePersona = getEffectivePersonaForChar(originGid ? null : target.id);
-                const isTimeAware = Boolean(cfg.timeAwareness);
+                const isTimeAware = originGid ? Boolean(originGrp?.timeAwareness) : Boolean(cfg.timeAwareness);
                 const selfLabel = activePersona?.name || '用户';
                 const charLabel = cfg.alias || target.name;
                 const recentMsgs = originGid
