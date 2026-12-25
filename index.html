@@ -3720,6 +3720,13 @@
         }
 
         /* ================= 聊天分页：加载更早消息（每30条一轮） ================= */
+        .chat-stream-viewport,
+        .story-stream-viewport {
+            overflow-anchor: none;
+        }
+        .chat-stream-viewport.no-bubble-anim .chat-bubble-row {
+            animation: none !important;
+        }
         .chat-load-more-wrap {
             display: flex;
             justify-content: center;
@@ -23433,13 +23440,76 @@
             renderActiveCharacterCard();
         }
 
+        // 精准锚定「加载更早消息」前的首个可见气泡，彻底根治加载历史时画面向上弹跳
+        function captureLoadMoreAnchor(streamEl, itemSelector = '.chat-bubble-row[id]') {
+            if (!streamEl) return null;
+            const sTop = streamEl.getBoundingClientRect().top;
+            const items = streamEl.querySelectorAll(itemSelector);
+            for (let i = 0; i < items.length; i++) {
+                const rect = items[i].getBoundingClientRect();
+                if (rect.bottom > sTop + 4) {
+                    return { id: items[i].id, offsetTop: rect.top - sTop };
+                }
+            }
+            return null;
+        }
+
+        function restoreLoadMoreAnchor(streamEl, anchor) {
+            if (!streamEl) return;
+            streamEl.querySelectorAll('.chat-bubble-row').forEach(r => { r.style.animation = 'none'; });
+            streamEl.classList.remove('no-bubble-anim');
+            if (!anchor || !anchor.id) return;
+
+            const alignNow = () => {
+                const el = document.getElementById(anchor.id);
+                if (!el || !streamEl.contains(el)) return;
+                const sTop = streamEl.getBoundingClientRect().top;
+                const diff = (el.getBoundingClientRect().top - sTop) - anchor.offsetTop;
+                if (Math.abs(diff) > 0.5) {
+                    streamEl.scrollTop = Math.max(0, streamEl.scrollTop + diff);
+                }
+            };
+
+            // 1. 立即同步回位（此时所有时间戳、分享卡、转发卡、礼匣与插件卡片均已渲染完毕）
+            alignNow();
+
+            // 2. 若用户未手动滑动，保护下一帧重排与上方旧消息图片异步解码不引起漂移
+            let userMoved = false;
+            const markMoved = () => { userMoved = true; };
+            streamEl.addEventListener('touchstart', markMoved, { once: true, passive: true });
+            streamEl.addEventListener('wheel', markMoved, { once: true, passive: true });
+
+            requestAnimationFrame(() => {
+                if (!userMoved) alignNow();
+                requestAnimationFrame(() => {
+                    if (!userMoved) alignNow();
+                });
+            });
+
+            const anchorEl = document.getElementById(anchor.id);
+            if (anchorEl) {
+                const startTs = Date.now();
+                streamEl.querySelectorAll('img').forEach(img => {
+                    if (img.complete) return;
+                    if (!(img.compareDocumentPosition(anchorEl) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+                    img.addEventListener('load', () => {
+                        if (!userMoved && Date.now() - startTs < 1500) alignNow();
+                    }, { once: true });
+                });
+            }
+        }
+
         // 向上加载更早的一轮消息（每轮 30 条，仅展示不修改存档）
         function loadEarlierChatMessages() {
             if (!currentChatCharId) return;
             const total = (chatHistories[currentChatCharId] || []).length;
             if (chatVisibleCount >= total) return;
+            const stream = document.getElementById('chat-message-stream');
+            const anchor = captureLoadMoreAnchor(stream, '.chat-bubble-row[id]');
+            if (stream) stream.classList.add('no-bubble-anim');
             chatVisibleCount = Math.min(total, chatVisibleCount + CHAT_PAGE_SIZE);
             renderChatStream({ preserveScroll: true, anchorBottom: true });
+            restoreLoadMoreAnchor(stream, anchor);
         }
 
         // 渲染消息流：仅渲染最近 chatVisibleCount 条，支持顶部加载更早轮次与精准锚定滚动位置
@@ -25312,7 +25382,7 @@ ${stickerGuidance}
             };
 
             const formatGroupMsgForSingle = (gm) => {
-                const ts = getMessageTimestamp(gm) || Number(gm.timestamp) || 0;
+                const ts = isTimeAware ? (getMessageTimestamp(gm) || Number(gm.timestamp) || 0) : 0;
                 const tTag = ts ? `[${formatCompactBubbleTime(ts)}] ` : '';
                 if (gm.type === 'system') return `${tTag}[群动态] ${gm.text || ''}`;
                 const who = gm.role === 'self' ? selfLabel : (gm.senderName || '群成员');
@@ -25332,18 +25402,20 @@ ${stickerGuidance}
                 if (storyBuffer.length === 0) return;
                 const firstTs = storyBuffer[0].ts;
                 const lastTs = storyBuffer[storyBuffer.length - 1].ts;
-                const timeSpan = firstTs
-                    ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
-                    : '近期';
+                const timeSpan = isTimeAware
+                    ? (firstTs
+                        ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
+                        : '近期')
+                    : '';
                 const lines = storyBuffer.map(st => {
                     const who = st.role === 'self' ? selfLabel : charLabel;
-                    const tTag = st.ts ? `[${formatCompactBubbleTime(st.ts)}] ` : '';
+                    const tTag = (isTimeAware && st.ts) ? `[${formatCompactBubbleTime(st.ts)}] ` : '';
                     return `${tTag}${who}：${st.text.slice(0, 1200)}`;
                 }).join('\n\n');
 
                 const header = isAtVeryEnd
-                    ? `[时间轴衔接 · 刚刚发生的线下当面剧情（${timeSpan}，发生在上面所有线上消息之后）]`
-                    : `[时间轴插叙 · 线下当面剧情（${timeSpan}）]`;
+                    ? `[时间轴衔接 · 刚刚发生的线下当面剧情（${timeSpan ? timeSpan + '，' : ''}发生在上面所有线上消息之后）]`
+                    : `[时间轴插叙 · 线下当面剧情${timeSpan ? '（' + timeSpan + '）' : ''}]`;
                 const footer = isAtVeryEnd
                     ? `[以上线下剧情刚刚发生，现在对话切回线上手机单聊。请紧承刚刚线下剧情的最新进展，以手机短消息口吻（用 ||| 分条）自然开口，严禁忽略刚刚的线下剧情而跑去接更早以前的旧线上消息，也严禁写成小说长文。]`
                     : `[以上线下剧情暂告一段落，以下继续线上手机聊天]`;
@@ -25358,14 +25430,16 @@ ${stickerGuidance}
                 const gName = groupBuffer[0].groupName || '群聊';
                 const firstTs = groupBuffer[0].ts;
                 const lastTs = groupBuffer[groupBuffer.length - 1].ts;
-                const timeSpan = firstTs
-                    ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
-                    : '近期';
+                const timeSpan = isTimeAware
+                    ? (firstTs
+                        ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
+                        : '近期')
+                    : '';
                 const lines = groupBuffer.map(entry => formatGroupMsgForSingle(entry.msg)).filter(Boolean).join('\n');
 
                 const header = isAtVeryEnd
-                    ? `[时间轴衔接 · 刚刚在群聊「${gName}」发生的消息（${timeSpan}，发生在上面所有私聊消息之后）]`
-                    : `[时间轴插叙 · 群聊「${gName}」中的消息（${timeSpan}）]`;
+                    ? `[时间轴衔接 · 刚刚在群聊「${gName}」发生的消息（${timeSpan ? timeSpan + '，' : ''}发生在上面所有私聊消息之后）]`
+                    : `[时间轴插叙 · 群聊「${gName}」中的消息${timeSpan ? '（' + timeSpan + '）' : ''}]`;
                 const footer = isAtVeryEnd
                     ? `[以上群聊消息刚刚发生，现在对话切回你与「${selfLabel}」的私下单聊。请紧承刚刚群里发生的最新进展或情绪，以一对一私聊口吻（用 ||| 分条）自然开口，严禁忽略刚刚群里的事而跑去接更早以前的旧私聊，也严禁输出角色名前缀。]`
                     : `[以上群聊片段暂告一段落，以下继续一对一私聊]`;
@@ -35178,8 +35252,12 @@ ${fullLyricDigest}
                     window.__inOnlineTimelineMerge = false;
                 }
 
-                // 2. 格式化跨室统一时间轴（清晰标注频道切换与每条消息的精确时刻）
-                const formatTimeTag = (ts) => ts ? `[${formatRealWorldTime(ts)}] ` : '[较早时刻] ';
+                // 2. 格式化跨室统一时间轴（严格遵循「现实世界感知」开关：关闭时隐去具体钟点但保留先后次序）
+                const isTimeAware = Boolean(cfg.timeAwareness);
+                const formatTimeTag = (ts) => {
+                    if (!isTimeAware) return '';
+                    return ts ? `[${formatRealWorldTime(ts)}] ` : '[较早时刻] ';
+                };
 
                 const formatOnlineLine = (m, ts) => {
                     const who = m.role === 'self' ? selfName : charName;
@@ -35232,7 +35310,7 @@ ${fullLyricDigest}
                 });
                 const recentDigest = timelineLines.join('\n').trim();
 
-                // 精准标出「最新一条跨室动态」相对于「单聊静默」的时间关系
+                // 精准标出「最新一条跨室动态」相对于「单聊静默」的先后关系（关闭开关时不透具体钟点）
                 const latestEntry = timelineItems.length > 0 ? timelineItems[timelineItems.length - 1] : null;
                 let latestCrossChannelNote = '';
                 if (latestEntry && latestEntry.channel !== 'online' && latestEntry.ts > 0) {
@@ -35240,11 +35318,12 @@ ${fullLyricDigest}
                     const orderDesc = latestEntry.ts >= lastMsgTs
                         ? '（发生在单聊最后一条消息之后，是目前最新进展）'
                         : '（发生在单聊最后一条消息之前）';
-                    latestCrossChannelNote = `\n【最新跨室动态】：位于「${latestEntry.channelLabel}」，时刻 ${formatRealWorldTime(latestEntry.ts)}（距今约 ${latestAgo}）${orderDesc}`;
+                    const clockPart = isTimeAware ? `，时刻 ${formatRealWorldTime(latestEntry.ts)}` : '';
+                    latestCrossChannelNote = `\n【最新跨室动态】：位于「${latestEntry.channelLabel}」${clockPart}（距今约 ${latestAgo}）${orderDesc}`;
                 }
 
                 const bridgeRuleBlock = (hasStoryBridge || hasGroupBridge)
-                    ? `\n【跨室时间轴互通准则】：\n- 下方记录已严格按照真实发生的先后时间戳，将「线上手机单聊」${hasStoryBridge ? '、「线下当面剧情」' : ''}${hasGroupBridge ? '、「群聊消息」' : ''}按从早到晚完整混排。\n- 请严格分辨每件事发生的前后顺序：紧承时间轴最末尾刚刚发生的最新进展与情绪来斟酌要不要发消息以及说什么，切勿把早先的旧对话错当成刚刚发生，也切勿忽略刚刚在线下剧情或群里发生的事。\n- 若决定发消息，你是通过【一对一手机单聊】主动发给对方的，请保持手机短消息口吻（用 ||| 分条），严禁写成小说长文，也严禁输出 [时间]、频道标题或角色名前缀。`
+                    ? `\n【跨室时间轴互通准则】：\n- 下方记录已严格按照真实发生的先后顺序，将「线上手机单聊」${hasStoryBridge ? '、「线下当面剧情」' : ''}${hasGroupBridge ? '、「群聊消息」' : ''}按从早到晚完整混排。\n- 请严格分辨每件事发生的前后顺序：紧承时间轴最末尾刚刚发生的最新进展与情绪来斟酌要不要发消息以及说什么，切勿把早先的旧对话错当成刚刚发生，也切勿忽略刚刚在线下剧情或群里发生的事。\n- 若决定发消息，你是通过【一对一手机单聊】主动发给对方的，请保持手机短消息口吻（用 ||| 分条），严禁写成小说长文，也严禁输出 [时间]、频道标题或角色名前缀。`
                     : '';
 
                 const proPlan = buildTurnReplyPlan(cfg);
@@ -35263,6 +35342,10 @@ ${fullLyricDigest}
                     : '';
 
                 const nowClock = formatRealWorldTime(Date.now());
+                const timeStatusBlock = isTimeAware
+                    ? `【当前现实时间】：${nowClock}\n【线上单聊上一条消息时刻】：${onlineWindow.length > 0 ? lastMsgClock : '尚未开始单聊'}\n【线上单聊已静默时长】：${idleLabel}${latestCrossChannelNote}`
+                    : `【线上单聊已静默时长】：${onlineWindow.length > 0 ? idleLabel : '尚未开始单聊'}${latestCrossChannelNote}`;
+
                 const sysPrompt = `
 ${wbResult.beforeChar ? '【世界书 · 前置法则】:\n' + wbResult.beforeChar + '\n\n' : ''}[你正在扮演角色: ${target.name}]
 【角色深层设定准则】:
@@ -35270,19 +35353,19 @@ ${target.desc || '保持自然语调。'}
 ${wbResult.afterChar ? '\n【世界书 · 设定补充】:\n' + wbResult.afterChar : ''}
 ${memoryInject ? '\n【识海拾遗 · 专属记忆】:\n' + memoryInject : ''}
 【对方（主人）面具】：${selfName}（${activePersona?.desc || '无额外设定'}）
-【当前现实时间】：${nowClock}
-【线上单聊上一条消息时刻】：${onlineWindow.length > 0 ? lastMsgClock : '尚未开始单聊'}
-【线上单聊已静默时长】：${idleLabel}${latestCrossChannelNote}
+${timeStatusBlock}
 ${blockedNote}${bridgeRuleBlock}
 
 【自主寻访决策任务】：
-结合下方按真实时间先后排列的全部近期互动记录与已经流逝的时长，完全遵从你的人格、此刻心情与你们的关系，考虑「现在要不要在手机单聊里主动给对方发消息」：
+结合下方按真实发生先后排列的全部近期互动记录与已经流逝的时长，完全遵从你的人格、此刻心情与你们的关系，考虑「现在要不要在手机单聊里主动给对方发消息」：
 1. 如果你决定此刻【不打扰、不发消息】，请严格只回复：[SILENT]
 2. 如果你决定【主动找对方聊天】，请直接自然拆分发出 ${minBurst} 到 ${maxBurst} 条简短消息（每条之间严格用 ||| 分隔），不要解释你的思考过程，也不要在消息里输出 [时间] 前缀。${voiceTip}${stickerTip}
 `.trim();
 
                 const userPrompt = recentDigest
-                    ? `【按真实发生时间从早到晚排列的近期记录】:\n${recentDigest}\n\n现在已是 ${nowClock}（距线上单聊上一条消息已过去 ${idleLabel}），请严格依照上述时间先后顺序，决定此刻保持沉默还是在手机单聊中主动发消息。`
+                    ? (isTimeAware
+                        ? `【按真实发生时间从早到晚排列的近期记录】:\n${recentDigest}\n\n现在已是 ${nowClock}（距线上单聊上一条消息已过去 ${idleLabel}），请严格依照上述时间先后顺序，决定此刻保持沉默还是在手机单聊中主动发消息。`
+                        : `【按真实发生先后顺序排列的近期记录】:\n${recentDigest}\n\n距线上单聊上一条消息已过去 ${idleLabel}，请严格依照上述事件先后顺序，决定此刻保持沉默还是在手机单聊中主动发消息。`)
                     : `你们尚未开始新对话，距设定计时已过去 ${idleLabel}，请决定此刻沉默还是主动向对方打招呼。`;
 
                 const proactiveMessages = [
@@ -39585,8 +39668,16 @@ ${blockedNote}${bridgeRuleBlock}
             if (!currentGroupId) return;
             const total = (groupHistories[currentGroupId] || []).length;
             if (groupVisibleCount >= total) return;
+            const stream = document.getElementById('group-message-stream');
+            const anchor = typeof captureLoadMoreAnchor === 'function'
+                ? captureLoadMoreAnchor(stream, '.chat-bubble-row[id]')
+                : null;
+            if (stream) stream.classList.add('no-bubble-anim');
             groupVisibleCount = Math.min(total, groupVisibleCount + GRP_PAGE_SIZE);
             renderGroupStream({ preserveScroll: true, anchorBottom: true });
+            if (typeof restoreLoadMoreAnchor === 'function') {
+                restoreLoadMoreAnchor(stream, anchor);
+            }
         };
 
         window.renderGroupStream = function(options = {}) {
@@ -41952,7 +42043,9 @@ ${voiceRuleLine}${stickerRuleLine}
             };
 
             const formatSingleMsgForGroup = (sm, cName) => {
-                const ts = (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(sm) : 0) || Number(sm.timestamp) || 0;
+                const ts = isGrpTimeAware
+                    ? ((typeof getMessageTimestamp === 'function' ? getMessageTimestamp(sm) : 0) || Number(sm.timestamp) || 0)
+                    : 0;
                 const tTag = ts ? `[${formatCompactBubbleTime(ts)}] ` : '';
                 const who = sm.role === 'self' ? selfName : cName;
                 if (sm.type === 'image') return `${tTag}${who}：[图片]`;
@@ -41973,14 +42066,16 @@ ${voiceRuleLine}${stickerRuleLine}
                 const cName = singleBuffer[0].charName || '成员';
                 const firstTs = singleBuffer[0].ts;
                 const lastTs = singleBuffer[singleBuffer.length - 1].ts;
-                const timeSpan = firstTs
-                    ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
-                    : '近期';
+                const timeSpan = isGrpTimeAware
+                    ? (firstTs
+                        ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
+                        : '近期')
+                    : '';
                 const lines = singleBuffer.map(entry => formatSingleMsgForGroup(entry.msg, cName)).filter(Boolean).join('\n');
 
                 const header = isAtVeryEnd
-                    ? `[时间轴衔接 · 刚刚发生的私下单聊（仅「${cName}」与「${selfName}」知情，${timeSpan}，发生在上面群聊之后）]`
-                    : `[时间轴插叙 · 私下单聊片段（仅「${cName}」与「${selfName}」知情，${timeSpan}）]`;
+                    ? `[时间轴衔接 · 刚刚发生的私下单聊（仅「${cName}」与「${selfName}」知情${timeSpan ? '，' + timeSpan : ''}，发生在上面群聊之后）]`
+                    : `[时间轴插叙 · 私下单聊片段（仅「${cName}」与「${selfName}」知情${timeSpan ? '，' + timeSpan : ''}）]`;
                 const footer = isAtVeryEnd
                     ? `[以上私聊刚刚发生，现在切回群聊「${grp.name}」。只有「${cName}」知晓上述私聊的最新进展与情绪，其他群成员对此并不知情。请继续按「角色称谓:::消息内容」自然推进群聊，严禁输出时间轴标签。]`
                     : `[以上私聊片段暂告一段落，以下回到群聊「${grp.name}」]`;
@@ -45934,8 +46029,15 @@ ${snap.visibleText}
             if (!cid) return;
             const total = (storyState.histories[cid] || []).length;
             if (storyState.visibleCount >= total) return;
+            const stream = document.getElementById('story-message-stream');
+            const anchor = typeof captureLoadMoreAnchor === 'function'
+                ? captureLoadMoreAnchor(stream, '.story-card[id]')
+                : null;
             storyState.visibleCount = Math.min(total, storyState.visibleCount + STORY_PAGE_SIZE);
             renderStoryStream({ anchorBottom: true });
+            if (typeof restoreLoadMoreAnchor === 'function') {
+                restoreLoadMoreAnchor(stream, anchor);
+            }
         };
 
         window.closeOfflineStoryChamber = function() {
@@ -46325,9 +46427,10 @@ ${lengthRule}
                 storyTimeline.sort((a, b) => (a.ts - b.ts) || (a.seq - b.seq));
             }
 
+            const isStoryTimeAware = Boolean(cfg.timeAwareness);
             const formatOnlineForStory = (m) => {
                 const who = m.role === 'self' ? userName : charName;
-                const ts = getMessageTimestamp(m);
+                const ts = isStoryTimeAware ? getMessageTimestamp(m) : null;
                 const tTag = ts ? `[${formatCompactBubbleTime(ts)}] ` : '';
                 if (m.type === 'image') return `${tTag}${who}：[图片]`;
                 if (m.type === 'voice') return `${tTag}${who}：[语音] ${m.text || ''}`;
@@ -46346,14 +46449,16 @@ ${lengthRule}
                 if (onlineBuffer.length === 0) return;
                 const firstTs = getMessageTimestamp(onlineBuffer[0]);
                 const lastTs = getMessageTimestamp(onlineBuffer[onlineBuffer.length - 1]);
-                const timeSpan = firstTs
-                    ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
-                    : '近期';
+                const timeSpan = isStoryTimeAware
+                    ? (firstTs
+                        ? (lastTs && lastTs !== firstTs ? `${formatRealWorldTime(firstTs)} ～ ${formatRealWorldTime(lastTs)}` : formatRealWorldTime(firstTs))
+                        : '近期')
+                    : '';
                 const lines = onlineBuffer.map(formatOnlineForStory).filter(Boolean).join('\n');
 
                 const header = isAtVeryEnd
-                    ? `[时间轴衔接 · 刚刚发生的线上手机单聊（${timeSpan}，发生在上面线下剧情之后）]`
-                    : `[时间轴插叙 · 线上手机单聊（${timeSpan}）]`;
+                    ? `[时间轴衔接 · 刚刚发生的线上手机单聊（${timeSpan ? timeSpan + '，' : ''}发生在上面线下剧情之后）]`
+                    : `[时间轴插叙 · 线上手机单聊${timeSpan ? '（' + timeSpan + '）' : ''}]`;
                 const footer = isAtVeryEnd
                     ? `[以上线上手机聊天刚刚发生，现在视角切回面对面的线下剧情模式。请紧承刚刚在线上聊完的事情自然衔接并推进线下长文剧情，严禁无视线上刚发生的事而只接更早的旧楼层，也严禁使用 ||| 分条。]`
                     : `[以上手机聊天告一段落，以下回到面对面线下剧情]`;
@@ -50078,7 +50183,8 @@ ${focusPrompt}
             if (btn) btn.innerText = '斟酌中...';
             if (hintEl) hintEl.innerText = `「${charDisplayName}」正在结合过往记忆与当下心境决定是否发帖...`;
 
-            // 1. 读取近期单聊聊天记录（完整保留细节与时刻）
+            // 1. 读取近期单聊聊天记录（严格遵循该角色的「现实世界感知」开关）
+            const isForumCharTimeAware = Boolean(cfg.timeAwareness);
             const histLimit = Math.max(15, Math.min(40, parseInt(cfg.contextCount, 10) || 20));
             const rawChat = (typeof chatHistories === 'object' && Array.isArray(chatHistories[charId]))
                 ? chatHistories[charId].filter(m => m && m.type !== 'typing')
@@ -50086,7 +50192,9 @@ ${focusPrompt}
             const recentChat = rawChat.slice(-histLimit);
             const chatDigest = recentChat.map(m => {
                 const who = m.role === 'self' ? selfName : charDisplayName;
-                const ts = typeof getMessageTimestamp === 'function' ? getMessageTimestamp(m) : (m.timestamp || null);
+                const ts = isForumCharTimeAware
+                    ? (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(m) : (m.timestamp || null))
+                    : null;
                 const tStr = (ts && typeof formatRealWorldTime === 'function') ? `[${formatRealWorldTime(ts)}] ` : '';
                 const blkTag = m.blockedMark ? '[被拉黑期间发出] ' : '';
                 if (m.type === 'image') return `${tStr}${who}：${blkTag}[图片]`;
@@ -50159,14 +50267,13 @@ ${ch.desc || '保持自然鲜明的人物性格与说话方式。'}`;
 ${fullPersonaBlock}
 ${peerProfileBlock}
 ${forumWorldBlock}${charWbText}${maskBondBlock}${blockedTip}
-${activeMemLines.length > 0 ? `\n【识海拾遗 · 你与对方的专属记忆（全部有效记录）】：\n${activeMemLines.join('\n')}` : ''}
-【当前现实时间】：${nowClock}`;
+${activeMemLines.length > 0 ? `\n【识海拾遗 · 你与对方的专属记忆（全部有效记录）】：\n${activeMemLines.join('\n')}` : ''}${isForumCharTimeAware ? `\n【当前现实时间】：${nowClock}` : ''}`;
 
             const user = `${chatDigest ? `【你们最近的私下单聊记录】：\n${chatDigest}` : '【近期单聊记录】：你们最近暂时还没有单聊消息。'}
 ${charPrevPosts ? `\n【你之前在清谈发过的帖子（请保持连续性，不要重复发雷同内容）】：\n${charPrevPosts}` : '\n【你之前在清谈发过的帖子】：你还没有发过任何帖子。'}
 
 【自主决策任务】：
-请完全代入「${charDisplayName}」的真实性格、发博习惯、当前时间、近期聊天发生的事、记忆里的羁绊与此刻情绪，独立做出判断：
+请完全代入「${charDisplayName}」的真实性格、发博习惯、${isForumCharTimeAware ? '当前时间、' : ''}近期聊天发生的事、记忆里的羁绊与此刻情绪，独立做出判断：
 1. **决定发不发（willPost）**：
    - 如果按你的性格此刻压根不想发动态、太忙、懒得理会社交平台、或者刚聊完没那个兴致，请坦然选择 \`"willPost": false\`，并将 \`"posts"\` 设为空数组 \`[]\`！
    - 如果你此刻确实有想倾诉、暗戳戳表达、分享日常、晒某件事、或受近期聊天/情绪触动而想发帖的念头，请选择 \`"willPost": true\`。
