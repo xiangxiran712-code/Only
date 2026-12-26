@@ -549,12 +549,93 @@
         return allVectors;
     }
 
-    function computeMemoryTextForEmbed(mem) {
-        return `[${mem.category || '记忆'} · ${mem.title || '无题'}] ${mem.content || ''}`.trim();
+    // 纯虚词/助词分隔表（仅拆语法虚词，绝不误拆实词与专有名词）
+    const LEX_SPLIT_STOP_RE = /[的了是在我有你他她它咱您们吗呢吧啊呀哦嗯嘛啦呗哈嘿喂哇没不都就也还又很太真好最更才再只把被给让向往从到对跟和与及或而且但确若如这那哪谁啥么怎什个些着过地得\s\p{P}\p{S}]+/gu;
+
+    // 兼容旧版浏览器不支持 \p{P} 的安全拆分器
+    function splitLexicalSegments(rawStr) {
+        const lower = String(rawStr || '').toLowerCase();
+        try {
+            return lower.split(LEX_SPLIT_STOP_RE).map(s => s.trim()).filter(Boolean);
+        } catch (e) {
+            return lower
+                .replace(/[\s，。！？、；：“”‘’（）()【】\[\]{}<>《》\-—_.,!?;:'"~`|/\\]+/g, ' ')
+                .split(/[的了是在我有你他她它咱您们吗呢吧啊呀哦嗯嘛啦呗哈嘿喂哇没不都就也还又很太真好最更才再只把被给让向往从到对跟和与及或而且但若如这那哪谁啥么怎什个些着过地得 ]+/)
+                .map(s => s.trim())
+                .filter(Boolean);
+        }
+    }
+
+    // 提取干净的检索词项（保留精确短词、英文/数字词与中文双字切片）
+    function extractSearchTerms(str) {
+        const terms = new Set();
+        const lower = String(str || '').toLowerCase();
+
+        // 1. 英文与数字标识（长度 >= 2）
+        const latinMatches = lower.match(/[a-z0-9]{2,}/g) || [];
+        latinMatches.forEach(w => terms.add(w));
+
+        // 2. 中文实词片段与二元切片
+        const segs = splitLexicalSegments(lower);
+        segs.forEach(seg => {
+            const cjkRuns = seg.match(/[\u4e00-\u9fff]+/g) || [];
+            cjkRuns.forEach(run => {
+                if (run.length >= 2 && run.length <= 6) {
+                    terms.add(run);
+                }
+                if (run.length >= 2) {
+                    for (let i = 0; i < run.length - 1; i++) {
+                        terms.add(run.slice(i, i + 2));
+                    }
+                }
+            });
+        });
+        return Array.from(terms);
+    }
+
+    // 智能分片：短记忆保持精炼单段，长记忆按句切分为 ~150 字小段（附标题防丢语境，最高 8 片）
+    function splitMemoryIntoChunks(mem) {
+        const title = String(mem.title || '').trim();
+        const kw = String(mem.keywords || '').trim();
+        const content = String(mem.content || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+        const headPrefix = [title, kw ? `关键词：${kw}` : ''].filter(Boolean).join(' · ');
+
+        if (!content) return [headPrefix || ' '];
+        if (content.length <= 165) {
+            return [headPrefix ? `${headPrefix}\n${content}` : content];
+        }
+
+        const sentences = content.match(/[^。！？!?\n；;]+[。！？!?\n；;]?/g) || [content];
+        const rawChunks = [];
+        let buf = '';
+
+        for (let i = 0; i < sentences.length; i++) {
+            const s = sentences[i].trim();
+            if (!s) continue;
+            if (buf && (buf.length + s.length) > 155) {
+                rawChunks.push(buf);
+                // 保留约 24 字尾部重叠，防止句子边界割裂上下文
+                const tailOverlap = buf.length > 24 ? buf.slice(-24) : '';
+                buf = tailOverlap + s;
+            } else {
+                buf += (buf ? ' ' : '') + s;
+            }
+            if (rawChunks.length >= 7) {
+                const rest = sentences.slice(i + 1).join('').trim();
+                if (rest) buf += ' ' + rest;
+                break;
+            }
+        }
+        if (buf.trim()) rawChunks.push(buf.trim());
+
+        return rawChunks.slice(0, 8).map((chunk, idx) => {
+            if (idx === 0 && headPrefix) return `${headPrefix}\n${chunk}`;
+            return title ? `${title}\n${chunk}` : chunk;
+        });
     }
 
     function computeMemoryHash(mem, modelName) {
-        const raw = `${modelName}||${mem.category || ''}||${mem.title || ''}||${mem.content || ''}`;
+        const raw = `v2||${modelName}||${mem.title || ''}||${mem.keywords || ''}||${mem.content || ''}`;
         let h = 5381;
         for (let i = 0; i < raw.length; i++) {
             h = ((h << 5) + h) ^ raw.charCodeAt(i);
@@ -591,29 +672,32 @@
         enabledList.forEach(mem => {
             const ck = `${charId}::${mem.id}`;
             const cached = vectorCache[ck];
-            if (cached && cached.model === model && cached.hash === computeMemoryHash(mem, model) && Array.isArray(cached.vec)) {
+            if (cached && cached.model === model && cached.hash === computeMemoryHash(mem, model) && Array.isArray(cached.vecs) && cached.vecs.length > 0) {
                 indexed++;
             }
         });
         return { indexed, total: enabledList.length };
     }
 
-    // 增量同步某角色所有已启用记忆的向量（仅对新增/改字/换模型的条目发请求，零浪费）
+    // 增量同步某角色所有已启用记忆的分片向量（仅对新增/改字/换模型条目发请求，零浪费）
     async function ensureCharMemoriesIndexed(charId, onProgress = null, timeoutMs = 25000) {
         const enabledList = getEnabledMemoriesForChar(charId);
         const { model } = resolveEffectiveVectorApi();
         const missing = [];
+        const flatTexts = [];
 
         enabledList.forEach(mem => {
             const ck = `${charId}::${mem.id}`;
             const hash = computeMemoryHash(mem, model);
             const cached = vectorCache[ck];
-            if (!cached || cached.model !== model || cached.hash !== hash || !Array.isArray(cached.vec)) {
-                missing.push({ mem, ck, hash, text: computeMemoryTextForEmbed(mem) });
+            if (!cached || cached.model !== model || cached.hash !== hash || !Array.isArray(cached.vecs) || cached.vecs.length === 0) {
+                const chunks = splitMemoryIntoChunks(mem);
+                missing.push({ mem, ck, hash, startIdx: flatTexts.length, chunkCount: chunks.length });
+                flatTexts.push(...chunks);
             }
         });
 
-        // 仅清理该角色已彻底删除的记忆缓存（暂时关闭的记忆保留向量，重新打开直接复用，且关闭期间绝不参与检索）
+        // 仅清理已彻底删除的记忆缓存（暂时关闭的记忆保留向量，重新开启免重算）
         const allCharMems = (typeof memoryVault === 'object' && Array.isArray(memoryVault[charId])) ? memoryVault[charId] : [];
         const validKeys = new Set(allCharMems.filter(m => m && m.id).map(m => `${charId}::${m.id}`));
         let dirty = false;
@@ -624,12 +708,13 @@
             }
         });
 
-        if (missing.length > 0) {
+        if (missing.length > 0 && flatTexts.length > 0) {
             if (onProgress) onProgress(0, missing.length);
-            const vecs = await requestEmbeddingsBatch(missing.map(item => item.text), timeoutMs);
-            missing.forEach((item, idx) => {
-                if (Array.isArray(vecs[idx]) && vecs[idx].length > 0) {
-                    vectorCache[item.ck] = { hash: item.hash, model, vec: vecs[idx] };
+            const allVecs = await requestEmbeddingsBatch(flatTexts, timeoutMs);
+            missing.forEach(item => {
+                const slice = allVecs.slice(item.startIdx, item.startIdx + item.chunkCount).filter(v => Array.isArray(v) && v.length > 0);
+                if (slice.length > 0) {
+                    vectorCache[item.ck] = { hash: item.hash, model, vecs: slice };
                     dirty = true;
                 }
             });
@@ -640,7 +725,84 @@
         return { enabledList, model, newlyIndexed: missing.length };
     }
 
-    // 核心语义检索：返回全部打分排序与过阈值的 Top-K 召回结果（自带 10 秒重试防重复缓存）
+    // 计算字面精确匹配与 IDF 稀有词加权（最新一句高优 + 保底分母防闲聊误加分）
+    function computeLexicalMatchForMemories(enabledList, cleanQuery, latestLine) {
+        const N = enabledList.length;
+        const stripPunct = (s) => String(s || '')
+            .toLowerCase()
+            .replace(/[\s，。！？、；：“”‘’（）()【】\[\]{}<>《》\-—_.,!?;:'"~`|/\\]+/g, '')
+            .trim();
+
+        const rawShort = stripPunct(latestLine || cleanQuery);
+        const isShortExactQuery = rawShort.length >= 2 && rawShort.length <= 16;
+        const isSingleCharQuery = rawShort.length === 1 && /[\u4e00-\u9fff]/.test(rawShort) && !/[的了是在我有你他她它这那吗呢吧啊]/.test(rawShort);
+
+        const latestTermsList = extractSearchTerms(latestLine || cleanQuery);
+        const latestTerms = new Set(latestTermsList);
+        const allTerms = Array.from(new Set([...latestTermsList, ...extractSearchTerms(cleanQuery)]));
+
+        const docs = enabledList.map(mem => ({
+            head: `${mem.title || ''} ${mem.keywords || ''}`.toLowerCase(),
+            body: String(mem.content || '').toLowerCase()
+        }));
+
+        const termWeights = allTerms.map(t => {
+            let df = 0;
+            for (let i = 0; i < N; i++) {
+                if (docs[i].head.includes(t) || docs[i].body.includes(t)) df++;
+            }
+            if (df === 0) return { t, w: 0, isLatest: false };
+            let idf = Math.log(1 + (N + 1) / (df + 0.5));
+            if (N >= 4 && df / N > 0.65) idf *= 0.22; // 遍布全局的常见词降权，防乱加分
+            const lenMul = t.length >= 3 ? 1.18 : 1.0;
+            return { t, w: idf * lenMul, isLatest: latestTerms.has(t) };
+        }).filter(x => x.w > 0);
+
+        const matchedLatestW = termWeights.filter(x => x.isLatest).reduce((acc, x) => acc + x.w, 0);
+        const matchedAllW = termWeights.reduce((acc, x) => acc + x.w, 0);
+
+        // 用真实查询词数作保底分母，防止长闲聊中仅偶然撞中 1 个无关词就被拉成满分
+        const latestDenom = Math.max(matchedLatestW, Math.min(Math.max(1, latestTermsList.length), 5) * 1.25);
+        const allDenom = Math.max(matchedAllW, Math.min(Math.max(1, allTerms.length), 8) * 1.20);
+
+        return docs.map(doc => {
+            let exactHit = false;
+            let lexScore = 0;
+
+            if (isShortExactQuery) {
+                if (doc.head.includes(rawShort)) {
+                    exactHit = true;
+                    lexScore = 1.0;
+                } else if (doc.body.includes(rawShort)) {
+                    exactHit = true;
+                    lexScore = 0.90;
+                }
+            } else if (isSingleCharQuery) {
+                if (doc.head.includes(rawShort)) { exactHit = true; lexScore = 0.65; }
+                else if (doc.body.includes(rawShort)) { exactHit = true; lexScore = 0.50; }
+            }
+
+            if (termWeights.length > 0 && lexScore < 1.0) {
+                let hitLatestW = 0;
+                let hitAllW = 0;
+                for (let i = 0; i < termWeights.length; i++) {
+                    const { t, w, isLatest } = termWeights[i];
+                    const mult = doc.head.includes(t) ? 1.25 : (doc.body.includes(t) ? 1.0 : 0);
+                    if (mult > 0) {
+                        hitAllW += w * mult;
+                        if (isLatest) hitLatestW += w * mult;
+                    }
+                }
+                const latestRatio = latestTermsList.length > 0 ? Math.min(1, hitLatestW / latestDenom) : 0;
+                const allRatio = Math.min(1, hitAllW / allDenom);
+                lexScore = Math.max(lexScore, latestRatio * 0.92, allRatio * 0.78);
+            }
+
+            return { lexScore, exactHit };
+        });
+    }
+
+    // 核心混合检索：分片向量 MaxSim + 词面精确/IDF 加权 + 双路查询（自带 10 秒防重试缓存）
     async function queryVectorMemoriesForChar(charId, queryText, timeoutMs = 25000, skipMemoCache = false) {
         const cfg = getCharVecCfg(charId);
         const { enabledList, model } = await ensureCharMemoriesIndexed(charId, null, timeoutMs);
@@ -650,7 +812,7 @@
 
         const cleanQuery = String(queryText || '').trim();
         if (!cleanQuery) {
-            const fallback = enabledList.slice(0, cfg.topK).map(mem => ({ mem, score: 1 }));
+            const fallback = enabledList.slice(0, cfg.topK).map(mem => ({ mem, score: 1, semScore: 1, lexScore: 0, matchKind: '默认' }));
             return { recalled: fallback, allScored: fallback, cfg };
         }
 
@@ -663,13 +825,42 @@
             recentQueryResultCache.delete(memoKey);
         }
 
-        const [qVec] = await requestEmbeddingsBatch([cleanQuery], timeoutMs);
-        const scored = enabledList.map(mem => {
+        // 多行对话时同时对「上下文窗口」与「最新一句」做单次批向量，防止前几句闲聊冲淡最新关键词
+        const queryLines = cleanQuery.split('\n').map(l => l.trim()).filter(Boolean);
+        const latestLine = queryLines[queryLines.length - 1] || cleanQuery;
+        const queryInputs = (latestLine !== cleanQuery && latestLine.length >= 2)
+            ? [cleanQuery, latestLine]
+            : [cleanQuery];
+
+        const qVecs = await requestEmbeddingsBatch(queryInputs, timeoutMs);
+        const lexResults = computeLexicalMatchForMemories(enabledList, cleanQuery, latestLine);
+
+        const scored = enabledList.map((mem, idx) => {
             const cached = vectorCache[`${charId}::${mem.id}`];
-            const score = (cached && cached.model === model && Array.isArray(cached.vec))
-                ? cosineSimilarity(qVec, cached.vec)
-                : -1;
-            return { mem, score };
+            let maxSem = -1;
+            if (cached && cached.model === model && Array.isArray(cached.vecs)) {
+                for (let qi = 0; qi < qVecs.length; qi++) {
+                    const qv = qVecs[qi];
+                    for (let ci = 0; ci < cached.vecs.length; ci++) {
+                        const sim = cosineSimilarity(qv, cached.vecs[ci]);
+                        if (sim > maxSem) maxSem = sim;
+                    }
+                }
+            }
+            const semClamped = Math.max(0, Math.min(1, maxSem));
+            const { lexScore, exactHit } = lexResults[idx];
+
+            // 混合打分：纯语义不受干扰；命中精确短词或稀有词时给予稳健提权
+            const lexBoost = lexScore > 0
+                ? Math.min(0.44, lexScore * 0.36 + (exactHit ? 0.08 : 0))
+                : 0;
+            const finalScore = Math.min(0.99, semClamped + lexBoost);
+
+            let matchKind = '语义';
+            if (lexScore >= 0.25 && semClamped >= cfg.threshold) matchKind = '词+义';
+            else if (lexScore >= 0.25) matchKind = '词引';
+
+            return { mem, score: finalScore, semScore: semClamped, lexScore, matchKind };
         }).sort((a, b) => b.score - a.score);
 
         const recalled = scored
@@ -1184,7 +1375,7 @@
         if (host) host.innerHTML = `<div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted); padding:4px 2px;">正在计算余弦相似度...</div>`;
 
         try {
-            const { recalled, allScored, cfg } = await queryVectorMemoriesForChar(cid, q);
+            const { recalled, allScored, cfg } = await queryVectorMemoriesForChar(cid, q, 25000, true);
             if (!host) return;
             if (allScored.length === 0) {
                 host.innerHTML = `<div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted); padding:4px 2px;">当前角色暂无已启用的记忆</div>`;
@@ -1192,12 +1383,14 @@
             }
             const hitIds = new Set(recalled.map(x => x.mem.id));
             const previewList = allScored.slice(0, Math.max(cfg.topK + 3, 6));
-            host.innerHTML = previewList.map(({ mem, score }) => {
+            host.innerHTML = previewList.map(({ mem, score, semScore, matchKind }) => {
                 const isHit = hitIds.has(mem.id);
+                const semLabel = Number.isFinite(semScore) ? `语义 ${semScore.toFixed(2)}` : '';
+                const hitLabel = isHit ? ` · ${matchKind || '命中'}` : '';
                 return `
-                    <div class="vec-test-hit ${isHit ? '' : 'is-below'}">
+                    <div class="vec-test-hit ${isHit ? '' : 'is-below'}" title="${escVecHtml(semLabel)}">
                         <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${isHit ? '● ' : '○ '}${escVecHtml(mem.title || '无题')}</span>
-                        <span class="vec-score-tag">${score.toFixed(3)}${isHit ? ' 命中' : ''}</span>
+                        <span class="vec-score-tag">${score.toFixed(2)}${hitLabel}</span>
                     </div>`;
             }).join('');
             refreshMemoryVectorPanelUI();
