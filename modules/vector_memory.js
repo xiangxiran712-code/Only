@@ -47,6 +47,11 @@
     let isSyncingIndex = false;
     let cacheSaveQueue = Promise.resolve();
 
+    // 捕获初始 fetch 供 /embeddings 直连，避免经过后续插件拦截链
+    const directEmbeddingFetch = window.fetch.bind(window);
+    // 10 秒同查询结果去重缓存，避免大模型 400/思考重试时重复调用向量接口
+    const recentQueryResultCache = new Map();
+
     // 记录刚刚由 buildActiveMemoryPrompt 生成的文本，供 fetch 层毫秒级精准定位替换
     const recentMemBuildTrace = new Map(); // charId -> { text, ts }
 
@@ -434,6 +439,7 @@
         }
         populateVectorApiForm();
         refreshMemoryVectorPanelUI();
+        decorateMemoryCardsForVectorState();
     }
 
     function getCharVecCfg(charId) {
@@ -486,7 +492,7 @@
             const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
             const timer = ctrl && timeoutMs > 0 ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
             try {
-                const resp = await fetch(endpoint, {
+                const resp = await directEmbeddingFetch(endpoint, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -634,8 +640,8 @@
         return { enabledList, model, newlyIndexed: missing.length };
     }
 
-    // 核心语义检索：返回全部打分排序与过阈值的 Top-K 召回结果
-    async function queryVectorMemoriesForChar(charId, queryText, timeoutMs = 25000) {
+    // 核心语义检索：返回全部打分排序与过阈值的 Top-K 召回结果（自带 10 秒重试防重复缓存）
+    async function queryVectorMemoriesForChar(charId, queryText, timeoutMs = 25000, skipMemoCache = false) {
         const cfg = getCharVecCfg(charId);
         const { enabledList, model } = await ensureCharMemoriesIndexed(charId, null, timeoutMs);
         if (enabledList.length === 0) {
@@ -646,6 +652,15 @@
         if (!cleanQuery) {
             const fallback = enabledList.slice(0, cfg.topK).map(mem => ({ mem, score: 1 }));
             return { recalled: fallback, allScored: fallback, cfg };
+        }
+
+        const memoKey = `${charId}|${model}|${cfg.topK}|${cfg.threshold}|${enabledList.length}|${cleanQuery}`;
+        if (!skipMemoCache && recentQueryResultCache.has(memoKey)) {
+            const hit = recentQueryResultCache.get(memoKey);
+            if (Date.now() - hit.ts < 10000) {
+                return hit.result;
+            }
+            recentQueryResultCache.delete(memoKey);
         }
 
         const [qVec] = await requestEmbeddingsBatch([cleanQuery], timeoutMs);
@@ -661,7 +676,10 @@
             .filter(item => item.score >= cfg.threshold)
             .slice(0, cfg.topK);
 
-        return { recalled, allScored: scored, cfg };
+        const result = { recalled, allScored: scored, cfg };
+        if (recentQueryResultCache.size > 24) recentQueryResultCache.clear();
+        recentQueryResultCache.set(memoKey, { ts: Date.now(), result });
+        return result;
     }
 
     function formatRecalledMemoryLines(recalledList) {
@@ -1243,6 +1261,7 @@
             }
         });
         if (dirty) saveVectorCache();
+        refreshMemoryVectorPanelUI();
     }
 
     if (typeof deleteEditingMemory === 'function' && !deleteEditingMemory.__withVectorClean) {
@@ -1350,18 +1369,85 @@
         return hist.join('\n').slice(0, 2400);
     }
 
-    function extractRecentChatQueryFromPayload(messages, quoteCount, fallbackCharId = null) {
+    async function pullPureStoryQuery(charId, quoteCount) {
+        if (!charId) return '';
+        try {
+            if (window.__DossierStoryBridge && typeof window.__DossierStoryBridge.getRecentStoryItems === 'function') {
+                const items = window.__DossierStoryBridge.getRecentStoryItems(charId, quoteCount, '', '');
+                if (Array.isArray(items) && items.length > 0) {
+                    return items.map(it => it.text).filter(Boolean).join('\n').slice(0, 2400);
+                }
+            }
+            if (typeof DossierDB !== 'undefined' && DossierDB.get) {
+                let raw = await DossierDB.get('dossier_story_histories');
+                if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) {} }
+                const arr = (raw && Array.isArray(raw[charId])) ? raw[charId] : [];
+                const clean = arr
+                    .filter(m => m && m.type !== 'typing' && m.type !== 'streaming' && m.text)
+                    .slice(-quoteCount)
+                    .map(m => m.text);
+                if (clean.length > 0) return clean.join('\n').slice(0, 2400);
+            }
+        } catch (e) {}
+        return '';
+    }
+
+    async function extractRecentChatQueryFromPayload(messages, quoteCount, fallbackCharId = null, modeHint = 'single') {
+        // 1. 临境线下剧情：优先直读纯净剧情楼层，彻底免疫酒馆预设 @D 深度指令污染
+        if (modeHint === 'story' && fallbackCharId) {
+            const pureStory = await pullPureStoryQuery(fallbackCharId, quoteCount);
+            if (pureStory) return pureStory;
+        }
+
         const nonSys = (messages || []).filter(m => m && m.role !== 'system');
 
-        // 主动寻访 / 清谈自主发帖 / 集物挑礼等“单条汇总+JSON指令”型请求，直接读取该角色真实最近 N 条纯净对话
+        // 1.5 常规线上单聊（无跨室刚衔接段落时）：直读纯净单聊最近 N 条，严守条数且零 @D 世界书污染
+        if (modeHint === 'online_single' && fallbackCharId) {
+            const tailRaw = nonSys.slice(-2).map(m => typeof m.content === 'string' ? m.content : '').join('\n');
+            if (!tailRaw.includes('[时间轴衔接')) {
+                const pureSingle = pullPureSingleChatQuery(fallbackCharId, quoteCount);
+                if (pureSingle) return pureSingle;
+            }
+        }
+
+        // 2. 群聊模式：按换行拆解合并气泡，严格遵守引用对话条数
+        if (modeHint === 'group') {
+            const grpLines = [];
+            for (let i = nonSys.length - 1; i >= 0 && grpLines.length < quoteCount; i--) {
+                const m = nonSys[i];
+                const rawStr = typeof m.content === 'string'
+                    ? m.content
+                    : (Array.isArray(m.content) ? m.content.filter(p => p && p.type === 'text' && p.text).map(p => p.text).join(' ') : '');
+                if (!rawStr) continue;
+                const sub = rawStr.split('\n').map(l => stripNoiseFromMessageText(l)).filter(Boolean);
+                for (let j = sub.length - 1; j >= 0 && grpLines.length < quoteCount; j--) {
+                    const cleanLine = sub[j].replace(/^[^:：\n]{1,22}:::\s*/, '').trim();
+                    if (cleanLine && !/^\[群聊继续/.test(cleanLine)) {
+                        grpLines.unshift(cleanLine);
+                    }
+                }
+            }
+            if (grpLines.length > 0) return grpLines.join('\n').slice(0, 2400);
+        }
+
+        // 3. 汇总+JSON 型任务（集物代付/挑礼、主动寻访、清谈发帖）：保留关键主题 + 纯净单聊，剔除 JSON 格式说明
         if (nonSys.length <= 2 && fallbackCharId) {
             const joinedRaw = nonSys.map(m => typeof m.content === 'string' ? m.content : '').join('\n');
             if (/(?:严格输出|自主决策任务|请严格依照上述|挑一件具体商品|决定此刻保持沉默)/.test(joinedRaw)) {
                 const directChat = pullPureSingleChatQuery(fallbackCharId, quoteCount);
-                if (directChat) return directChat;
+                // 若是集物代付，把商品清单与附言拼接进查询语境
+                const goodsM = joinedRaw.match(/- 商品清单[:：]\s*([^\n]+)/);
+                const noteM = joinedRaw.match(/- 对方附言[:：]\s*([^\n]+)/);
+                const extraTopic = [goodsM ? goodsM[1].trim() : '', (noteM && !noteM[1].includes('无附言')) ? noteM[1].trim() : '']
+                    .filter(Boolean)
+                    .join(' ');
+                const combined = [directChat, extraTopic].filter(Boolean).join('\n').trim();
+                if (combined) return combined.slice(0, 2400);
+                return '';
             }
         }
 
+        // 4. 常规单聊 / 通话 / 插件对话流
         const cleanedLines = [];
         for (let i = nonSys.length - 1; i >= 0 && cleanedLines.length < quoteCount; i--) {
             const m = nonSys[i];
@@ -1402,8 +1488,8 @@
             const ch = findCharacterByDisplayName(m1[1]);
             if (ch) return ch;
         }
-        // 2. 临境线下剧情：[线下剧情扮演角色：XXX（称谓：YYY）]
-        const m2 = sysText.match(/\[线下剧情扮演角色[:：]\s*([^（(\]\n]+)/);
+        // 2. 临境线下剧情：[线下剧情扮演角色：XXX（称谓：YYY）]（兼容角色名自带括号）
+        const m2 = sysText.match(/\[线下剧情扮演角色[:：]\s*(.+?)（称谓[:：]/) || sysText.match(/\[线下剧情扮演角色[:：]\s*([^（(\]\n]+)/);
         if (m2) {
             const ch = findCharacterByDisplayName(m2[1]);
             if (ch) return ch;
@@ -1430,17 +1516,21 @@
         const cleanNew = String(newMemoryText || '').trim();
         const trace = recentMemBuildTrace.get(charId);
 
-        // 策略 1（最高精度）：按 buildActiveMemoryPrompt 登记的纯记忆原文整体替换，彻底免疫正文空行与方括号
-        if (trace && Date.now() - trace.ts <= 8000 && trace.text && out.includes(trace.text)) {
-            const idx = out.indexOf(trace.text);
-            if (cleanNew) {
-                return out.slice(0, idx) + cleanNew + out.slice(idx + trace.text.length);
+        // 策略 1（最高精度）：按 buildActiveMemoryPrompt 登记的纯记忆原文整体替换（优先从记忆标题行之后定位，杜绝短句撞车）
+        if (trace && Date.now() - trace.ts <= 8000 && trace.text) {
+            const headerHit = out.match(/【(?:识海拾遗\s*·[^】]*|你们的记忆)】[:：]?/);
+            const searchFrom = headerHit ? headerHit.index : 0;
+            let idx = out.indexOf(trace.text, searchFrom);
+            if (idx === -1) idx = out.indexOf(trace.text);
+            if (idx !== -1) {
+                if (cleanNew) {
+                    return out.slice(0, idx) + cleanNew + out.slice(idx + trace.text.length);
+                }
+                const before = out.slice(0, idx);
+                const after = out.slice(idx + trace.text.length);
+                const cleanedBefore = before.replace(/\n?【(?:识海拾遗\s*·[^】]*|你们的记忆)】[:：]?\s*\n$/, '');
+                return cleanedBefore + after;
             }
-            // 未召回任何记忆时，连同紧邻其上的【识海拾遗...】/【你们的记忆】标题行一并干净剥除
-            const before = out.slice(0, idx);
-            const after = out.slice(idx + trace.text.length);
-            const cleanedBefore = before.replace(/\n?【(?:识海拾遗\s*·[^】]*|你们的记忆)】[:：]?\s*\n$/, '');
-            return cleanedBefore + after;
         }
 
         // 策略 2（适配清谈自主发帖等直接读 memoryVault 的场景）：仅在已知系统段边界停止，不因正文空行截断
@@ -1473,6 +1563,9 @@
             if (out.includes('\n【对方（主人）面具')) {
                 return out.replace('\n【对方（主人）面具', () => `${injected}\n\n【对方（主人）面具`);
             }
+            if (out.includes('\n【对方身份面具')) {
+                return out.replace('\n【对方身份面具', () => `${injected}\n\n【对方身份面具`);
+            }
             return out + '\n' + injected;
         }
         return out;
@@ -1481,7 +1574,7 @@
     async function processGroupSystemPromptVectors(sysText, messages) {
         if (!sysText.includes('【候选成员：')) return sysText;
 
-        const blockRe = /【候选成员：([^】]+)】\n[\s\S]*?(?=\n\n【候选成员：|\n\n【本群共同记忆|\n\n【跨室通鉴|\n\n【刚刚发生的|\n\n【严格人数|$)/g;
+        const blockRe = /【候选成员：([^】]+)】\n[\s\S]*?(?=\n\n【候选成员：|\n\n【本群共同记忆|\n\n【单群时间轴互通|\n\n【跨室通鉴|\n\n【刚刚发生的|\n\n【严格人数|$)/g;
         const matches = [...sysText.matchAll(blockRe)];
         if (matches.length === 0) return sysText;
 
@@ -1502,7 +1595,7 @@
                 continue;
             }
 
-            const queryText = extractRecentChatQueryFromPayload(messages, cfg.quoteCount, ch.id);
+            const queryText = await extractRecentChatQueryFromPayload(messages, cfg.quoteCount, ch.id, 'group');
             const { recalled } = await queryVectorMemoriesForChar(ch.id, queryText, 12000);
             const recalledLines = formatRecalledMemoryLines(recalled);
 
@@ -1601,7 +1694,10 @@
                                     if (targetChar) {
                                         const cfg = getCharVecCfg(targetChar.id);
                                         if (cfg.enabled) {
-                                            const queryText = extractRecentChatQueryFromPayload(payload.messages, cfg.quoteCount, targetChar.id);
+                                            const modeHint = sysText.includes('[线下剧情扮演角色：')
+                                                ? 'story'
+                                                : (sysText.includes('【发信模式与特殊交互指令】') ? 'online_single' : 'single');
+                                            const queryText = await extractRecentChatQueryFromPayload(payload.messages, cfg.quoteCount, targetChar.id, modeHint);
                                             const { recalled } = await queryVectorMemoriesForChar(targetChar.id, queryText, 12000);
                                             const recalledLines = formatRecalledMemoryLines(recalled);
                                             modifiedSys = replaceOrInjectSingleMemoryInSystem(sysText, targetChar.id, recalledLines);
