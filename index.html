@@ -6660,6 +6660,9 @@
             color: #9e443b;
             margin-top: 2px;
         }
+        html[data-ui-theme="night"] .rp-detail-total {
+            color: #f08a80;
+        }
         .rp-claim-row {
             display: flex;
             justify-content: space-between;
@@ -24391,8 +24394,9 @@
         let currentActionTransferMsgId = null;
 
         function openTransferActionModal(msgId, e) {
-            if (e) e.stopPropagation();
             if (typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode) return;
+            if (typeof isBubbleJustOpened !== 'undefined' && isBubbleJustOpened) return;
+            if (e) e.stopPropagation();
             if (!currentChatCharId) return;
             const msg = (chatHistories[currentChatCharId] || []).find(m => m && m.id === msgId);
             if (!msg || msg.type !== 'transfer') return;
@@ -34312,7 +34316,7 @@ ${fullLyricDigest}
                         .map(sel => {
                             let s = sel.trim();
                             if (!s) return '';
-                            s = s.replace(/#view-chat-chamber|#bubble-live-preview/g, scopeSelector);
+                            s = s.replace(/#view-chat-chamber|#view-group-chamber|#bubble-live-preview/g, scopeSelector);
                             if (s.startsWith(scopeSelector)) return s;
                             return `${scopeSelector} ${s}`;
                         })
@@ -40712,8 +40716,8 @@ ${blockedNote}${bridgeRuleBlock}
         };
 
         window.openGroupRedPacketDetail = function(msgId, e) {
+            if (isGrpBatchMode || grpBubbleJustOpened || !currentGroupId) return;
             if (e) e.stopPropagation();
-            if (isGrpBatchMode || !currentGroupId) return;
             const msg = (groupHistories[currentGroupId] || []).find(m => m.id === msgId);
             if (!msg || msg.type !== 'redpacket') return;
             currentViewingRpMsgId = msgId;
@@ -42429,7 +42433,7 @@ ${voiceRuleLine}${stickerRuleLine}
                         }
 
                         // 8. 普通文字气泡（兜底剥离空壳标签）
-                        const cleanText = seg.replace(/[\[【]\s*(?:QUOTE|DM|DM_TRANSFER|DM_VOICE|DM_STICKER|DM_LOCATION|VIDEO|CALL|VOICE|STICKER|LOCATION|REDPACKET|MUTE|UNMUTE|KICK|禁言|解禁|解除禁言|踢群|踢出|移出群聊|私聊转账|私下转账|私聊语音|私下语音|私聊表情包?|私下表情包?|私聊定位|私下定位)\s*[:：]?\s*[\]】]/gi, '').trim();
+                        const cleanText = seg.replace(/[\[【]\s*(?:QUOTE|DM|DM_TRANSFER|DM_VOICE|DM_STICKER|DM_LOCATION|VIDEO|CALL|VOICE|STICKER|LOCATION|REDPACKET|GRAB_RP|抢红包|领红包|拆红包|MUTE|UNMUTE|KICK|禁言|解禁|解除禁言|踢群|踢出|移出群聊|私聊转账|私下转账|私聊语音|私下语音|私聊表情包?|私下表情包?|私聊定位|私下定位)\s*[:：]?\s*[\]】]/gi, '').trim();
                         if (!cleanText) return;
                         if (lineInDmMode) {
                             dmEvents.push({ charId: speakerId, type: 'raw', text: cleanText });
