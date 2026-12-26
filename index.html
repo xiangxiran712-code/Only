@@ -34096,40 +34096,80 @@ ${fullLyricDigest}
 请自然保持你原本的人格与语气：你确实听得到这首歌，也知道这首歌的歌名、正在唱到的歌词以及整首歌表达的内容与情绪；如果对方聊起这首歌或在听歌氛围中对话，请温柔自然地呼应，不必像机器人一样生硬背诵数据。`;
         }
 
-        // 零侵入式 AI 共听上下文协处理器（仅在开启“一起听歌”且正在发往大模型聊天接口时自动注入）
-        (function installListenTogetherAiBridge() {
-            if (window.__acousticsFetchBridgeInstalled) return;
-            window.__acousticsFetchBridgeInstalled = true;
+        // 统一单次解析 LLM 请求管道（全局仅包装 1 次 window.fetch，彻底消除多层套娃与重复 JSON 序列化）
+        (function installUnifiedLlmFetchPipeline() {
+            if (window.DossierFetchPipeline) return;
             const rawFetch = window.fetch.bind(window);
+            const middlewares = [];
+
+            window.DossierFetchPipeline = {
+                use(name, fn) {
+                    if (typeof fn !== 'function') return;
+                    if (middlewares.some(m => m.name === name)) return;
+                    middlewares.push({ name, fn });
+                }
+            };
 
             window.fetch = function(input, init) {
                 try {
                     const method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
-                    if (method === 'POST' && init && typeof init.body === 'string' && init.body.trim().startsWith('{')) {
-                        const sharedContext = buildListenTogetherPromptBlock();
-                        if (sharedContext) {
-                            const payload = JSON.parse(init.body);
+                    if (
+                        middlewares.length > 0 &&
+                        method === 'POST' &&
+                        init && typeof init.body === 'string' &&
+                        init.body.includes('"messages"')
+                    ) {
+                        const trimmed = init.body.trim();
+                        if (trimmed.startsWith('{')) {
+                            const payload = JSON.parse(trimmed);
                             if (payload && Array.isArray(payload.messages) && payload.messages.length > 0) {
-                                const hasUserTurn = payload.messages.some(m => m && m.role === 'user');
-                                if (hasUserTurn) {
-                                    const clonedMessages = payload.messages.map(m => ({ ...m }));
-                                    const sysIdx = clonedMessages.findIndex(m => m && m.role === 'system');
-                                    if (sysIdx >= 0 && typeof clonedMessages[sysIdx].content === 'string') {
-                                        clonedMessages[sysIdx].content += sharedContext;
-                                    } else {
-                                        clonedMessages.unshift({ role: 'system', content: sharedContext.trim() });
-                                    }
-                                    const nextInit = { ...init, body: JSON.stringify({ ...payload, messages: clonedMessages }) };
-                                    return rawFetch(input, nextInit);
+                                const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                                const firstSysText = payload.messages[0]?.role === 'system'
+                                    ? String(payload.messages[0].content || '')
+                                    : '';
+                                const ctx = {
+                                    urlStr,
+                                    isChatCompletion: urlStr.includes('/chat/completions'),
+                                    isBlocked: firstSysText.includes('你已被对方拉黑') || firstSysText.includes('已经将你拉黑'),
+                                    isInternal: Boolean((window.__storyModeInternalReq > 0) || (window.__yueweiInternalLlmReq > 0)),
+                                    mutated: false
+                                };
+
+                                for (let i = 0; i < middlewares.length; i++) {
+                                    try {
+                                        if (middlewares[i].fn(payload, ctx) === true) {
+                                            ctx.mutated = true;
+                                        }
+                                    } catch (mwErr) {}
+                                }
+
+                                if (ctx.mutated) {
+                                    return rawFetch(input, { ...init, body: JSON.stringify(payload) });
                                 }
                             }
                         }
                     }
                 } catch (e) {
-                    // 安全回退，绝不影响原有请求
+                    // 安全回退，绝不阻塞原生请求
                 }
                 return rawFetch(input, init);
             };
+
+            // 挂载：一起听歌实时共听（拉黑期间自动切断）
+            window.DossierFetchPipeline.use('listen_together', (payload, ctx) => {
+                if (ctx.isBlocked || window.__dossierBlockedListenOff) return false;
+                if (!payload.messages.some(m => m && m.role === 'user')) return false;
+                const sharedContext = buildListenTogetherPromptBlock();
+                if (!sharedContext) return false;
+
+                const sysIdx = payload.messages.findIndex(m => m && m.role === 'system');
+                if (sysIdx >= 0 && typeof payload.messages[sysIdx].content === 'string') {
+                    payload.messages[sysIdx].content += sharedContext;
+                } else {
+                    payload.messages.unshift({ role: 'system', content: sharedContext.trim() });
+                }
+                return true;
+            });
         })();
         
         // ================= 见素扩展 // 气泡美化引擎（全局/单角色 + CSS自定义）& 全应用字体 =================
@@ -35475,8 +35515,10 @@ ${blockedNote}${bridgeRuleBlock}
             if (!Array.isArray(hist) || hist.length === 0) return;
 
             const pos = getChatBubbleTimePos();
+            const visCount = typeof chatVisibleCount === 'number' ? chatVisibleCount : 30;
+            const visibleHist = hist.length > visCount ? hist.slice(-visCount) : hist;
             const msgMap = new Map();
-            hist.forEach(m => {
+            visibleHist.forEach(m => {
                 if (m && m.id) msgMap.set(m.id, m);
             });
 
@@ -36323,18 +36365,93 @@ ${blockedNote}${bridgeRuleBlock}
 
         // ================= 修复 3 & 4：增量只写新资源 + 全模块水合锁 + 安全还原 =================
 
-        // 3.1 聊天记录：增量存新图 + 自动剔除失效 blob 链接
+        // 3.1 聊天记录：按角色分键增量落盘（仅写入变动角色，彻底告别万条全量重写卡顿）
+        const CHAT_INDEX_DB_KEY = 'dossier_chat_hist_index';
+        const chatSigCache = new Map(); // cid -> 上次已落盘指纹
+        let lastChatSaveOk = true;
+
+        function hashField32(h, s) {
+            if (s === undefined || s === null || s === '') return h;
+            const str = String(s);
+            for (let i = 0; i < str.length; i++) {
+                h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+            }
+            return h;
+        }
+
+        function computeCharChatSignature(list) {
+            if (!Array.isArray(list) || list.length === 0) return '0:0';
+            let h = 5381;
+            let cnt = 0;
+            for (let i = 0; i < list.length; i++) {
+                const m = list[i];
+                if (!m || m.type === 'typing') continue;
+                cnt++;
+                h = hashField32(h, m.id);
+                h = hashField32(h, m.type);
+                h = hashField32(h, m.text);
+                h = hashField32(h, m.quote);
+                h = hashField32(h, m.status);
+                h = hashField32(h, m.amount);
+                h = hashField32(h, m.note);
+                h = hashField32(h, m.summaryLabel);
+                h = hashField32(h, m.audioDbKey);
+                if (m.audioBlobUrl && !String(m.audioBlobUrl).startsWith('blob:')) {
+                    h = hashField32(h, m.audioBlobUrl);
+                }
+                h = hashField32(h, m.showAsr ? '1' : '0');
+                h = hashField32(h, m.blockedMark ? '1' : '0');
+                if (Array.isArray(m.transcript)) h = hashField32(h, m.transcript.length);
+            }
+            return `${cnt}:${h >>> 0}`;
+        }
+
+        function mergeMsgListsById(lists) {
+            const byId = new Map();
+            const noId = [];
+            lists.forEach(arr => {
+                if (!Array.isArray(arr)) return;
+                arr.forEach(m => {
+                    if (!m || m.type === 'typing') return;
+                    if (m.id) {
+                        if (!byId.has(m.id)) byId.set(m.id, m);
+                    } else {
+                        noId.push(m);
+                    }
+                });
+            });
+            const combined = [...byId.values(), ...noId];
+            const getTs = (m) => {
+                if (Number.isFinite(Number(m.timestamp))) return Number(m.timestamp);
+                if (typeof m.id === 'string') {
+                    const hit = m.id.match(/(\d{13})/);
+                    if (hit) return parseInt(hit[1], 10);
+                }
+                return 0;
+            };
+            combined.sort((a, b) => getTs(a) - getTs(b));
+            return combined;
+        }
+
         saveChatToStorage = function() {
             if (!isChatHistoriesHydrated) {
                 return chatSaveQueue;
             }
             chatSaveQueue = chatSaveQueue.then(async () => {
-                const cleanHistories = {};
+                const currentCids = Object.keys(chatHistories);
+                const currentCidSet = new Set(currentCids);
                 const assetTasks = [];
+                const dirtyChars = [];
+                let indexChanged = false;
 
-                Object.keys(chatHistories).forEach(cid => {
+                // 1. 仅筛出内容真正发生变动的角色（日常发消息通常只有 1 位）
+                for (const cid of currentCids) {
                     const list = (chatHistories[cid] || []).filter(m => m && m.type !== 'typing');
-                    cleanHistories[cid] = list.map(m => {
+                    const sig = computeCharChatSignature(list);
+                    if (chatSigCache.get(cid) === sig) continue;
+                    if (!chatSigCache.has(cid)) indexChanged = true;
+
+                    const cleanList = list.map(m => {
                         const copy = { ...m };
                         if (copy.audioBlobUrl && typeof copy.audioBlobUrl === 'string' && copy.audioBlobUrl.startsWith('blob:')) {
                             copy.audioBlobUrl = null;
@@ -36366,32 +36483,81 @@ ${blockedNote}${bridgeRuleBlock}
                         }
                         return copy;
                     });
-                });
+                    dirtyChars.push({ cid, sig, cleanList });
+                }
+
+                // 2. 清理已被销毁角色的独立分键
+                const deletedCids = [];
+                for (const oldCid of chatSigCache.keys()) {
+                    if (!currentCidSet.has(oldCid)) {
+                        deletedCids.push(oldCid);
+                        indexChanged = true;
+                    }
+                }
+
+                if (dirtyChars.length === 0 && deletedCids.length === 0) return;
 
                 if (assetTasks.length > 0) {
                     await Promise.all(assetTasks);
                 }
 
-                const savedToDb = await DossierDB.save('dossier_chat_histories', cleanHistories);
-                if (!savedToDb) {
+                let allOk = true;
+                for (const item of dirtyChars) {
+                    const ok = await DossierDB.save(`chat_hist_${item.cid}`, item.cleanList);
+                    if (ok) {
+                        chatSigCache.set(item.cid, item.sig);
+                    } else {
+                        allOk = false;
+                    }
+                }
+
+                for (const delCid of deletedCids) {
+                    await DossierDB.delete(`chat_hist_${delCid}`);
+                    chatSigCache.delete(delCid);
+                }
+
+                if (!allOk) {
+                    lastChatSaveOk = false;
                     alert('「存储提醒」\n本地数据库写入异常，请立即前往「个人中心 → 溯影」导出备份，以免记录丢失！');
                     return;
                 }
+
+                if (indexChanged || dirtyChars.length > 0) {
+                    const idxOk = await DossierDB.save(CHAT_INDEX_DB_KEY, currentCids);
+                    lastChatSaveOk = Boolean(idxOk);
+                } else {
+                    lastChatSaveOk = true;
+                }
                 try { localStorage.removeItem('dossier_chat_histories'); } catch (e) {}
             }).catch(err => {
+                lastChatSaveOk = false;
                 console.warn('聊天记录落盘队列异常:', err);
             });
             return chatSaveQueue;
         };
 
         hydrateChatHistoriesFromStorage = async function() {
-            let dbData = null;
+            const perCharDbData = {};
+            let legacyDbData = null;
             let lsData = null;
             const hasLsLegacy = Boolean(localStorage.getItem('dossier_chat_histories'));
 
+            // 1. 优先读取新版按角色分键存储
+            try {
+                const idxList = parseIfJsonString(await DossierDB.get(CHAT_INDEX_DB_KEY));
+                if (Array.isArray(idxList)) {
+                    for (const cid of idxList) {
+                        if (!cid) continue;
+                        const arr = parseIfJsonString(await DossierDB.get(`chat_hist_${cid}`));
+                        if (Array.isArray(arr)) perCharDbData[cid] = arr;
+                    }
+                }
+            } catch (e) {}
+
+            // 2. 兼容读取旧版整包键与旧 localStorage 残留（用于首次升级或导入旧备份）
             try {
                 const rawDb = parseIfJsonString(await DossierDB.get('dossier_chat_histories'));
-                if (rawDb && typeof rawDb === 'object') dbData = rawDb;
+                if (rawDb && typeof rawDb === 'object') legacyDbData = rawDb;
             } catch (e) {}
 
             try {
@@ -36400,28 +36566,36 @@ ${blockedNote}${bridgeRuleBlock}
             } catch (e) {}
 
             const allCharIds = new Set([
+                ...Object.keys(perCharDbData),
+                ...Object.keys(legacyDbData || {}),
                 ...Object.keys(lsData || {}),
-                ...Object.keys(dbData || {}),
                 ...Object.keys(chatHistories || {})
             ]);
 
             const merged = {};
+            let needsMigrationSave = Boolean(legacyDbData) || hasLsLegacy;
+
             allCharIds.forEach(cid => {
-                const candidates = [
-                    Array.isArray(dbData?.[cid]) ? dbData[cid] : [],
-                    Array.isArray(lsData?.[cid]) ? lsData[cid] : [],
-                    Array.isArray(chatHistories?.[cid]) ? chatHistories[cid] : []
-                ];
-                candidates.sort((a, b) => b.length - a.length);
-                merged[cid] = candidates[0].filter(m => m && m.type !== 'typing');
+                const splitArr = Array.isArray(perCharDbData[cid]) ? perCharDbData[cid] : null;
+                const legArr = Array.isArray(legacyDbData?.[cid]) ? legacyDbData[cid] : null;
+                const lsArr = Array.isArray(lsData?.[cid]) ? lsData[cid] : null;
+                const memArr = Array.isArray(chatHistories?.[cid]) ? chatHistories[cid] : null;
+
+                if (splitArr && !legArr && !lsArr) {
+                    merged[cid] = splitArr.filter(m => m && m.type !== 'typing');
+                } else {
+                    // 若存在旧版整包数据或合并备份，按消息 ID 无损合并并排序
+                    merged[cid] = mergeMsgListsById([splitArr, legArr, lsArr, memArr]);
+                    needsMigrationSave = true;
+                }
             });
 
-            let needsMigrationSave = !dbData || hasLsLegacy;
-
             for (const cid of Object.keys(merged)) {
+                let charWasDirty = !Array.isArray(perCharDbData[cid]) || Boolean(legacyDbData?.[cid]) || Boolean(lsData?.[cid]);
                 for (const msg of merged[cid]) {
                     if (msg.audioBlobUrl && typeof msg.audioBlobUrl === 'string' && msg.audioBlobUrl.startsWith('blob:')) {
                         msg.audioBlobUrl = null;
+                        charWasDirty = true;
                         needsMigrationSave = true;
                     }
                     if (msg.type === 'image') {
@@ -36433,6 +36607,7 @@ ${blockedNote}${bridgeRuleBlock}
                                 persistedAssetCache.set(dbKey, restored);
                             }
                         } else if (msg.imageUrl && msg.imageUrl.startsWith('data:image')) {
+                            charWasDirty = true;
                             needsMigrationSave = true;
                         }
                     } else if (msg.type === 'sticker') {
@@ -36456,6 +36631,7 @@ ${blockedNote}${bridgeRuleBlock}
                                 persistedAssetCache.set(dbKey, restoredStk);
                             }
                         } else if (msg.url && msg.url.startsWith('data:image')) {
+                            charWasDirty = true;
                             needsMigrationSave = true;
                         }
                     } else if (msg.type === 'forum_post' && msg.postSnapshot && msg.postSnapshot.image) {
@@ -36467,9 +36643,13 @@ ${blockedNote}${bridgeRuleBlock}
                                 persistedAssetCache.set(dbKey, restoredImg);
                             }
                         } else if (msg.postSnapshot.image.startsWith('data:image')) {
+                            charWasDirty = true;
                             needsMigrationSave = true;
                         }
                     }
+                }
+                if (!charWasDirty) {
+                    chatSigCache.set(cid, computeCharChatSignature(merged[cid]));
                 }
             }
 
@@ -36478,6 +36658,10 @@ ${blockedNote}${bridgeRuleBlock}
 
             if (needsMigrationSave) {
                 await saveChatToStorage();
+                // 确认新版分键与索引均写入成功后，才释放旧版整包大键以腾出空间
+                if (legacyDbData && lastChatSaveOk) {
+                    await DossierDB.delete('dossier_chat_histories');
+                }
             }
 
             if (currentChatCharId && document.getElementById('view-chat-chamber')?.classList.contains('active')) {
@@ -36893,153 +37077,7 @@ ${blockedNote}${bridgeRuleBlock}
                 }
             }, 300);
         });
-        // ================= 作用域隔离锁 & 移除高危清除卡片 =================
-        function isOwnDossierLsKey(k) {
-            return typeof k === 'string' && (k.startsWith('dossier_') || k === 'anniversary_origin');
-        }
-
-        // 1. 直接从界面移除「5MB 空间占用大户 / 清除 / 一键瘦身」卡片，杜绝误删
-        const auditHost = document.getElementById('repo-ls-breakdown');
-        if (auditHost) {
-            const auditCard = auditHost.closest('.backdrop-setting-card');
-            if (auditCard) auditCard.remove();
-        }
-        deleteSpecificLocalStorageKey = function() {};
-        migrateLocalStorageToIndexedDB = async function() {};
-
-        // 2. 存储测算只统计本应用自己的键值，不再混入同域名其他网页
-        measureLocalStorageUsage = function() {
-            let bytes = 0;
-            let count = 0;
-            for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i) || '';
-                if (!isOwnDossierLsKey(k)) continue;
-                const v = localStorage.getItem(k) || '';
-                bytes += new Blob([k, v]).size;
-                count++;
-            }
-            return { bytes, count };
-        };
-
-        // 3. 导出备份只打包本应用数据，不掺杂其他游戏存档
-        exportAllDossierData = async function() {
-            const btn = document.getElementById('btn-repo-export');
-            const oldText = btn ? btn.innerText : '';
-            if (btn) {
-                btn.disabled = true;
-                btn.innerText = '正在打包全量数据...';
-            }
-            try {
-                const lsSnapshot = {};
-                for (let i = 0; i < localStorage.length; i++) {
-                    const k = localStorage.key(i);
-                    if (k !== null && isOwnDossierLsKey(k)) {
-                        lsSnapshot[k] = localStorage.getItem(k);
-                    }
-                }
-                const idbSnapshot = await DossierDB.exportAllStores();
-                const backupPayload = {
-                    format: 'DOSSIER_FULL_BACKUP',
-                    version: 1,
-                    exportedAt: new Date().toISOString(),
-                    localStorage: lsSnapshot,
-                    indexedDB: idbSnapshot
-                };
-                const blob = new Blob([JSON.stringify(backupPayload)], { type: 'application/json;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const now = new Date();
-                const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `Dossier_Backup_${stamp}.json`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                setTimeout(() => URL.revokeObjectURL(url), 5000);
-            } catch (err) {
-                alert(`导出失败：${err.message}`);
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerText = oldText;
-                }
-            }
-        };
-
-        // 4. 覆盖还原绝不调用 localStorage.clear()，仅清理并还原属于本应用的键值
-        handleRepositoryImportFile = async function(e) {
-            const file = e.target.files[0];
-            e.target.value = '';
-            if (!file) return;
-
-            const btn = document.getElementById('btn-repo-import');
-            const oldText = btn ? btn.innerText : '';
-            if (btn) {
-                btn.disabled = true;
-                btn.innerText = '正在解析并校验备份...';
-            }
-            try {
-                const parsed = JSON.parse(await file.text());
-                if (!parsed || typeof parsed !== 'object' || (!parsed.localStorage && !parsed.indexedDB)) {
-                    throw new Error('该文件不是有效的溯影备份文件。');
-                }
-                const ownLsEntries = parsed.localStorage && typeof parsed.localStorage === 'object'
-                    ? Object.entries(parsed.localStorage).filter(([k, v]) => isOwnDossierLsKey(k) && typeof v === 'string')
-                    : [];
-                let idbItemsCount = 0;
-                if (parsed.indexedDB) {
-                    Object.values(parsed.indexedDB).forEach(arr => {
-                        if (Array.isArray(arr)) idbItemsCount += arr.length;
-                    });
-                }
-                const modeDesc = repositoryImportMode === 'overwrite'
-                    ? '【覆盖还原】仅重置本应用数据并恢复此备份（绝不影响同域名其他网页）'
-                    : '【增量合并】保留现有数据并补入/更新此备份条目';
-                const exportTime = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('zh-CN') : '未知时间';
-
-                if (!confirm(`确认导入备份文件？\n\n备份时刻：${exportTime}\n包含数据：档案设置 ${ownLsEntries.length} 项，媒体图库 ${idbItemsCount} 项\n模式：${modeDesc}`)) {
-                    return;
-                }
-                if (btn) btn.innerText = '正在写入恢复数据...';
-                const isOverwrite = repositoryImportMode === 'overwrite';
-
-                if (parsed.indexedDB && typeof parsed.indexedDB === 'object') {
-                    await DossierDB.importAllStores(parsed.indexedDB, isOverwrite);
-                }
-                if (isOverwrite) {
-                    const toRemove = [];
-                    for (let i = 0; i < localStorage.length; i++) {
-                        const k = localStorage.key(i);
-                        if (k && isOwnDossierLsKey(k)) toRemove.push(k);
-                    }
-                    toRemove.forEach(k => localStorage.removeItem(k));
-                }
-                for (const [k, v] of ownLsEntries) {
-                    if (IDB_PRIMARY_KEYS.has(k)) {
-                        const alreadyInDb = await DossierDB.get(k);
-                        if (!alreadyInDb) await DossierDB.save(k, parseIfJsonString(v));
-                        if (SMALL_MIRROR_KEYS.has(k)) {
-                            try { localStorage.setItem(k, v); } catch (err) {}
-                        }
-                        continue;
-                    }
-                    try {
-                        localStorage.setItem(k, v);
-                    } catch (lsErr) {
-                        await DossierDB.save(k, parseIfJsonString(v));
-                    }
-                }
-                alert('数据已全部还原完毕！即将刷新工作台。');
-                window.location.reload();
-            } catch (err) {
-                alert(`导入受阻：${err.message}`);
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerText = oldText;
-                }
-            }
-        };
+        // （同域安全隔离与全量备份还原已统一收口至下方 installDossierQualityAndSafetyPatch 模块）
     })();
     </script>
     <!-- ================= 功能全链路修复 & 同域安全隔离补丁 ================= -->
@@ -37259,9 +37297,25 @@ ${blockedNote}${bridgeRuleBlock}
                 return mergeArrayById(cur, inc);
             }
 
-            // 2. 字符串数组并集（世界书目录、置顶角色、分组等）
-            if (key === 'dossier_worldbook_folders') {
+            // 2. 字符串数组并集（世界书目录、角色聊天分键索引等）
+            if (key === 'dossier_worldbook_folders' || key === 'dossier_chat_hist_index') {
                 return Array.from(new Set([...(Array.isArray(cur) ? cur : []), ...(Array.isArray(inc) ? inc : [])]));
+            }
+
+            // 2.5 新版按角色独立分键聊天记录：逐条按 ID 去重并按时间排序
+            if (key.startsWith('chat_hist_')) {
+                const merged = mergeArrayById(cur, inc);
+                const getTs = (m) => {
+                    if (!m) return 0;
+                    if (Number.isFinite(Number(m.timestamp))) return Number(m.timestamp);
+                    if (typeof m.id === 'string') {
+                        const hit = m.id.match(/(\d{13})/);
+                        if (hit) return parseInt(hit[1], 10);
+                    }
+                    return 0;
+                };
+                merged.sort((a, b) => getTs(a) - getTs(b));
+                return merged;
             }
 
             // 3. 按对象分桶的消息/记忆/剧情记录表
@@ -38157,56 +38211,33 @@ ${blockedNote}${bridgeRuleBlock}
         };
 
         // ================= 8. 限制历史图片重传：仅携带最近 2 张原图，防 413 报错与烧额度 =================
-        if (!window.__dossierVisionCapInstalled) {
-            window.__dossierVisionCapInstalled = true;
-            const _prevFetch = window.fetch.bind(window);
+        if (window.DossierFetchPipeline) {
             const MAX_HISTORY_IMAGES = 2;
-
-            window.fetch = function(input, init) {
-                try {
-                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-                    const method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
-                    if (
-                        method === 'POST' &&
-                        urlStr.includes('/chat/completions') &&
-                        init && typeof init.body === 'string' &&
-                        init.body.includes('"image_url"')
-                    ) {
-                        const payload = JSON.parse(init.body);
-                        if (payload && Array.isArray(payload.messages)) {
-                            let imgMsgCount = 0;
-                            const trimmedMessages = payload.messages.map(m => m);
-                            for (let i = trimmedMessages.length - 1; i >= 0; i--) {
-                                const msg = trimmedMessages[i];
-                                if (msg && Array.isArray(msg.content) && msg.content.some(p => p && p.type === 'image_url')) {
-                                    imgMsgCount++;
-                                    if (imgMsgCount > MAX_HISTORY_IMAGES) {
-                                        const textParts = msg.content
-                                            .filter(p => p && p.type === 'text' && p.text)
-                                            .map(p => p.text)
-                                            .join(' ');
-                                        trimmedMessages[i] = {
-                                            role: msg.role,
-                                            content: textParts
-                                                ? `${textParts} [更早发送的图片，已略去原图以节省上下文]`
-                                                : '[更早发送的一张图片，已略去原图以节省上下文]'
-                                        };
-                                    }
-                                }
-                            }
-                            if (imgMsgCount > MAX_HISTORY_IMAGES) {
-                                return _prevFetch(input, {
-                                    ...init,
-                                    body: JSON.stringify({ ...payload, messages: trimmedMessages })
-                                });
-                            }
+            window.DossierFetchPipeline.use('vision_cap', (payload, ctx) => {
+                if (!ctx.isChatCompletion) return false;
+                let imgMsgCount = 0;
+                let changed = false;
+                for (let i = payload.messages.length - 1; i >= 0; i--) {
+                    const msg = payload.messages[i];
+                    if (msg && Array.isArray(msg.content) && msg.content.some(p => p && p.type === 'image_url')) {
+                        imgMsgCount++;
+                        if (imgMsgCount > MAX_HISTORY_IMAGES) {
+                            const textParts = msg.content
+                                .filter(p => p && p.type === 'text' && p.text)
+                                .map(p => p.text)
+                                .join(' ');
+                            payload.messages[i] = {
+                                role: msg.role,
+                                content: textParts
+                                    ? `${textParts} [更早发送的图片，已略去原图以节省上下文]`
+                                    : '[更早发送的一张图片，已略去原图以节省上下文]'
+                            };
+                            changed = true;
                         }
                     }
-                } catch (err) {
-                    // 安全回退，绝不阻塞正常请求
                 }
-                return _prevFetch(input, init);
-            };
+                return changed;
+            });
         }
     })();
     </script>
@@ -38241,39 +38272,7 @@ ${blockedNote}${bridgeRuleBlock}
             return out;
         };
 
-        // 2. 拉黑期间彻底切断「一起听歌」同步，避免冷战出戏
-        const _prevBuildListen = buildListenTogetherPromptBlock;
-        buildListenTogetherPromptBlock = function() {
-            if (window.__dossierBlockedListenOff) return '';
-            return _prevBuildListen();
-        };
-
-        if (!window.__dossierBlockListenGuardInstalled) {
-            window.__dossierBlockListenGuardInstalled = true;
-            const _prevFetch = window.fetch.bind(window);
-            window.fetch = function(input, init) {
-                let isBlockedReq = false;
-                try {
-                    if (
-                        init &&
-                        typeof init.body === 'string' &&
-                        (init.body.includes('你已被对方拉黑') || init.body.includes('已经将你拉黑'))
-                    ) {
-                        isBlockedReq = true;
-                    }
-                } catch (e) {}
-
-                if (isBlockedReq) {
-                    window.__dossierBlockedListenOff = true;
-                    try {
-                        return _prevFetch(input, init);
-                    } finally {
-                        window.__dossierBlockedListenOff = false;
-                    }
-                }
-                return _prevFetch(input, init);
-            };
-        }
+        // 2. 拉黑断共听已并入 DossierFetchPipeline 统一判定
     })();
     </script>
     <!-- ================= 尺素 // TRANSCRIPTS 历史聊天存档引擎 ================= -->
@@ -44684,39 +44683,20 @@ ${snap.visibleText}
 请保持你原本的人格、称呼与聊天语气，像就靠在对方身旁共读这一页一样，自然地结合当前页的剧情、细节或人物展开讨论与吐槽；切勿生硬背诵系统提示。`;
         }
 
-        // 无侵入式协处理器：将当前页文字自动注入给共读角色，且实时刷新悬浮单聊窗
-        if (!window.__yueweiCoReadBridgeInstalled) {
-            window.__yueweiCoReadBridgeInstalled = true;
-            const _rawFetch = window.fetch.bind(window);
-            window.fetch = function(input, init) {
-                try {
-                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-                    const method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
-                    if (
-                        window.__yueweiInternalLlmReq === 0 &&
-                        method === 'POST' &&
-                        urlStr.includes('/chat/completions') &&
-                        init && typeof init.body === 'string' &&
-                        init.body.trim().startsWith('{')
-                    ) {
-                        const payload = JSON.parse(init.body);
-                        const coReadBlock = buildCoReadingPromptBlock(payload);
-                        if (coReadBlock) {
-                            if (payload && Array.isArray(payload.messages) && payload.messages.length > 0) {
-                                const cloned = payload.messages.map(m => ({ ...m }));
-                                const sysIdx = cloned.findIndex(m => m && m.role === 'system');
-                                if (sysIdx >= 0 && typeof cloned[sysIdx].content === 'string') {
-                                    cloned[sysIdx].content += coReadBlock;
-                                } else {
-                                    cloned.unshift({ role: 'system', content: coReadBlock.trim() });
-                                }
-                                return _rawFetch(input, { ...init, body: JSON.stringify({ ...payload, messages: cloned }) });
-                            }
-                        }
-                    }
-                } catch (e) {}
-                return _rawFetch(input, init);
-            };
+        // 挂载至统一管道：将当前书页文字自动注入给共读角色
+        if (window.DossierFetchPipeline) {
+            window.DossierFetchPipeline.use('yuewei_coread', (payload, ctx) => {
+                if (!ctx.isChatCompletion || window.__yueweiInternalLlmReq > 0) return false;
+                const coReadBlock = buildCoReadingPromptBlock(payload);
+                if (!coReadBlock) return false;
+                const sysIdx = payload.messages.findIndex(m => m && m.role === 'system');
+                if (sysIdx >= 0 && typeof payload.messages[sysIdx].content === 'string') {
+                    payload.messages[sysIdx].content += coReadBlock;
+                } else {
+                    payload.messages.unshift({ role: 'system', content: coReadBlock.trim() });
+                }
+                return true;
+            });
         }
 
         // 挂钩原单聊渲染与弹条：让小窗实时呈现打字态、收到新消息时自动刷新或点亮未读红点
@@ -52307,8 +52287,10 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 const res = _prevRenderChatForShare.apply(this, args);
                 if (!currentChatCharId) return res;
                 const list = chatHistories[currentChatCharId] || [];
+                const visCount = typeof chatVisibleCount === 'number' ? chatVisibleCount : 30;
+                const visibleList = list.length > visCount ? list.slice(-visCount) : list;
                 let replaced = false;
-                list.forEach(msg => {
+                visibleList.forEach(msg => {
                     if (!msg || msg.type !== 'forum_post' || !msg.postSnapshot) return;
                     const rowEl = document.getElementById(`chat-row-${msg.id}`);
                     const payloadEl = document.getElementById(`payload-${msg.id}`);
@@ -52339,8 +52321,11 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             window.renderGroupStream = function(...args) {
                 const res = _prevRenderGrpForShare.apply(this, args);
                 const list = window.__DossierGroupBridge?.getCurrentGroupMessages?.() || [];
+                const grpStreamEl = document.getElementById('group-message-stream');
+                const visCount = grpStreamEl ? Math.max(30, grpStreamEl.querySelectorAll('.chat-bubble-row, .grp-sys-notice').length) : 30;
+                const visibleList = list.length > visCount ? list.slice(-visCount) : list;
                 let replaced = false;
-                list.forEach(msg => {
+                visibleList.forEach(msg => {
                     if (!msg || msg.type !== 'forum_post' || !msg.postSnapshot) return;
                     const rowEl = document.getElementById(`grp-row-${msg.id}`);
                     const payloadEl = document.getElementById(`grp-payload-${msg.id}`);
@@ -53299,8 +53284,10 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 const res = _prevRenderChat.apply(this, args);
                 if (!currentChatCharId) return res;
                 const list = chatHistories[currentChatCharId] || [];
+                const visCount = typeof chatVisibleCount === 'number' ? chatVisibleCount : 30;
+                const visibleList = list.length > visCount ? list.slice(-visCount) : list;
                 let replaced = false;
-                list.forEach(msg => {
+                visibleList.forEach(msg => {
                     if (!msg || msg.type !== 'chat_forward' || !msg.forwardSnapshot) return;
                     const rowEl = document.getElementById(`chat-row-${msg.id}`);
                     const payloadEl = document.getElementById(`payload-${msg.id}`);
@@ -53330,8 +53317,11 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             window.renderGroupStream = function(...args) {
                 const res = _prevRenderGrp.apply(this, args);
                 const list = window.__DossierGroupBridge?.getCurrentGroupMessages?.() || [];
+                const grpStreamEl = document.getElementById('group-message-stream');
+                const visCount = grpStreamEl ? Math.max(30, grpStreamEl.querySelectorAll('.chat-bubble-row, .grp-sys-notice').length) : 30;
+                const visibleList = list.length > visCount ? list.slice(-visCount) : list;
                 let replaced = false;
-                list.forEach(msg => {
+                visibleList.forEach(msg => {
                     if (!msg || msg.type !== 'chat_forward' || !msg.forwardSnapshot) return;
                     const rowEl = document.getElementById(`grp-row-${msg.id}`);
                     const payloadEl = document.getElementById(`grp-payload-${msg.id}`);
@@ -55876,29 +55866,14 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             playBurstMessageStream.__withMarketGift = true;
         }
 
-        if (!window.__marketGiftFetchBridgeInstalled) {
-            window.__marketGiftFetchBridgeInstalled = true;
-            const _prevFetch = window.fetch.bind(window);
-            window.fetch = function(input, init) {
-                try {
-                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-                    const method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
-                    if (
-                        method === 'POST' &&
-                        urlStr.includes('/chat/completions') &&
-                        init && typeof init.body === 'string' &&
-                        init.body.includes('【发信模式与特殊交互指令】') &&
-                        !init.body.includes('你已被对方拉黑')
-                    ) {
-                        const payload = JSON.parse(init.body);
-                        if (payload && Array.isArray(payload.messages) && payload.messages[0]?.role === 'system') {
-                            payload.messages[0].content += '\n9. 【商城买礼物能力】：当你真心想在「集物」商城给对方买一件实物礼物寄过去时，可单独占一段输出：[GIFT:商品名|价格|分类|简短附言]（分类从 服装搭配/彩妆护肤/零食玩具/家用商品/电子数码/香氛文创 中选，例如：[GIFT:垂耳安哥拉绒面小兔挂件|89|零食玩具|路过看到很像你，顺手买下了]），系统会自动下单并存入对方的个人中心包裹。';
-                            return _prevFetch(input, { ...init, body: JSON.stringify(payload) });
-                        }
-                    }
-                } catch (e) {}
-                return _prevFetch(input, init);
-            };
+        if (window.DossierFetchPipeline) {
+            window.DossierFetchPipeline.use('market_gift', (payload, ctx) => {
+                if (!ctx.isChatCompletion || ctx.isBlocked) return false;
+                if (payload.messages[0]?.role !== 'system' || typeof payload.messages[0].content !== 'string') return false;
+                if (!payload.messages[0].content.includes('【发信模式与特殊交互指令】')) return false;
+                payload.messages[0].content += '\n9. 【商城买礼物能力】：当你真心想在「集物」商城给对方买一件实物礼物寄过去时，可单独占一段输出：[GIFT:商品名|价格|分类|简短附言]（分类从 服装搭配/彩妆护肤/零食玩具/家用商品/电子数码/香氛文创 中选，例如：[GIFT:垂耳安哥拉绒面小兔挂件|89|零食玩具|路过看到很像你，顺手买下了]），系统会自动下单并存入对方的个人中心包裹。';
+                return true;
+            });
         }
 
         // 单聊中将 type === 'market_gift' 渲染为精致礼匣卡片（带品徽图标、礼笺附言与实时物流状态）
@@ -55908,8 +55883,10 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 const res = _prevRenderChat.apply(this, args);
                 if (!currentChatCharId) return res;
                 const list = chatHistories[currentChatCharId] || [];
+                const visCount = typeof chatVisibleCount === 'number' ? chatVisibleCount : 30;
+                const visibleList = list.length > visCount ? list.slice(-visCount) : list;
                 let replaced = false;
-                list.forEach(msg => {
+                visibleList.forEach(msg => {
                     if (!msg || msg.type !== 'market_gift' || !msg.giftSnapshot) return;
                     const rowEl = document.getElementById(`chat-row-${msg.id}`);
                     const payloadEl = document.getElementById(`payload-${msg.id}`);
@@ -56365,8 +56342,10 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 const res = _prev.apply(this, args);
                 if (!currentChatCharId || messageTypes.size === 0) return res;
                 const list = chatHistories[currentChatCharId] || [];
+                const visCount = typeof chatVisibleCount === 'number' ? chatVisibleCount : 30;
+                const visibleList = list.length > visCount ? list.slice(-visCount) : list;
                 let replaced = false;
-                list.forEach(msg => {
+                visibleList.forEach(msg => {
                     if (!msg || !messageTypes.has(msg.type)) return;
                     const handler = messageTypes.get(msg.type);
                     if (typeof handler.renderCard !== 'function') return;
@@ -56399,8 +56378,11 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 const res = _prev.apply(this, args);
                 if (messageTypes.size === 0) return res;
                 const list = window.__DossierGroupBridge?.getCurrentGroupMessages?.() || [];
+                const grpStreamEl = document.getElementById('group-message-stream');
+                const visCount = grpStreamEl ? Math.max(30, grpStreamEl.querySelectorAll('.chat-bubble-row, .grp-sys-notice').length) : 30;
+                const visibleList = list.length > visCount ? list.slice(-visCount) : list;
                 let replaced = false;
-                list.forEach(msg => {
+                visibleList.forEach(msg => {
                     if (!msg || !messageTypes.has(msg.type)) return;
                     const handler = messageTypes.get(msg.type);
                     if (typeof handler.renderCard !== 'function') return;
@@ -56521,46 +56503,26 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             playBurstMessageStream.__withDossierBus = true;
         }
 
-        // ---- 挂钩 4：对话上下文自动注入（仅在非内部总结/非拉黑时生效） ----
-        if (!window.__dossierBusFetchInstalled) {
-            window.__dossierBusFetchInstalled = true;
-            const _rawFetch = window.fetch.bind(window);
-            window.fetch = function(input, init) {
-                try {
-                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-                    const method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
-                    if (
-                        promptHooks.length > 0 &&
-                        !(window.__storyModeInternalReq > 0) &&
-                        !(window.__yueweiInternalLlmReq > 0) &&
-                        method === 'POST' &&
-                        urlStr.includes('/chat/completions') &&
-                        init && typeof init.body === 'string' &&
-                        init.body.trim().startsWith('{')
-                    ) {
-                        const payload = JSON.parse(init.body);
-                        if (payload && Array.isArray(payload.messages) && payload.messages[0]?.role === 'system') {
-                            const sysText = String(payload.messages[0].content || '');
-                            const isBlocked = sysText.includes('你已被对方拉黑') || sysText.includes('已经将你拉黑');
-                            const isGroup = Boolean(window.__inGroupAiRequest);
-                            if (!isBlocked) {
-                                const extras = [];
-                                promptHooks.forEach(fn => {
-                                    try {
-                                        const chunk = fn({ targetCharId: window.__proactiveTargetCharId || currentChatCharId, isGroup, sysText, payload });
-                                        if (typeof chunk === 'string' && chunk.trim()) extras.push(chunk.trim());
-                                    } catch (e) {}
-                                });
-                                if (extras.length > 0) {
-                                    payload.messages[0].content += '\n\n' + extras.join('\n\n');
-                                    return _rawFetch(input, { ...init, body: JSON.stringify(payload) });
-                                }
-                            }
-                        }
-                    }
-                } catch (e) {}
-                return _rawFetch(input, init);
-            };
+        // ---- 挂钩 4：对话上下文自动注入（接入统一管道，仅在非内部总结/非拉黑时生效） ----
+        if (window.DossierFetchPipeline) {
+            window.DossierFetchPipeline.use('dossier_bus_prompts', (payload, ctx) => {
+                if (!ctx.isChatCompletion || ctx.isBlocked || ctx.isInternal || promptHooks.length === 0) return false;
+                if (payload.messages[0]?.role !== 'system' || typeof payload.messages[0].content !== 'string') return false;
+                const sysText = payload.messages[0].content;
+                const isGroup = Boolean(window.__inGroupAiRequest);
+                const extras = [];
+                promptHooks.forEach(fn => {
+                    try {
+                        const chunk = fn({ targetCharId: window.__proactiveTargetCharId || currentChatCharId, isGroup, sysText, payload });
+                        if (typeof chunk === 'string' && chunk.trim()) extras.push(chunk.trim());
+                    } catch (e) {}
+                });
+                if (extras.length > 0) {
+                    payload.messages[0].content += '\n\n' + extras.join('\n\n');
+                    return true;
+                }
+                return false;
+            });
         }
 
         // ---- 挂钩 5：删除角色自动通知所有插件清理 ----
