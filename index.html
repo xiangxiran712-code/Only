@@ -49562,6 +49562,8 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
         }
 
         // 3. 清谈私信列表置顶（本身已按 updatedAt 倒序，此处保持置顶优先）
+        let qtDmObs = null;
+
         function enhanceQtDmList() {
             if (isEnhancingQtDm) return;
             const host = document.getElementById('qt-dm-list-host');
@@ -49577,8 +49579,10 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             });
 
             isEnhancingQtDm = true;
+            if (qtDmObs) qtDmObs.disconnect();
             try {
                 sortPairsByPinnedAndLatest(pairs, pinned);
+                const needsReorder = pairs.some((p, i) => rows[i] !== p.el);
                 pairs.forEach(({ el, id }) => {
                     const isPinned = pinned.includes(id);
                     const nameBox = el.querySelector('.qt-dm-top > div:first-child');
@@ -49587,17 +49591,21 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                         togglePinnedSession('qtdm', id);
                         enhanceQtDmList();
                     });
-                    host.appendChild(el);
+                    if (needsReorder) host.appendChild(el);
                 });
             } finally {
+                if (qtDmObs) {
+                    qtDmObs.takeRecords();
+                    qtDmObs.observe(host, { childList: true });
+                }
                 isEnhancingQtDm = false;
             }
         }
 
         const qtDmHost = document.getElementById('qt-dm-list-host');
         if (qtDmHost) {
-            const dmObs = new MutationObserver(() => enhanceQtDmList());
-            dmObs.observe(qtDmHost, { childList: true });
+            qtDmObs = new MutationObserver(() => enhanceQtDmList());
+            qtDmObs.observe(qtDmHost, { childList: true });
         }
 
         // 4. 后台收到新消息时，若正停留在名录页则实时刷新预览并把该会话顶到最上
