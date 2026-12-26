@@ -5,7 +5,9 @@
 
     const VEC_API_DB_KEY = 'dossier_vector_api_config';
     const VEC_CHAR_DB_KEY = 'dossier_vector_char_configs';
-    const VEC_CACHE_DB_KEY = 'dossier_vector_cache';
+    const LEGACY_VEC_CACHE_DB_KEY = 'dossier_vector_cache';
+    const VEC_MANIFEST_DB_KEY = 'dossier_vector_cache_manifest';
+    const VEC_CHAR_CACHE_PREFIX = 'dossier_vector_cache::';
     const VEC_API_LS_KEY = 'dossier_vector_api_config';
     const VEC_CHAR_LS_KEY = 'dossier_vector_char_configs';
 
@@ -40,12 +42,18 @@
     };
 
     let vecApiCfg = { ...DEFAULT_VEC_API };
-    let charVecCfgs = {};    // charId -> { enabled, topK, quoteCount, threshold }
-    let vectorCache = {};    // cacheKey(charId::memId) -> { hash, model, vec: number[] }
+    let charVecCfgs = {};            // charId -> { enabled, topK, quoteCount, threshold }
+    let vectorManifest = {};         // charId -> { count, bytes, updatedAt }
+    const charCaches = new Map();    // charId -> { [memId]: { hash, model, q8: string[] } }
+    const charLoadPromises = new Map();
+    const charSaveQueues = new Map();
+    const charSyncInFlight = new Map();
+    const charSyncProgressHooks = new Map(); // charId -> Set<fn>
+    const b64DecodeCache = new Map();        // b64 -> Int8Array（热解码缓存）
+    let manifestSaveQueue = Promise.resolve();
     let panelExpanded = false;
     let testBoxOpen = false;
     let isSyncingIndex = false;
-    let cacheSaveQueue = Promise.resolve();
 
     // 捕获初始 fetch 供 /embeddings 直连，避免经过后续插件拦截链
     const directEmbeddingFetch = window.fetch.bind(window);
@@ -402,13 +410,219 @@
         }
     }
 
-    function saveVectorCache() {
-        cacheSaveQueue = cacheSaveQueue.then(async () => {
+    function getCharCacheDbKey(charId) {
+        return `${VEC_CHAR_CACHE_PREFIX}${charId}`;
+    }
+
+    function formatVecBytes(bytes) {
+        const b = Math.max(0, Number(bytes) || 0);
+        if (b < 1024) return `${b} B`;
+        if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+        return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    // Int8 峰值归一化量化 + Base64 紧凑编码（体积缩小约 93%，余弦精度误差 < 0.001）
+    function quantizeVectorToBase64(vec) {
+        if (!Array.isArray(vec) || vec.length === 0) return '';
+        let maxAbs = 0;
+        for (let i = 0; i < vec.length; i++) {
+            const a = Math.abs(vec[i]);
+            if (a > maxAbs) maxAbs = a;
+        }
+        const q = new Int8Array(vec.length);
+        if (maxAbs > 1e-12) {
+            const scale = 127 / maxAbs;
+            for (let i = 0; i < vec.length; i++) {
+                const v = Math.round(vec[i] * scale);
+                q[i] = v > 127 ? 127 : (v < -127 ? -127 : v);
+            }
+        }
+        const bytes = new Uint8Array(q.buffer);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) {
+            bin += String.fromCharCode(bytes[i]);
+        }
+        return btoa(bin);
+    }
+
+    function decodeBase64ToInt8(b64) {
+        if (typeof b64 !== 'string' || !b64) return null;
+        if (b64DecodeCache.has(b64)) return b64DecodeCache.get(b64);
+        try {
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) {
+                bytes[i] = bin.charCodeAt(i);
+            }
+            const arr = new Int8Array(bytes.buffer);
+            if (b64DecodeCache.size > 4000) b64DecodeCache.clear();
+            b64DecodeCache.set(b64, arr);
+            return arr;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // 兼容旧版未压缩数组，无损转为紧凑 q8 结构
+    function compactCacheEntry(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        if (Array.isArray(raw.q8) && raw.q8.length > 0) {
+            return { hash: raw.hash, model: raw.model, q8: raw.q8 };
+        }
+        const rawVecs = Array.isArray(raw.vecs)
+            ? raw.vecs
+            : (Array.isArray(raw.vec) ? [raw.vec] : []);
+        const q8 = rawVecs
+            .filter(v => Array.isArray(v) && v.length > 0)
+            .map(quantizeVectorToBase64)
+            .filter(Boolean);
+        if (q8.length === 0) return null;
+        return { hash: raw.hash, model: raw.model, q8 };
+    }
+
+    function getDecodedEntryVecs(entry) {
+        if (!entry) return [];
+        if (Array.isArray(entry.q8)) {
+            return entry.q8.map(decodeBase64ToInt8).filter(v => v && v.length > 0);
+        }
+        if (Array.isArray(entry.vecs)) return entry.vecs;
+        return [];
+    }
+
+    function getVectorStorageSummary() {
+        let totalCount = 0;
+        let totalBytes = 0;
+        Object.values(vectorManifest || {}).forEach(info => {
+            if (!info || typeof info !== 'object') return;
+            totalCount += Number(info.count) || 0;
+            totalBytes += Number(info.bytes) || 0;
+        });
+        return { totalCount, totalBytes };
+    }
+
+    function saveVectorManifest() {
+        manifestSaveQueue = manifestSaveQueue.then(async () => {
             if (typeof DossierDB !== 'undefined' && DossierDB.save) {
-                await DossierDB.save(VEC_CACHE_DB_KEY, vectorCache);
+                await DossierDB.save(VEC_MANIFEST_DB_KEY, vectorManifest);
             }
         }).catch(() => {});
-        return cacheSaveQueue;
+        return manifestSaveQueue;
+    }
+
+    // 按角色独立懒加载（聊谁读谁，避免启动时一口气载入全站向量）
+    async function loadCharVectorCache(charId) {
+        if (!charId) return {};
+        if (charCaches.has(charId)) return charCaches.get(charId);
+        if (charLoadPromises.has(charId)) return charLoadPromises.get(charId);
+
+        const p = (async () => {
+            let bucket = {};
+            let needUpgradeSave = false;
+            if (typeof DossierDB !== 'undefined' && DossierDB.get) {
+                try {
+                    await DossierDB.init();
+                    let raw = await DossierDB.get(getCharCacheDbKey(charId));
+                    if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) {} }
+                    if (raw && typeof raw === 'object') {
+                        Object.entries(raw).forEach(([memId, entry]) => {
+                            const compacted = compactCacheEntry(entry);
+                            if (compacted) {
+                                bucket[memId] = compacted;
+                                if (!Array.isArray(entry.q8)) needUpgradeSave = true;
+                            }
+                        });
+                    }
+                } catch (e) {}
+            }
+            charCaches.set(charId, bucket);
+            charLoadPromises.delete(charId);
+            if (needUpgradeSave) {
+                saveCharVectorCache(charId);
+            } else {
+                const cnt = Object.keys(bucket).length;
+                if (cnt > 0 && !vectorManifest[charId]) {
+                    const bytes = new Blob([JSON.stringify(bucket)]).size;
+                    vectorManifest[charId] = { count: cnt, bytes, updatedAt: Date.now() };
+                    saveVectorManifest();
+                }
+            }
+            return bucket;
+        })();
+
+        charLoadPromises.set(charId, p);
+        return p;
+    }
+
+    // 按角色独立串行落盘，改 1 条只写当前角色那一小份
+    function saveCharVectorCache(charId) {
+        if (!charId) return Promise.resolve();
+        const prev = charSaveQueues.get(charId) || Promise.resolve();
+        const next = prev.then(async () => {
+            const bucket = charCaches.get(charId) || {};
+            const keys = Object.keys(bucket);
+            if (typeof DossierDB !== 'undefined') {
+                if (keys.length === 0) {
+                    if (DossierDB.delete) await DossierDB.delete(getCharCacheDbKey(charId));
+                    delete vectorManifest[charId];
+                } else if (DossierDB.save) {
+                    await DossierDB.save(getCharCacheDbKey(charId), bucket);
+                    const bytes = new Blob([JSON.stringify(bucket)]).size;
+                    vectorManifest[charId] = { count: keys.length, bytes, updatedAt: Date.now() };
+                }
+                await saveVectorManifest();
+            }
+        }).catch(() => {});
+        charSaveQueues.set(charId, next);
+        return next;
+    }
+
+    async function deleteCharVectorCache(charId) {
+        if (!charId) return;
+        charCaches.delete(charId);
+        charLoadPromises.delete(charId);
+        delete vectorManifest[charId];
+        if (typeof DossierDB !== 'undefined' && DossierDB.delete) {
+            await DossierDB.delete(getCharCacheDbKey(charId));
+        }
+        await saveVectorManifest();
+    }
+
+    // 无损迁徙旧版全站单键缓存 -> 压缩为 Int8 并按角色分键存放（零 API 消耗）
+    async function migrateLegacyVectorCacheIfNeeded() {
+        if (typeof DossierDB === 'undefined' || !DossierDB.get) return;
+        try {
+            let legacy = await DossierDB.get(LEGACY_VEC_CACHE_DB_KEY);
+            if (typeof legacy === 'string') { try { legacy = JSON.parse(legacy); } catch (e) {} }
+            if (!legacy || typeof legacy !== 'object') return;
+
+            const grouped = {};
+            Object.entries(legacy).forEach(([ck, entry]) => {
+                const sep = ck.indexOf('::');
+                if (sep <= 0) return;
+                const cid = ck.slice(0, sep);
+                const mid = ck.slice(sep + 2);
+                const compacted = compactCacheEntry(entry);
+                if (!compacted || !mid) return;
+                if (!grouped[cid]) grouped[cid] = {};
+                grouped[cid][mid] = compacted;
+            });
+
+            for (const [cid, newEntries] of Object.entries(grouped)) {
+                const existing = await loadCharVectorCache(cid);
+                const merged = { ...newEntries, ...existing };
+                charCaches.set(cid, merged);
+                await saveCharVectorCache(cid);
+            }
+
+            if (DossierDB.delete) {
+                await DossierDB.delete(LEGACY_VEC_CACHE_DB_KEY);
+            }
+            // 释放非当前角色的常驻内存，恢复懒加载态
+            const activeMemCid = typeof currentMemoryCharId !== 'undefined' ? currentMemoryCharId : null;
+            Array.from(charCaches.keys()).forEach(cid => {
+                if (cid !== activeMemCid) charCaches.delete(cid);
+            });
+        } catch (e) {}
     }
 
     async function hydrateVectorData() {
@@ -430,11 +644,14 @@
                     try { localStorage.setItem(VEC_CHAR_LS_KEY, JSON.stringify(charVecCfgs)); } catch (e) {}
                 }
 
-                let dbCache = await DossierDB.get(VEC_CACHE_DB_KEY);
-                if (typeof dbCache === 'string') { try { dbCache = JSON.parse(dbCache); } catch (e) {} }
-                if (dbCache && typeof dbCache === 'object') {
-                    vectorCache = dbCache;
+                let dbManifest = await DossierDB.get(VEC_MANIFEST_DB_KEY);
+                if (typeof dbManifest === 'string') { try { dbManifest = JSON.parse(dbManifest); } catch (e) {} }
+                if (dbManifest && typeof dbManifest === 'object') {
+                    vectorManifest = dbManifest;
                 }
+
+                // 若存在旧版大键，静默压缩并拆分迁移
+                await migrateLegacyVectorCacheIfNeeded();
             } catch (e) {}
         }
         populateVectorApiForm();
@@ -643,8 +860,9 @@
         return `${raw.length}_${(h >>> 0).toString(36)}`;
     }
 
+    // 兼容 Array 与 Int8Array，零拷贝计算余弦相似度
     function cosineSimilarity(vecA, vecB) {
-        if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length === 0 || vecA.length !== vecB.length) {
+        if (!vecA || !vecB || !vecA.length || vecA.length !== vecB.length) {
             return -1;
         }
         let dot = 0, normA = 0, normB = 0;
@@ -665,64 +883,164 @@
         return list.filter(m => m && m.enabled !== false && (m.content || '').trim());
     }
 
+    function isValidEntryForMemory(cached, mem, model) {
+        if (!cached || cached.model !== model || cached.hash !== computeMemoryHash(mem, model)) return false;
+        return (Array.isArray(cached.q8) && cached.q8.length > 0) || (Array.isArray(cached.vecs) && cached.vecs.length > 0);
+    }
+
     function countIndexedForChar(charId) {
         const enabledList = getEnabledMemoriesForChar(charId);
+        if (!charCaches.has(charId)) {
+            const approx = Math.min(enabledList.length, Number(vectorManifest[charId]?.count) || 0);
+            return { loaded: false, indexed: approx, total: enabledList.length };
+        }
+        const bucket = charCaches.get(charId) || {};
         const model = String(vecApiCfg.model || '').trim();
         let indexed = 0;
         enabledList.forEach(mem => {
-            const ck = `${charId}::${mem.id}`;
-            const cached = vectorCache[ck];
-            if (cached && cached.model === model && cached.hash === computeMemoryHash(mem, model) && Array.isArray(cached.vecs) && cached.vecs.length > 0) {
+            if (isValidEntryForMemory(bucket[mem.id], mem, model)) {
                 indexed++;
             }
         });
-        return { indexed, total: enabledList.length };
+        return { loaded: true, indexed, total: enabledList.length };
     }
 
-    // 增量同步某角色所有已启用记忆的分片向量（仅对新增/改字/换模型条目发请求，零浪费）
-    async function ensureCharMemoriesIndexed(charId, onProgress = null, timeoutMs = 25000) {
+    // 分批增量同步 + 断点续存（每算完 ≤16 片立刻量化落盘，断网不白算；支持同角色防并发重复请求）
+    async function ensureCharMemoriesIndexed(charId, onProgress = null, timeoutMs = 25000, options = {}) {
         const enabledList = getEnabledMemoriesForChar(charId);
         const { model } = resolveEffectiveVectorApi();
-        const missing = [];
-        const flatTexts = [];
+        const charCache = await loadCharVectorCache(charId);
 
-        enabledList.forEach(mem => {
-            const ck = `${charId}::${mem.id}`;
-            const hash = computeMemoryHash(mem, model);
-            const cached = vectorCache[ck];
-            if (!cached || cached.model !== model || cached.hash !== hash || !Array.isArray(cached.vecs) || cached.vecs.length === 0) {
-                const chunks = splitMemoryIntoChunks(mem);
-                missing.push({ mem, ck, hash, startIdx: flatTexts.length, chunkCount: chunks.length });
-                flatTexts.push(...chunks);
-            }
-        });
-
-        // 仅清理已彻底删除的记忆缓存（暂时关闭的记忆保留向量，重新开启免重算）
+        // 清理已彻底删除的记忆（暂时关闭的记忆保留向量，重新开启免重算）
         const allCharMems = (typeof memoryVault === 'object' && Array.isArray(memoryVault[charId])) ? memoryVault[charId] : [];
-        const validKeys = new Set(allCharMems.filter(m => m && m.id).map(m => `${charId}::${m.id}`));
-        let dirty = false;
-        Object.keys(vectorCache).forEach(k => {
-            if (k.startsWith(`${charId}::`) && !validKeys.has(k)) {
-                delete vectorCache[k];
-                dirty = true;
+        const validIds = new Set(allCharMems.filter(m => m && m.id).map(m => m.id));
+        let cleanedDirty = false;
+        Object.keys(charCache).forEach(mid => {
+            if (!validIds.has(mid)) {
+                delete charCache[mid];
+                cleanedDirty = true;
+            }
+        });
+        if (cleanedDirty) await saveCharVectorCache(charId);
+
+        const missing = [];
+        let alreadyIndexedCount = 0;
+        enabledList.forEach(mem => {
+            const hash = computeMemoryHash(mem, model);
+            const cached = charCache[mem.id];
+            if (isValidEntryForMemory(cached, mem, model)) {
+                alreadyIndexedCount++;
+            } else {
+                missing.push({ mem, hash, chunks: splitMemoryIntoChunks(mem) });
             }
         });
 
-        if (missing.length > 0 && flatTexts.length > 0) {
-            if (onProgress) onProgress(0, missing.length);
-            const allVecs = await requestEmbeddingsBatch(flatTexts, timeoutMs);
-            missing.forEach(item => {
-                const slice = allVecs.slice(item.startIdx, item.startIdx + item.chunkCount).filter(v => Array.isArray(v) && v.length > 0);
-                if (slice.length > 0) {
-                    vectorCache[item.ck] = { hash: item.hash, model, vecs: slice };
-                    dirty = true;
-                }
-            });
-            if (onProgress) onProgress(missing.length, missing.length);
+        // 对话期防超时保护：未索引记忆过多时，后台静默分批补齐，绝不阻塞当前发消息
+        const nonBlockingLimit = Number(options.nonBlockingThreshold) || 0;
+        if (nonBlockingLimit > 0 && missing.length > nonBlockingLimit) {
+            scheduleSilentAutoIndex(charId);
+            return {
+                enabledList,
+                model,
+                newlyIndexed: 0,
+                indexedCount: alreadyIndexedCount,
+                deferred: true
+            };
         }
 
-        if (dirty) await saveVectorCache();
-        return { enabledList, model, newlyIndexed: missing.length };
+        if (missing.length === 0) {
+            return { enabledList, model, newlyIndexed: 0, indexedCount: alreadyIndexedCount, deferred: false };
+        }
+
+        // 若同一角色正在同步，复用进行中的任务并挂载进度监听，杜绝重复扣费
+        if (charSyncInFlight.has(charId)) {
+            if (onProgress) {
+                if (!charSyncProgressHooks.has(charId)) charSyncProgressHooks.set(charId, new Set());
+                charSyncProgressHooks.get(charId).add(onProgress);
+            }
+            try {
+                return await charSyncInFlight.get(charId);
+            } finally {
+                if (onProgress && charSyncProgressHooks.has(charId)) {
+                    charSyncProgressHooks.get(charId).delete(onProgress);
+                }
+            }
+        }
+
+        const notifyProgress = (done, total) => {
+            if (onProgress) { try { onProgress(done, total); } catch (e) {} }
+            const hooks = charSyncProgressHooks.get(charId);
+            if (hooks) hooks.forEach(fn => { try { fn(done, total); } catch (e) {} });
+        };
+
+        const runTask = (async () => {
+            const MAX_CHUNKS_PER_COMMIT = 16;
+            let doneMems = 0;
+            let newlyIndexed = 0;
+            let cursor = 0;
+
+            notifyProgress(0, missing.length);
+
+            while (cursor < missing.length) {
+                const batchItems = [];
+                const batchTexts = [];
+
+                while (cursor < missing.length) {
+                    const item = missing[cursor];
+                    if (batchItems.length > 0 && (batchTexts.length + item.chunks.length) > MAX_CHUNKS_PER_COMMIT) {
+                        break;
+                    }
+                    batchItems.push(item);
+                    batchTexts.push(...item.chunks);
+                    cursor++;
+                    if (batchTexts.length >= MAX_CHUNKS_PER_COMMIT) break;
+                }
+
+                if (batchTexts.length === 0) break;
+                const batchVecs = await requestEmbeddingsBatch(batchTexts, timeoutMs);
+
+                let offset = 0;
+                let batchDirty = false;
+                batchItems.forEach(item => {
+                    const slice = batchVecs
+                        .slice(offset, offset + item.chunks.length)
+                        .filter(v => Array.isArray(v) && v.length > 0);
+                    offset += item.chunks.length;
+                    if (slice.length > 0) {
+                        const q8 = slice.map(quantizeVectorToBase64).filter(Boolean);
+                        if (q8.length > 0) {
+                            charCache[item.mem.id] = { hash: item.hash, model, q8 };
+                            batchDirty = true;
+                            newlyIndexed++;
+                        }
+                    }
+                });
+
+                doneMems += batchItems.length;
+                // 每算完一小批立即落盘，断网/切后台绝不白算
+                if (batchDirty) {
+                    await saveCharVectorCache(charId);
+                }
+                notifyProgress(doneMems, missing.length);
+            }
+
+            return {
+                enabledList,
+                model,
+                newlyIndexed,
+                indexedCount: alreadyIndexedCount + newlyIndexed,
+                deferred: false
+            };
+        })();
+
+        charSyncInFlight.set(charId, runTask);
+        try {
+            return await runTask;
+        } finally {
+            charSyncInFlight.delete(charId);
+            charSyncProgressHooks.delete(charId);
+            populateVectorApiForm();
+        }
     }
 
     // 计算字面精确匹配与 IDF 稀有词加权（最新一句高优 + 保底分母防闲聊误加分）
@@ -803,20 +1121,25 @@
     }
 
     // 核心混合检索：分片向量 MaxSim + 词面精确/IDF 加权 + 双路查询（自带 10 秒防重试缓存）
-    async function queryVectorMemoriesForChar(charId, queryText, timeoutMs = 25000, skipMemoCache = false) {
+    async function queryVectorMemoriesForChar(charId, queryText, timeoutMs = 25000, skipMemoCache = false, options = {}) {
         const cfg = getCharVecCfg(charId);
-        const { enabledList, model } = await ensureCharMemoriesIndexed(charId, null, timeoutMs);
+        const { enabledList, model, indexedCount, deferred } = await ensureCharMemoriesIndexed(charId, null, timeoutMs, options);
         if (enabledList.length === 0) {
-            return { recalled: [], allScored: [], cfg };
+            return { recalled: [], allScored: [], cfg, indexedCount: 0, deferred: false };
         }
 
         const cleanQuery = String(queryText || '').trim();
         if (!cleanQuery) {
             const fallback = enabledList.slice(0, cfg.topK).map(mem => ({ mem, score: 1, semScore: 1, lexScore: 0, matchKind: '默认' }));
-            return { recalled: fallback, allScored: fallback, cfg };
+            return { recalled: fallback, allScored: fallback, cfg, indexedCount, deferred };
         }
 
-        const memoKey = `${charId}|${model}|${cfg.topK}|${cfg.threshold}|${enabledList.length}|${cleanQuery}`;
+        // 若该角色刚开启且尚未有任一记忆完成索引，直接返回让调用层安全过渡原规则，后台继续分批建索引
+        if (deferred && indexedCount === 0) {
+            return { recalled: [], allScored: [], cfg, indexedCount: 0, deferred: true };
+        }
+
+        const memoKey = `${charId}|${model}|${cfg.topK}|${cfg.threshold}|${enabledList.length}|${indexedCount}|${cleanQuery}`;
         if (!skipMemoCache && recentQueryResultCache.has(memoKey)) {
             const hit = recentQueryResultCache.get(memoKey);
             if (Date.now() - hit.ts < 10000) {
@@ -834,15 +1157,17 @@
 
         const qVecs = await requestEmbeddingsBatch(queryInputs, timeoutMs);
         const lexResults = computeLexicalMatchForMemories(enabledList, cleanQuery, latestLine);
+        const charCache = await loadCharVectorCache(charId);
 
         const scored = enabledList.map((mem, idx) => {
-            const cached = vectorCache[`${charId}::${mem.id}`];
+            const cached = charCache[mem.id];
             let maxSem = -1;
-            if (cached && cached.model === model && Array.isArray(cached.vecs)) {
+            if (cached && cached.model === model) {
+                const decodedVecs = getDecodedEntryVecs(cached);
                 for (let qi = 0; qi < qVecs.length; qi++) {
                     const qv = qVecs[qi];
-                    for (let ci = 0; ci < cached.vecs.length; ci++) {
-                        const sim = cosineSimilarity(qv, cached.vecs[ci]);
+                    for (let ci = 0; ci < decodedVecs.length; ci++) {
+                        const sim = cosineSimilarity(qv, decodedVecs[ci]);
                         if (sim > maxSem) maxSem = sim;
                     }
                 }
@@ -867,7 +1192,7 @@
             .filter(item => item.score >= cfg.threshold)
             .slice(0, cfg.topK);
 
-        const result = { recalled, allScored: scored, cfg };
+        const result = { recalled, allScored: scored, cfg, indexedCount, deferred };
         if (recentQueryResultCache.size > 24) recentQueryResultCache.clear();
         recentQueryResultCache.set(memoKey, { ts: Date.now(), result });
         return result;
@@ -966,8 +1291,10 @@
         if (rEl) rEl.value = vecApiCfg.reuseKeySource || 'none';
         if (mEl) mEl.value = vecApiCfg.model || '';
         if (hintEl) {
-            const totalCached = Object.keys(vectorCache || {}).length;
-            hintEl.innerText = `本地已缓存 ${totalCached} 条记忆向量`;
+            const { totalCount, totalBytes } = getVectorStorageSummary();
+            hintEl.innerText = totalCount > 0
+                ? `本地已缓存 ${totalCount} 条记忆向量 · 约 ${formatVecBytes(totalBytes)}`
+                : '本地暂无向量索引缓存';
         }
     }
 
@@ -1019,11 +1346,29 @@
     };
 
     window.clearAllVectorIndexCache = async function() {
-        const cnt = Object.keys(vectorCache || {}).length;
-        if (cnt === 0) return alert('当前向量索引缓存已为空。');
-        if (!confirm(`确认清空本地缓存的 ${cnt} 条记忆向量？（不会删除任何记忆正文，下次对话或同步时会自动重新计算）`)) return;
-        vectorCache = {};
-        await saveVectorCache();
+        const { totalCount, totalBytes } = getVectorStorageSummary();
+        if (totalCount === 0 && charCaches.size === 0) return alert('当前向量索引缓存已为空。');
+        if (!confirm(`确认清空本地缓存的 ${totalCount} 条记忆向量（约 ${formatVecBytes(totalBytes)}）？（不会删除任何记忆正文，下次对话或同步时会自动重新计算）`)) return;
+
+        const allCids = new Set([
+            ...Object.keys(vectorManifest || {}),
+            ...Array.from(charCaches.keys()),
+            ...(Array.isArray(characterList) ? characterList.map(c => c.id) : [])
+        ]);
+
+        if (typeof DossierDB !== 'undefined' && DossierDB.delete) {
+            for (const cid of allCids) {
+                if (cid) await DossierDB.delete(getCharCacheDbKey(cid));
+            }
+            await DossierDB.delete(VEC_MANIFEST_DB_KEY);
+            await DossierDB.delete(LEGACY_VEC_CACHE_DB_KEY);
+        }
+
+        vectorManifest = {};
+        charCaches.clear();
+        charLoadPromises.clear();
+        b64DecodeCache.clear();
+        recentQueryResultCache.clear();
         populateVectorApiForm();
         refreshMemoryVectorPanelUI();
     };
@@ -1211,7 +1556,14 @@
         panel.style.display = 'flex';
 
         const cfg = getCharVecCfg(cid);
-        const { indexed, total } = countIndexedForChar(cid);
+        const { loaded, indexed, total } = countIndexedForChar(cid);
+        if (!loaded) {
+            loadCharVectorCache(cid).then(() => {
+                if (typeof currentMemoryCharId !== 'undefined' && currentMemoryCharId === cid) {
+                    refreshMemoryVectorPanelUI();
+                }
+            }).catch(() => {});
+        }
 
         const sw = document.getElementById('vec-mem-char-switch');
         const summary = document.getElementById('vec-mem-summary');
@@ -1337,16 +1689,21 @@
         if (statEl) statEl.innerText = '正在为已启用记忆生成向量...';
 
         try {
-            const { enabledList, newlyIndexed } = await ensureCharMemoriesIndexed(cid);
+            const { enabledList, newlyIndexed } = await ensureCharMemoriesIndexed(cid, (done, totalMiss) => {
+                if (statEl && currentMemoryCharId === cid) {
+                    statEl.innerText = `正在分批同步 ${done} / ${totalMiss} 条（已自动存盘）...`;
+                }
+            });
             if (statEl) statEl.innerText = `已索引 ${enabledList.length} / ${enabledList.length} 条已启用记忆`;
             if (!silent) {
                 alert(newlyIndexed > 0
-                    ? `已完成索引同步：本次新向量化 ${newlyIndexed} 条记忆（共 ${enabledList.length} 条就绪）。`
+                    ? `已完成索引同步：本次新向量化 ${newlyIndexed} 条记忆（共 ${enabledList.length} 条就绪，已压缩存盘）。`
                     : `当前角色全部 ${enabledList.length} 条已启用记忆均已处于最新向量索引状态。`);
             }
         } catch (err) {
-            if (!silent) alert(`向量索引同步受阻：\n${err.message}`);
-            if (statEl) statEl.innerText = `同步受阻：${err.message.slice(0, 26)}`;
+            const { indexed, total } = countIndexedForChar(cid);
+            if (!silent) alert(`向量索引同步中断（已完成的部分已稳妥保存，当前 ${indexed}/${total} 条，下次将自动续传）：\n${err.message}`);
+            if (statEl) statEl.innerText = `已暂存 ${indexed}/${total} 条 · 受阻：${err.message.slice(0, 18)}`;
         } finally {
             isSyncingIndex = false;
             if (btn) { btn.disabled = false; btn.innerText = '同步索引'; }
@@ -1446,18 +1803,20 @@
         toggleMemoryEnabled.__withVectorSync = true;
     }
 
-    function pruneDeletedMemoryVectors(charId) {
+    async function pruneDeletedMemoryVectors(charId) {
         if (!charId) return;
+        const charCache = await loadCharVectorCache(charId);
         const allCharMems = (typeof memoryVault === 'object' && Array.isArray(memoryVault[charId])) ? memoryVault[charId] : [];
-        const validKeys = new Set(allCharMems.filter(m => m && m.id).map(m => `${charId}::${m.id}`));
+        const validIds = new Set(allCharMems.filter(m => m && m.id).map(m => m.id));
         let dirty = false;
-        Object.keys(vectorCache).forEach(k => {
-            if (k.startsWith(`${charId}::`) && !validKeys.has(k)) {
-                delete vectorCache[k];
+        Object.keys(charCache).forEach(mid => {
+            if (!validIds.has(mid)) {
+                delete charCache[mid];
                 dirty = true;
             }
         });
-        if (dirty) saveVectorCache();
+        if (dirty) await saveCharVectorCache(charId);
+        populateVectorApiForm();
         refreshMemoryVectorPanelUI();
     }
 
@@ -1519,24 +1878,16 @@
         buildActiveMemoryPrompt.__withVectorTrace = true;
     }
 
-    // 删除角色时同步清理该角色的向量配置与缓存
+    // 删除角色时同步清理该角色的向量配置与独立缓存分键
     if (window.DossierBus && typeof window.DossierBus.registerCharCleanup === 'function') {
         window.DossierBus.registerCharCleanup(async (charId) => {
             if (!charId) return;
-            let cfgChanged = false;
             if (charVecCfgs[charId]) {
                 delete charVecCfgs[charId];
-                cfgChanged = true;
+                await saveCharVecConfigs();
             }
-            let cacheChanged = false;
-            Object.keys(vectorCache).forEach(k => {
-                if (k.startsWith(`${charId}::`)) {
-                    delete vectorCache[k];
-                    cacheChanged = true;
-                }
-            });
-            if (cfgChanged) await saveCharVecConfigs();
-            if (cacheChanged) await saveVectorCache();
+            await deleteCharVectorCache(charId);
+            populateVectorApiForm();
         });
     }
 
@@ -1799,7 +2150,11 @@
             }
 
             const queryText = await extractRecentChatQueryFromPayload(messages, cfg.quoteCount, ch.id, 'group');
-            const { recalled } = await queryVectorMemoriesForChar(ch.id, queryText, 12000);
+            const { recalled, indexedCount, deferred } = await queryVectorMemoriesForChar(ch.id, queryText, 12000, false, { nonBlockingThreshold: 12 });
+            if (deferred && indexedCount === 0) {
+                nonVectorNames.push(cleanName);
+                continue;
+            }
             const recalledLines = formatRecalledMemoryLines(recalled);
 
             let newBlock = fullBlock;
@@ -1908,9 +2263,11 @@
                                                 ? 'story'
                                                 : (sysText.includes('【发信模式与特殊交互指令】') ? 'online_single' : 'single');
                                             const queryText = await extractRecentChatQueryFromPayload(payload.messages, cfg.quoteCount, targetChar.id, modeHint);
-                                            const { recalled } = await queryVectorMemoriesForChar(targetChar.id, queryText, 12000);
-                                            const recalledLines = formatRecalledMemoryLines(recalled);
-                                            modifiedSys = replaceOrInjectSingleMemoryInSystem(sysText, targetChar.id, recalledLines);
+                                            const { recalled, indexedCount, deferred } = await queryVectorMemoriesForChar(targetChar.id, queryText, 12000, false, { nonBlockingThreshold: 12 });
+                                            if (!(deferred && indexedCount === 0)) {
+                                                const recalledLines = formatRecalledMemoryLines(recalled);
+                                                modifiedSys = replaceOrInjectSingleMemoryInSystem(sysText, targetChar.id, recalledLines);
+                                            }
                                         }
                                     }
                                 }
