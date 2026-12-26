@@ -7,11 +7,11 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Dossier">
-    <meta name="theme-color" content="#e9e7e1">
+    <meta name="theme-color" content="#dce1e8">
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./icon.png">
-    <title>素笺 · Dossier</title>
-    <!-- 引入高级排印字体库：打字机体 / 古雅衬线 / 极简无衬线 / 手写批注体 -->
+    <title>DOSSIER</title>
+    <!-- 字体库：等宽终端体 / 现代衬线 / 极简无衬线 -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;600;800&family=Playfair+Display:ital,wght@0,600;0,900;1,400&family=Reenie+Beanie&display=swap" rel="stylesheet">
@@ -20,14 +20,23 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
     <style>
+        /* =====================================================================
+           DOSSIER // VISUAL DESIGN SYSTEM SPEC (FOR ALL FUTURE MODIFICATIONS)
+           - App Name: DOSSIER (严禁使用“素笺”等古风命名)
+           - Visual Style: 现代科技机能风 / 黑白灰冷调极简线条风 (Monochrome Techwear)
+           - Day Palette: 冷钛白 #f8fafd / 浅银灰 #dce1e8 / 炭黑 #12151b / 枪灰 #5a6270
+           - Night Palette: 黑曜石 #07090d / 暗钛 #13171f / 冷白 #f1f4f8 / 银灰 #8b93a0
+           - STRICTLY FORBIDDEN: 严禁暖黄、米纸色、牛皮纸、宣纸色(#e9e7e1/#faf8f3/#fbf9f5等)、
+             朱砂印章方块、双层套娃边框及一切古风/纸张拟物视觉。
+           ===================================================================== */
         :root {
-            --glass-bg: rgba(255, 255, 255, 0.28);
-            --glass-card: rgba(255, 255, 255, 0.34);
-            --glass-border: rgba(255, 255, 255, 0.65);
+            --glass-bg: rgba(248, 250, 253, 0.30);
+            --glass-card: rgba(248, 250, 253, 0.36);
+            --glass-border: rgba(255, 255, 255, 0.68);
             --glass-inner-specular: none;
             --glass-shadow: none;
-            --ink: #1a1a1a;
-            --ink-muted: #5c5954;
+            --ink: #12151b;
+            --ink-muted: #5a6270;
             --font-typewriter: 'Courier Prime', monospace;
             --font-serif: 'Playfair Display', serif;
             --font-sans: 'Inter', -apple-system, sans-serif;
@@ -43,11 +52,8 @@
         body {
             width: 100vw;
             height: 100dvh;
-            background: #e9e7e1;
-            background-image: 
-                radial-gradient(circle at 15% 15%, rgba(255, 255, 255, 0.8) 0%, transparent 45%),
-                radial-gradient(circle at 85% 85%, rgba(220, 216, 206, 0.5) 0%, transparent 50%),
-                linear-gradient(135deg, #e3ded5 0%, #ebe7df 100%);
+            background: #dce1e8;
+            background-image: linear-gradient(135deg, #eef1f5 0%, #dce1e8 100%);
             overflow: hidden;
             display: flex;
             justify-content: center;
@@ -490,7 +496,7 @@
             left: 0;
             width: 100vw;
             height: 100dvh;
-            background: rgba(240, 238, 233, 0.85);
+            background: rgba(236, 240, 246, 0.88);
             backdrop-filter: blur(35px) saturate(180%);
             -webkit-backdrop-filter: blur(35px) saturate(180%);
             z-index: 999;
@@ -1479,7 +1485,7 @@
             width: 48px;
             height: 48px;
             border: 1px solid rgba(0,0,0,0.15);
-            background: #f0eee6;
+            background: #eef1f5;
             flex-shrink: 0;
             overflow: hidden;
         }
@@ -1515,8 +1521,8 @@
             color: #ffffff;
         }
         .persona-status-badge.scoped {
-            background: #eae6dc;
-            color: #555047;
+            background: #e6ebf2;
+            color: #4b5563;
         }
         .persona-brief-desc {
             font-family: var(--font-typewriter);
@@ -1548,7 +1554,7 @@
             position: relative;
             width: 36px;
             height: 18px;
-            background: #e6e3da;
+            background: #d8dee7;
             border-radius: 10px;
             cursor: pointer;
             transition: background 0.25s ease;
@@ -1599,7 +1605,7 @@
             display: flex;
             align-items: center;
             gap: 6px;
-            background: #faf8f3;
+            background: #f4f6f9;
             border: 1px solid rgba(0,0,0,0.12);
             padding: 5px 8px;
             cursor: pointer;
@@ -2800,6 +2806,7 @@
         .card-payload-info { display: flex; flex-direction: column; gap: 2px; overflow: hidden;}
         .card-payload-title { font-family: var(--font-sans); font-size: 10.5px; font-weight: 700; }
         .card-payload-desc { font-family: var(--font-typewriter); font-size: 8px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
         /* ================= 新增：表情包 (Sticker) 样式 ================= */
         .chat-sticker-payload {
             max-width: 140px;
@@ -3145,14 +3152,14 @@
             opacity: 0.72;
         }
 
-        /* 独立全屏浅色磨砂记忆修纂浮层 */
+        /* 独立全屏浅色磨砂浮层 */
         .memory-modal-overlay {
             display: none;
             position: fixed;
             inset: 0;
             width: 100vw;
             height: 100dvh;
-            background: rgba(235, 231, 223, 0.62);
+            background: rgba(15, 20, 28, 0.34);
             backdrop-filter: blur(18px) saturate(140%);
             -webkit-backdrop-filter: blur(18px) saturate(140%);
             z-index: 1200;
@@ -3170,7 +3177,7 @@
             max-height: 86dvh;
             overflow-y: auto;
             scrollbar-width: none;
-            background: rgba(252, 251, 248, 0.88);
+            background: rgba(248, 250, 253, 0.94);
             backdrop-filter: blur(28px) saturate(160%);
             -webkit-backdrop-filter: blur(28px) saturate(160%);
             border: 1px solid rgba(255, 255, 255, 0.92);
@@ -5623,12 +5630,10 @@
         .bubble-preview-stage {
             width: 100%;
             min-height: 156px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.78);
-            background-color: #ebe8e1;
-            background-image:
-                radial-gradient(circle at 18% 20%, rgba(255, 255, 255, 0.85) 0%, transparent 50%),
-                radial-gradient(circle at 82% 80%, rgba(215, 210, 200, 0.55) 0%, transparent 55%);
+            border-radius: 10px;
+            border: 1px solid var(--tech-line-strong);
+            background-color: var(--tech-wall-base);
+            background-image: var(--tech-wall-bg);
             background-size: cover;
             background-position: center;
             padding: 14px 12px;
@@ -6512,93 +6517,6 @@
             max-width: 88%;
         }
 
-        /* 拼手气群红包气泡卡片（新中式素雅宣纸 + 低饱和朱砂线条风） */
-        .grp-rp-card {
-            min-width: 176px;
-            max-width: 235px;
-            padding: 10px 12px;
-            border-radius: 10px;
-            background: rgba(252, 249, 245, 0.88);
-            border: 1px solid rgba(166, 75, 65, 0.36);
-            color: var(--ink);
-            cursor: pointer;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            transition: background 0.2s ease, border-color 0.2s ease;
-        }
-        .grp-rp-card:hover {
-            background: #ffffff;
-            border-color: rgba(166, 75, 65, 0.65);
-        }
-        .grp-rp-card.is-empty {
-            background: rgba(246, 244, 239, 0.68);
-            border-color: rgba(0, 0, 0, 0.14);
-            opacity: 0.78;
-        }
-        .grp-rp-top {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .grp-rp-seal {
-            width: 32px;
-            height: 36px;
-            border-radius: 6px;
-            background: rgba(166, 75, 65, 0.10);
-            border: 1px solid rgba(166, 75, 65, 0.42);
-            color: #9e443b;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            font-family: var(--font-serif);
-            font-size: 13px;
-            font-weight: 700;
-        }
-        .grp-rp-card.is-empty .grp-rp-seal {
-            background: rgba(0, 0, 0, 0.04);
-            border-color: rgba(0, 0, 0, 0.16);
-            color: var(--ink-muted);
-        }
-        .grp-rp-texts {
-            min-width: 0;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-        .grp-rp-note {
-            font-family: var(--font-sans);
-            font-size: 10.5px;
-            font-weight: 700;
-            color: var(--ink);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .grp-rp-status {
-            font-family: var(--font-typewriter);
-            font-size: 7.5px;
-            color: #9e443b;
-        }
-        .grp-rp-card.is-empty .grp-rp-status {
-            color: var(--ink-muted);
-        }
-        .grp-rp-foot {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-top: 6px;
-            border-top: 1px dashed rgba(166, 75, 65, 0.22);
-            font-family: var(--font-typewriter);
-            font-size: 7px;
-            color: var(--ink-muted);
-        }
-        .grp-rp-card.is-empty .grp-rp-foot {
-            border-top-color: rgba(0, 0, 0, 0.08);
-        }
-
         /* 群设置二级页 */
         #view-subpage-group-cfg {
             display: none;
@@ -6723,12 +6641,12 @@
             cursor: not-allowed;
         }
 
-        /* 红包详情领取列表 */
+        /* 转账与红包详情顶部概览 */
         .rp-detail-hero {
             padding: 12px;
-            border-radius: 10px;
-            background: rgba(252, 249, 245, 0.85);
-            border: 1px solid rgba(166, 75, 65, 0.25);
+            border-radius: 8px;
+            background: rgba(242, 245, 249, 0.86);
+            border: 1px solid rgba(20, 24, 32, 0.12);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -8352,9 +8270,10 @@
         /* 线下剧情卡片实时预览台 */
         .story-card-preview-stage {
             width: 100%;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.78);
-            background-color: #ebe8e1;
+            border-radius: 10px;
+            border: 1px solid var(--tech-line-strong);
+            background-color: var(--tech-wall-base);
+            background-image: var(--tech-wall-bg);
             background-size: cover;
             background-position: center;
             padding: 12px;
@@ -9298,7 +9217,7 @@
             transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        /* ================= 素笺名录 · 极简列表视图 ================= */
+        /* ================= 列表视图 · 极简名录 ================= */
         #operatives-list-view {
             display: none;
             flex-direction: column;
@@ -9680,7 +9599,7 @@
             color: rgba(22, 22, 24, 0.64);
         }
 
-        /* 2. 讯息名册：顶栏、选项卡、双面名刺画卡、素笺名录、分组与群聊 */
+        /* 2. 讯息名册：顶栏、选项卡、双面名刺画卡、极简列表、分组与群聊 */
         body.is-dark-backdrop #view-messages .msg-top-bar,
         body.is-dark-backdrop #view-memories .msg-top-bar {
             border-bottom-color: rgba(255, 255, 255, 0.14);
@@ -11555,7 +11474,8 @@
             background-repeat: no-repeat;
         }
         .bubble-preview-stage:not([style*="url("]):not([style*="gradient"]),
-        .story-card-preview-stage:not([style*="url("]):not([style*="gradient"]) {
+        .story-card-preview-stage:not([style*="url("]):not([style*="gradient"]),
+        .fin-preview-stage:not([style*="url("]):not([style*="gradient"]) {
             background-color: var(--tech-wall-base) !important;
             background-image: var(--tech-wall-bg) !important;
             background-size: cover !important;
@@ -15230,6 +15150,236 @@
         #view-chat-chamber.is-dark-mid .chat-bubble-row.is-market-gift .chat-bubble-time-stamp.pos-inside {
             color: rgba(243, 241, 236, 0.72);
         }
+        /* ================= 极简机能转账卡 & 群聊红包卡（含双向渐变淡化图） ================= */
+        #view-chat-chamber,
+        #view-group-chamber,
+        #fin-card-live-preview {
+            --fin-bg: rgba(248, 250, 253, 0.90);
+            --fin-ink: #12151b;
+            --fin-accent: #3b4658;
+            --fin-border: rgba(59, 70, 88, 0.24);
+            --fin-img: none;
+            --fin-img-op: 0.72;
+        }
+
+        /* 卸除单聊转账外层默认气泡，让卡片纯净独立悬浮 */
+        #view-chat-chamber .chat-bubble-row.is-transfer-card {
+            align-items: flex-start;
+        }
+        #view-chat-chamber .chat-bubble-row.is-transfer-card .chat-bubble-avatar {
+            margin-top: 2px;
+        }
+        #view-chat-chamber .chat-bubble-row.is-transfer-card .msg-select-checkbox {
+            margin-top: 10px;
+        }
+        #view-chat-chamber .chat-bubble-row.is-transfer-card .chat-bubble-body {
+            background: transparent !important;
+            border: none !important;
+            padding: 0 !important;
+            border-radius: 0 !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            box-shadow: none !important;
+            max-width: min(244px, calc(100% - 56px));
+            line-height: 1.4;
+        }
+        #view-chat-chamber .chat-bubble-row.is-transfer-card .chat-bubble-time-stamp.pos-inside {
+            color: rgba(20, 23, 28, 0.52);
+            margin: 4px 2px 0 0;
+        }
+        #view-chat-chamber.is-dark-mid .chat-bubble-row.is-transfer-card .chat-bubble-time-stamp.pos-inside {
+            color: rgba(241, 244, 248, 0.72);
+        }
+
+        /* 极简现代单层卡片骨架（无多余内框、无印章方块） */
+        .fin-card {
+            position: relative;
+            width: min(230px, 64vw);
+            max-width: 100%;
+            border-radius: 10px;
+            background: var(--fin-bg);
+            color: var(--fin-ink);
+            border: 1px solid var(--fin-border);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            overflow: hidden;
+            cursor: pointer;
+            box-sizing: border-box;
+            text-align: left;
+            transition: opacity 0.22s ease, border-color 0.22s ease, transform 0.2s ease;
+        }
+        .fin-card:hover {
+            transform: translateY(-1px);
+            border-color: var(--fin-accent);
+        }
+        .fin-card.is-settled {
+            opacity: 0.62;
+            border-style: dashed;
+        }
+
+        /* 自定义背景图淡化层（对方：从左往右淡化；我们：从右往左淡化） */
+        .fin-card-img-layer {
+            position: absolute;
+            inset: 0;
+            background-image: var(--fin-img);
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            opacity: var(--fin-img-op);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .fin-card.is-incoming .fin-card-img-layer {
+            -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.58) 38%, rgba(0, 0, 0, 0.12) 70%, rgba(0, 0, 0, 0) 95%);
+            mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.58) 38%, rgba(0, 0, 0, 0.12) 70%, rgba(0, 0, 0, 0) 95%);
+        }
+        .fin-card.is-outgoing .fin-card-img-layer {
+            -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.58) 38%, rgba(0, 0, 0, 0.12) 70%, rgba(0, 0, 0, 0) 95%);
+            mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.58) 38%, rgba(0, 0, 0, 0.12) 70%, rgba(0, 0, 0, 0) 95%);
+        }
+
+        .fin-card-inner {
+            position: relative;
+            z-index: 3;
+            padding: 11px 13px 9px 13px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .fin-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-family: var(--font-sans);
+            font-size: 7px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--fin-accent);
+        }
+        .fin-card-tag {
+            font-family: var(--font-typewriter);
+            font-size: 6.8px;
+            font-weight: 600;
+            padding: 1px 6px;
+            border-radius: 4px;
+            border: 0.6px solid var(--fin-border);
+            color: var(--fin-accent);
+            background: rgba(255, 255, 255, 0.24);
+            white-space: nowrap;
+        }
+
+        .fin-card-hero {
+            display: flex;
+            align-items: center;
+            min-height: 36px;
+        }
+        .fin-card-texts {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .fin-card-amount {
+            font-family: var(--font-typewriter);
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: var(--fin-ink);
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .fin-card-title {
+            font-family: var(--font-sans);
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--fin-ink);
+            line-height: 1.35;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .fin-card-sub {
+            font-family: var(--font-typewriter);
+            font-size: 8px;
+            color: var(--fin-ink);
+            opacity: 0.68;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .fin-card-foot {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            padding-top: 6px;
+            border-top: 0.6px solid var(--fin-border);
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            color: var(--fin-ink);
+            opacity: 0.62;
+        }
+
+        /* 启用自定义背景图时：文字自动退让至淡化留白侧，不挡画面主体 */
+        .has-fin-img .fin-card.is-incoming .fin-card-hero {
+            justify-content: flex-end;
+            padding-left: 56px;
+        }
+        .has-fin-img .fin-card.is-incoming .fin-card-texts {
+            align-items: flex-end;
+            text-align: right;
+        }
+        .has-fin-img .fin-card.is-outgoing .fin-card-hero {
+            justify-content: flex-start;
+            padding-right: 56px;
+        }
+        .has-fin-img .fin-card.is-outgoing .fin-card-texts {
+            align-items: flex-start;
+            text-align: left;
+        }
+
+        /* 见素 · 转账与红包美化分隔与实时预览台（默认严格沿用机能装甲壁） */
+        .fin-studio-divider {
+            margin-top: 10px;
+            padding-top: 14px;
+            border-top: 1px dashed var(--tech-line-soft);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .fin-preview-stage {
+            width: 100%;
+            border-radius: 10px;
+            border: 1px solid var(--tech-line-strong);
+            background-color: var(--tech-wall-base);
+            background-image: var(--tech-wall-bg);
+            background-size: cover;
+            background-position: center;
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-sizing: border-box;
+        }
+        .fin-preview-row {
+            display: flex;
+            width: 100%;
+        }
+        .fin-preview-row.is-self {
+            justify-content: flex-end;
+        }
+        .fin-preview-stage .fin-card {
+            width: min(218px, 84%);
+            cursor: default;
+        }
+        .fin-preview-stage .fin-card:hover {
+            transform: none;
+        }
     </style>
 </head>
 <body>
@@ -15375,7 +15525,7 @@
                     <!-- 金属工业咬合夹 -->
                     <div class="board-clamp"></div>
 
-                    <!-- 底层机密公文大纸张 -->
+                    <!-- 主档案玻璃面板 -->
                     <div class="dossier-base-sheet">
 
                         <!-- 公文标题带 -->
@@ -15390,7 +15540,7 @@
                             </div>
                         </div>
 
-                        <!-- 拼贴上层：拍立得大相片 + 牛皮纸打孔发牌 -->
+                        <!-- 上层布局：立绘框 + 规格信息卡 -->
                         <div class="collage-upper">
                             <!-- 胶带压角 -->
                             <div class="washi-tape" style="top: -8px; left: 16px; width: 44px; height: 14px; transform: rotate(-6deg);"></div>
@@ -15409,7 +15559,7 @@
                                 </div>
                             </div>
 
-                            <!-- 牛皮纸发牌规格卡（绑定持久化键标） -->
+                            <!-- 规格信息卡（绑定持久化键标） -->
                             <div class="kraft-card">
                                 <div class="washi-tape" style="top: -6px; right: 12px; width: 38px; height: 12px; transform: rotate(3deg);"></div>
                                 <div class="card-stamp-id">IDENTITY INDEX // 01</div>
@@ -15635,7 +15785,7 @@
                     <button class="msg-subnav-btn" onclick="switchMessageSubtab('conclaves', this)">群聊 // CONCLAVES</button>
                 </nav>
 
-                <!-- 1. 角色卡区（支持横向双面名刺画廊 ⇄ 素笺名录双视图切换） -->
+                <!-- 1. 角色卡区（支持横向双面名刺画廊 ⇄ 极简列表双视图切换） -->
                 <div id="pane-operatives-stage">
                     <!-- 视图 A：横向景深画廊 + 3D 双面名刺 -->
                     <div id="operatives-gallery-view">
@@ -15661,7 +15811,7 @@
                         </div>
                     </div>
 
-                    <!-- 视图 B：素笺名录极简列表 -->
+                    <!-- 视图 B：极简列表视图 -->
                     <div id="operatives-list-view"></div>
                 </div>
 
@@ -16237,12 +16387,13 @@
                         </div>
                     </div>
 
-                    <!-- 生效范围：全局使用 / 单个角色使用 -->
+                    <!-- 生效范围：全局使用 / 单个角色 / 单个群聊 -->
                     <div class="editor-field">
                         <label class="editor-label">APPLY SCOPE / 生效范围</label>
                         <div class="wb-segment-row">
-                            <button type="button" class="wb-seg-btn active" id="bubble-scope-global" onclick="setBubbleEditorScope('global')">全局使用 // GLOBAL</button>
-                            <button type="button" class="wb-seg-btn" id="bubble-scope-char" onclick="setBubbleEditorScope('char')">单个角色 // CHARACTER</button>
+                            <button type="button" class="wb-seg-btn active" id="bubble-scope-global" onclick="setBubbleEditorScope('global')">全局通用</button>
+                            <button type="button" class="wb-seg-btn" id="bubble-scope-char" onclick="setBubbleEditorScope('char')">单个角色</button>
+                            <button type="button" class="wb-seg-btn" id="bubble-scope-group" onclick="setBubbleEditorScope('group')">单个群聊</button>
                         </div>
                     </div>
 
@@ -16251,6 +16402,14 @@
                         <div class="bubble-scope-row">
                             <select class="api-select-box" id="bubble-char-select" style="flex:1;" onchange="onBubbleCharSelectChange(this.value)"></select>
                             <span class="bubble-scope-badge" id="bubble-char-status-badge">沿用全局</span>
+                        </div>
+                    </div>
+
+                    <div class="editor-field" id="bubble-group-select-wrap" style="display:none;">
+                        <label class="editor-label">TARGET CONCLAVE / 选择专属群聊</label>
+                        <div class="bubble-scope-row">
+                            <select class="api-select-box" id="bubble-group-select" style="flex:1;" onchange="onBubbleGroupSelectChange(this.value)"></select>
+                            <span class="bubble-scope-badge" id="bubble-group-status-badge">沿用全局</span>
                         </div>
                     </div>
 
@@ -16264,14 +16423,14 @@
                         </div>
                     </div>
 
-                    <!-- 素雅一键配色预设 -->
+                    <!-- 现代机能一键配色预设 -->
                     <div class="editor-field">
-                        <label class="editor-label">QUICK PALETTES / 素雅配色参考</label>
+                        <label class="editor-label">QUICK PALETTES / 现代配色参考</label>
                         <div class="bubble-preset-row">
-                            <button type="button" class="bubble-preset-chip" onclick="applyBubbleStylePreset('paper')">素宣普通</button>
-                            <button type="button" class="bubble-preset-chip" onclick="applyBubbleStylePreset('inkline')">极简线条</button>
-                            <button type="button" class="bubble-preset-chip" onclick="applyBubbleStylePreset('dashednote')">纸笺虚线</button>
-                            <button type="button" class="bubble-preset-chip" onclick="applyBubbleStylePreset('celadon')">青岚微透</button>
+                            <button type="button" class="bubble-preset-chip" onclick="applyBubbleStylePreset('paper')">钛白极简</button>
+                            <button type="button" class="bubble-preset-chip" onclick="applyBubbleStylePreset('inkline')">冷灰线条</button>
+                            <button type="button" class="bubble-preset-chip" onclick="applyBubbleStylePreset('dashednote')">霜灰虚线</button>
+                            <button type="button" class="bubble-preset-chip" onclick="applyBubbleStylePreset('celadon')">冰蓝微透</button>
                         </div>
                     </div>
 
@@ -16354,6 +16513,157 @@
                         <button type="button" class="editor-primary-btn" style="flex:1;" onclick="commitBubbleThemeConfig()">封存并应用 // APPLY</button>
                         <button type="button" class="setting-btn outline" id="btn-bubble-clear-char" style="display:none;" onclick="clearCharBubbleOverride()">恢复沿用全局</button>
                         <button type="button" class="setting-btn outline" onclick="resetBubbleEditorDraft()">重置</button>
+                    </div>
+                <!-- ================= 转账 & 群聊红包卡片美化工作台 ================= -->
+                    <div class="fin-studio-divider" id="fin-card-studio-section">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                            <span class="setting-section-title">TRANSFER &amp; PACKET / 转账与红包美化</span>
+                            <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);" id="fin-preview-scope-label">当前：全局通用</span>
+                        </div>
+
+                        <!-- 实时预览台（对方从左往右淡化 / 我们从右往左淡化） -->
+                        <div class="fin-preview-stage" id="fin-card-live-preview">
+                            <div class="fin-preview-row">
+                                <div class="fin-card is-incoming">
+                                    <div class="fin-card-img-layer"></div>
+                                    <div class="fin-card-inner">
+                                        <div class="fin-card-top">
+                                            <span id="fin-prev-in-head">TRANSFER // 转账</span>
+                                            <span class="fin-card-tag" id="fin-prev-in-tag">待收款</span>
+                                        </div>
+                                        <div class="fin-card-hero">
+                                            <div class="fin-card-texts">
+                                                <div class="fin-card-amount" id="fin-prev-in-main">¥ 520</div>
+                                                <div class="fin-card-sub" id="fin-prev-in-sub">对方 · 图从左往右淡化</div>
+                                            </div>
+                                        </div>
+                                        <div class="fin-card-foot">
+                                            <span id="fin-prev-in-foot-l">即时转账</span>
+                                            <span>轻触查看 ↗</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="fin-preview-row is-self">
+                                <div class="fin-card is-outgoing">
+                                    <div class="fin-card-img-layer"></div>
+                                    <div class="fin-card-inner">
+                                        <div class="fin-card-top">
+                                            <span id="fin-prev-out-head">TRANSFER // 转账</span>
+                                            <span class="fin-card-tag" id="fin-prev-out-tag">待确认</span>
+                                        </div>
+                                        <div class="fin-card-hero">
+                                            <div class="fin-card-texts">
+                                                <div class="fin-card-amount" id="fin-prev-out-main">¥ 1314</div>
+                                                <div class="fin-card-sub" id="fin-prev-out-sub">我们 · 图从右往左淡化</div>
+                                            </div>
+                                        </div>
+                                        <div class="fin-card-foot">
+                                            <span id="fin-prev-out-foot-l">即时转账</span>
+                                            <span>待对方确认</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 生效范围：全局使用 / 单个角色(转账) / 单个群聊(红包) -->
+                        <div class="editor-field">
+                            <label class="editor-label">CARD SCOPE / 卡片美化生效范围</label>
+                            <div class="wb-segment-row">
+                                <button type="button" class="wb-seg-btn active" id="fin-scope-global" onclick="setFinCardScope('global')">全局通用</button>
+                                <button type="button" class="wb-seg-btn" id="fin-scope-char" onclick="setFinCardScope('char')">单个角色(转账)</button>
+                                <button type="button" class="wb-seg-btn" id="fin-scope-group" onclick="setFinCardScope('group')">单个群聊(红包)</button>
+                            </div>
+                        </div>
+
+                        <div class="editor-field" id="fin-char-select-wrap" style="display:none;">
+                            <div class="bubble-scope-row">
+                                <select class="api-select-box" id="fin-char-select" style="flex:1;" onchange="onFinCardCharChange(this.value)"></select>
+                                <span class="bubble-scope-badge" id="fin-char-status-badge">沿用全局</span>
+                            </div>
+                        </div>
+
+                        <div class="editor-field" id="fin-group-select-wrap" style="display:none;">
+                            <div class="bubble-scope-row">
+                                <select class="api-select-box" id="fin-group-select" style="flex:1;" onchange="onFinCardGroupChange(this.value)"></select>
+                                <span class="bubble-scope-badge" id="fin-group-status-badge">沿用全局</span>
+                            </div>
+                        </div>
+
+                        <!-- 自定义渐变淡化底图（支持本地原图或网络直链） -->
+                        <div class="editor-field">
+                            <label class="editor-label">GRADIENT IMAGE / 自定义渐变底图（对方左→右淡化 · 我方右→左淡化）</label>
+                            <div class="input-action-bar">
+                                <input type="text" class="custom-url-field" id="fin-img-url" style="flex:1;" placeholder="填入图片直链或点击右侧上传原图..." oninput="onFinCardImgUrlInput(this.value)">
+                                <button type="button" class="setting-btn" onclick="document.getElementById('fin-img-file').click()">上传图片</button>
+                                <button type="button" class="setting-btn outline" onclick="clearFinCardImage()">清除</button>
+                                <input type="file" id="fin-img-file" accept="image/*" style="display:none;" onchange="handleFinCardImageUpload(event)">
+                            </div>
+                        </div>
+
+                        <!-- 图片淡化显色度 & 卡片底色透明度 -->
+                        <div class="editor-field">
+                            <div class="api-range-row">
+                                <label class="editor-label">IMAGE FADE / 图片显色度 (15% ~ 100%)</label>
+                                <span class="api-val-badge" id="fin-img-op-val">72%</span>
+                            </div>
+                            <input type="range" class="api-slider" id="fin-img-op-slider" min="15" max="100" step="1" value="72" oninput="onFinCardDraftInput()">
+                        </div>
+
+                        <div class="editor-field">
+                            <div class="api-range-row">
+                                <label class="editor-label">CARD OPACITY / 卡片底色不透明度 (35% ~ 100%)</label>
+                                <span class="api-val-badge" id="fin-bg-op-val">90%</span>
+                            </div>
+                            <input type="range" class="api-slider" id="fin-bg-op-slider" min="35" max="100" step="1" value="90" oninput="onFinCardDraftInput()">
+                        </div>
+
+                        <!-- 现代机能一键配色预设 -->
+                        <div class="editor-field">
+                            <label class="editor-label">PALETTES / 现代机能配色</label>
+                            <div class="bubble-preset-row">
+                                <button type="button" class="bubble-preset-chip" onclick="applyFinCardPreset('frost_silver')">钛白银线</button>
+                                <button type="button" class="bubble-preset-chip" onclick="applyFinCardPreset('obsidian')">曜黑暗钛</button>
+                                <button type="button" class="bubble-preset-chip" onclick="applyFinCardPreset('glacier_slate')">冰蓝灰调</button>
+                                <button type="button" class="bubble-preset-chip" onclick="applyFinCardPreset('crimson_tech')">绯红极简</button>
+                            </div>
+                        </div>
+
+                        <!-- 底色 / 文字色 / 框线点缀色 -->
+                        <div class="editor-field">
+                            <label class="editor-label">COLORS / 卡片色彩定制</label>
+                            <div class="bubble-color-group">
+                                <label class="color-chip-box">
+                                    <input type="color" class="color-chip-input" id="fin-bg-color" value="#f8fafd" oninput="onFinCardDraftInput()">
+                                    <div class="color-chip-meta">
+                                        <span class="color-chip-label">底色</span>
+                                        <span class="color-chip-hex" id="hex-fin-bg">#F8FAFD</span>
+                                    </div>
+                                </label>
+                                <label class="color-chip-box">
+                                    <input type="color" class="color-chip-input" id="fin-text-color" value="#12151b" oninput="onFinCardDraftInput()">
+                                    <div class="color-chip-meta">
+                                        <span class="color-chip-label">文字色</span>
+                                        <span class="color-chip-hex" id="hex-fin-text">#12151B</span>
+                                    </div>
+                                </label>
+                                <label class="color-chip-box">
+                                    <input type="color" class="color-chip-input" id="fin-accent-color" value="#3b4658" oninput="onFinCardDraftInput()">
+                                    <div class="color-chip-meta">
+                                        <span class="color-chip-label">点缀线</span>
+                                        <span class="color-chip-hex" id="hex-fin-accent">#3B4658</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; gap:6px; margin-top:2px; flex-wrap:wrap;">
+                            <button type="button" class="editor-primary-btn" style="flex:1;" onclick="commitFinCardTheme()">封存卡片美化 // APPLY</button>
+                            <button type="button" class="setting-btn outline" id="btn-fin-clear-override" style="display:none;" onclick="clearFinCardScopeOverride()">恢复沿用全局</button>
+                            <button type="button" class="setting-btn outline" onclick="resetFinCardDraft()">重置</button>
+                        </div>
                     </div>
                 </div>
 
@@ -17186,7 +17496,7 @@
                     <div class="setting-section-title" id="persona-editor-title">MODIFY PERSONA / 修纂面具档案</div>
 
                     <!-- 全局通用切柄 -->
-                    <div class="persona-action-bar" style="background:#faf8f3; margin-bottom: 6px;">
+                    <div class="persona-action-bar" style="margin-bottom: 6px;">
                         <div>
                             <div style="font-family: var(--font-sans); font-size: 9px; font-weight: 800;">GLOBAL SPEC / 设为全局通用面具</div>
                             <div style="font-family: var(--font-typewriter); font-size: 7.5px; color: var(--ink-muted);" id="persona-scope-tip">关闭后可单独勾选指定特工</div>
@@ -17935,6 +18245,23 @@
         </div>
         <!-- 手机非安全域通话音频兜底选器 -->
         <input type="file" id="vc-audio-fallback" accept="audio/*" capture="microphone" style="display:none;" onchange="handleVoiceCallFallbackAudio(event)">
+    </div>
+    <!-- ================= 润资转账收款 / 退回确认浮窗 ================= -->
+    <div class="memory-modal-overlay" id="transfer-action-modal" onclick="if(event.target === this) closeTransferActionModal()">
+        <div class="memory-modal-sheet">
+            <div class="memory-modal-head">
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;" id="trf-act-title">润资明细 // TRANSFER</span>
+                <button type="button" class="memory-modal-close" onclick="closeTransferActionModal()" title="关闭">✕</button>
+            </div>
+            <div class="rp-detail-hero">
+                <div style="font-family:var(--font-sans); font-size:9.5px; font-weight:700;" id="trf-act-sender">--</div>
+                <div class="rp-detail-total" style="color:var(--ink);" id="trf-act-amount">¥ 0</div>
+                <div style="font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted);" id="trf-act-note">--</div>
+                <div style="font-family:var(--font-typewriter); font-size:7.5px; color:var(--ink-muted); margin-top:2px;" id="trf-act-status">--</div>
+            </div>
+            <div id="trf-act-btns" style="display:flex; gap:8px;"></div>
+            <button type="button" class="glass-btn" onclick="closeTransferActionModal()">合上</button>
+        </div>
     </div>
 
     <!-- ================= 通话实录查看浮窗 ================= -->
@@ -19293,14 +19620,14 @@
                     </div>
                 </div>
 
-                <!-- 素雅一键配色参考 -->
+                <!-- 现代机能一键配色参考 -->
                 <div class="editor-field">
-                    <label class="editor-label">QUICK PALETTES / 素雅配色参考</label>
+                    <label class="editor-label">QUICK PALETTES / 现代配色参考</label>
                     <div class="bubble-preset-row">
-                        <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('su')">素宣极细</button>
+                        <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('su')">钛白极细</button>
                         <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('borderless')">清透无框</button>
-                        <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('dashed')">纸笺虚线</button>
-                        <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('spine')">竹影书脊</button>
+                        <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('dashed')">冷灰虚线</button>
+                        <button type="button" class="bubble-preset-chip" onclick="applyStoryCardPreset('spine')">银线侧栏</button>
                     </div>
                 </div>
 
@@ -19346,10 +19673,10 @@
                     <label class="editor-label">USER CARD / 我方剧情卡片色彩</label>
                     <div class="bubble-color-group">
                         <label class="color-chip-box">
-                            <input type="color" class="color-chip-input" id="sc-self-bg" value="#f6f3ec" oninput="onStoryCardThemeInput()">
+                            <input type="color" class="color-chip-input" id="sc-self-bg" value="#eef2f7" oninput="onStoryCardThemeInput()">
                             <div class="color-chip-meta">
                                 <span class="color-chip-label">卡片色</span>
-                                <span class="color-chip-hex" id="hex-sc-self-bg">#F6F3EC</span>
+                                <span class="color-chip-hex" id="hex-sc-self-bg">#EEF2F7</span>
                             </div>
                         </label>
                         <label class="color-chip-box">
@@ -22299,7 +22626,7 @@
             }
         }
 
-        // ================= 双面名刺 · 横向画廊与素笺名录双视图渲染 =================
+        // ================= 双面名刺 · 横向画廊与列表双视图渲染 =================
         function renderActiveCharacterCard() {
             syncOperativesViewModeUI();
             renderFolioGalleryView();
@@ -22748,6 +23075,9 @@
             // 应用当前角色的聊天室专属背景壁纸与气泡美化（专属优先，未设则沿用全局）
             applyChatChamberWallpaper(target.chatConfig.wallpaper || '');
             applyActiveBubbleThemeForChar(charId);
+            if (typeof applyActiveFinCardThemeForChar === 'function') {
+                applyActiveFinCardThemeForChar(charId);
+            }
 
             const chamber = document.getElementById('view-chat-chamber');
             const dock = document.querySelector('.bottom-line-dock');
@@ -24011,7 +24341,7 @@
             }
         }
 
-        // 提交转账
+        // 提交转账（初始为待对方确认）
         function submitTransfer() {
             const amt = document.getElementById('transfer-amount').value.trim();
             const note = document.getElementById('transfer-note').value.trim();
@@ -24024,10 +24354,124 @@
                 role: 'self',
                 type: 'transfer',
                 amount: amt,
-                note: note || '转账'
+                note: note || '转账',
+                status: 'pending',
+                timestamp: Date.now()
             });
+            markCharInteraction(currentChatCharId);
             saveChatToStorage();
             renderChatStream();
+        }
+
+        // 润资状态语义文案（供单聊卡片与大模型上下文共享）
+        function getTransferStatusLabel(msg) {
+            const st = msg && msg.status ? msg.status : 'pending';
+            const isSelf = msg && msg.role === 'self';
+            if (st === 'accepted') return isSelf ? '对方已收款' : '已收款';
+            if (st === 'refunded') return isSelf ? '已被退回' : '已退回';
+            return isSelf ? '待对方确认' : '待收款 · 轻触处理';
+        }
+
+        function formatTransferForLlmContext(msg) {
+            const st = msg && msg.status ? msg.status : 'pending';
+            const isSelf = msg && msg.role === 'self';
+            let statusDesc = '';
+            if (isSelf) {
+                if (st === 'accepted') statusDesc = '你已收款';
+                else if (st === 'refunded') statusDesc = '你已退回';
+                else statusDesc = '待你决定收下还是退回';
+            } else {
+                if (st === 'accepted') statusDesc = '对方已收款';
+                else if (st === 'refunded') statusDesc = '对方已退回';
+                else statusDesc = '对方尚未处理';
+            }
+            return `[发起了转账] 金额：${msg.amount || ''}，备注：${msg.note || '无'}（状态：${statusDesc}）`;
+        }
+
+        let currentActionTransferMsgId = null;
+
+        function openTransferActionModal(msgId, e) {
+            if (e) e.stopPropagation();
+            if (typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode) return;
+            if (!currentChatCharId) return;
+            const msg = (chatHistories[currentChatCharId] || []).find(m => m && m.id === msgId);
+            if (!msg || msg.type !== 'transfer') return;
+
+            currentActionTransferMsgId = msgId;
+            const target = characterList.find(c => c.id === currentChatCharId);
+            const charName = target ? (target.chatConfig?.alias || target.name) : '对方';
+            const st = msg.status || 'pending';
+            const isSelf = msg.role === 'self';
+
+            document.getElementById('trf-act-title').innerText = isSelf ? '转出润资 // OUTGOING' : '收到润资 // INCOMING';
+            document.getElementById('trf-act-sender').innerText = isSelf ? `您向「${charName}」转出` : `来自「${charName}」的润资`;
+            document.getElementById('trf-act-amount').innerText = /^\d/.test(String(msg.amount || '').trim())
+                ? `¥ ${msg.amount}`
+                : String(msg.amount || '0');
+            document.getElementById('trf-act-note').innerText = msg.note ? `“${msg.note}”` : '无笺言';
+            document.getElementById('trf-act-status').innerText = `当前状态：${getTransferStatusLabel(msg).replace(' · 轻触处理', '')}`;
+
+            const btnBox = document.getElementById('trf-act-btns');
+            if (btnBox) {
+                if (!isSelf && st === 'pending') {
+                    btnBox.style.display = 'flex';
+                    btnBox.innerHTML = `
+                        <button type="button" class="setting-btn outline" style="flex:1; color:#b54a3f;" onclick="resolveIncomingTransfer('refund')">退回润资</button>
+                        <button type="button" class="primary-glass-btn" style="flex:1;" onclick="resolveIncomingTransfer('accept')">确认收款</button>
+                    `;
+                } else {
+                    btnBox.style.display = 'none';
+                    btnBox.innerHTML = '';
+                }
+            }
+            document.getElementById('transfer-action-modal')?.classList.add('active');
+        }
+
+        function closeTransferActionModal() {
+            document.getElementById('transfer-action-modal')?.classList.remove('active');
+            currentActionTransferMsgId = null;
+        }
+
+        function resolveIncomingTransfer(decision) {
+            if (!currentChatCharId || !currentActionTransferMsgId) return;
+            const msg = (chatHistories[currentChatCharId] || []).find(m => m && m.id === currentActionTransferMsgId);
+            if (!msg || msg.type !== 'transfer' || msg.role === 'self') return;
+            if (msg.status && msg.status !== 'pending') {
+                closeTransferActionModal();
+                return;
+            }
+            msg.status = decision === 'refund' ? 'refunded' : 'accepted';
+            msg.resolvedAt = Date.now();
+            saveChatToStorage();
+            closeTransferActionModal();
+            renderChatStream({ preserveScroll: true });
+        }
+
+        // AI 自主处理我方发出的待确认转账（优先严格匹配标签，其次谨慎口语兜底）
+        function applyAiTransferDecision(charId, explicitAction, rawReplyText) {
+            if (!charId || !Array.isArray(chatHistories[charId])) return;
+            const pendingSelfTransfers = chatHistories[charId].filter(
+                m => m && m.type === 'transfer' && m.role === 'self' && (!m.status || m.status === 'pending')
+            );
+            if (pendingSelfTransfers.length === 0) return;
+
+            let decision = explicitAction || null;
+            if (!decision && rawReplyText) {
+                const txt = String(rawReplyText);
+                const refundRe = /(?:退回给你|退给你了?|原路退回|我不收|不能收|别给我转|不用给我转|这钱我不要|拒收)/;
+                const acceptRe = /(?:我收下了?|已经收下了?|收好啦|先收着了?|谢谢.{0,4}(?:转账|润资|老板)|已收款)/;
+                if (refundRe.test(txt)) decision = 'refunded';
+                else if (acceptRe.test(txt) && !/(?:不收|没收|退回|不要)/.test(txt)) decision = 'accepted';
+            }
+
+            if (decision === 'accepted' || decision === 'refunded') {
+                const now = Date.now();
+                pendingSelfTransfers.forEach(m => {
+                    m.status = decision;
+                    m.resolvedAt = now;
+                });
+                saveChatToStorage();
+            }
         }
 
         // 提交定位
@@ -24468,10 +24912,11 @@
             }
 
             const parsedBursts = [];
-            const tagSplitter = /([\[【]\s*(?:QUOTE|引用了?|VOICE|语音|TRANSFER|转账|LOCATION|定位|STICKER|表情包|表情|CALL|电话|VIDEO|视频)\s*[:：][\s\S]*?[\]】])/gi;
+            const tagSplitter = /([\[【]\s*(?:ACCEPT_TRANSFER|REFUND_TRANSFER|收下转账|确认收款|退回转账|拒收转账)(?:\s*[:：][\s\S]*?)?\s*[\]】]|[\[【]\s*(?:QUOTE|引用了?|VOICE|语音|TRANSFER|转账|LOCATION|定位|STICKER|表情包|表情|CALL|电话|VIDEO|视频)\s*[:：][\s\S]*?[\]】])/gi;
             let pendingQuote = null;
             let incomingCallGreeting = null;
             let incomingCallKind = 'voice';
+            let transferDecision = null;
 
             rawBursts.forEach(segment => {
                 const pieces = segment.split(tagSplitter).map(s => s.trim()).filter(Boolean);
@@ -24480,6 +24925,16 @@
                         .replace(/^(?:[\[【](?:(?:你在)?被拉黑期间[^\]】]*|20\d{2}年\d{1,2}月\d{1,2}日[^\]】]*)[\]】]\s*)+/g, '')
                         .trim();
                     if (!cleanPiece) return;
+
+                    // 0. 角色自主决定收下或退回用户发出的转账
+                    if (/^[\[【]\s*(?:ACCEPT_TRANSFER|收下转账|确认收款)(?:\s*[:：][\s\S]*?)?\s*[\]】]$/i.test(cleanPiece)) {
+                        transferDecision = 'accepted';
+                        return;
+                    }
+                    if (/^[\[【]\s*(?:REFUND_TRANSFER|退回转账|拒收转账)(?:\s*[:：][\s\S]*?)?\s*[\]】]$/i.test(cleanPiece)) {
+                        transferDecision = 'refunded';
+                        return;
+                    }
 
                     // 1. 引用（全半角、大小写、中文别名）
                     const quoteMatch = cleanPiece.match(/^[\[【]\s*(?:QUOTE|引用了?)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
@@ -24522,13 +24977,13 @@
                         return;
                     }
 
-                    // 4. 转账（容错漏写竖线与备注）
+                    // 4. 转账（容错漏写竖线与备注，初始为待用户收款）
                     const transferMatch = cleanPiece.match(/^[\[【]\s*(?:TRANSFER|转账)\s*[:：]\s*([\s\S]*?)\s*[\]】]$/i);
                     if (transferMatch) {
                         const parts = transferMatch[1].split(/[|｜,，]/).map(s => s.trim()).filter(Boolean);
                         const amt = (parts[0] || '').replace(/^金额[:：]?\s*/, '').trim();
                         const note = (parts.slice(1).join(' ') || '').replace(/^备注[:：]?\s*/, '').trim() || '转账';
-                        if (amt) parsedBursts.push({ type: 'transfer', amount: amt, note });
+                        if (amt) parsedBursts.push({ type: 'transfer', amount: amt, note, status: 'pending' });
                         return;
                     }
 
@@ -24565,7 +25020,7 @@
                 });
             });
 
-            return { parsedBursts, incomingCallGreeting, incomingCallKind };
+            return { parsedBursts, incomingCallGreeting, incomingCallKind, transferDecision };
         }
 
         // 大模型 API 流转（锁定 targetCharId，支持退出界面与切换角色后后台安全加载不串台）
@@ -24650,7 +25105,7 @@ ${memoryInject ? '\n【识海拾遗 · 你与对方的专属记忆（请自然�
 2. ${voiceGuidance}
 3. 【转账能力】：你可以主动向用户发起转账。格式：[TRANSFER:金额|备注]。例如：[TRANSFER:5200|买件新衣服]
 4. 【定位能力】：你可以主动向用户共享你的位置。格式：[LOCATION:地点名称|距离描述]。例如：[LOCATION:塞纳河畔|距你约4.2公里]
-5. 当用户发送图片时，请务必仔细观察画面内容并直接提及；当用户向你转账或发送定位时，请做出自然回应。
+5. 当用户发送图片时，请务必仔细观察画面内容并直接提及；当用户向你发起【待你决定收下还是退回】的转账时，请完全按你的性格、情绪与关系自主决定：若决定收下请在回复中附带 [ACCEPT_TRANSFER]，若决定退回请附带 [REFUND_TRANSFER]（若暂不想处理则不带标签）。若你之前发给用户的转账已被用户收款或退回，请自然知晓并贴合回应。
 6. 【引用回复能力】：当你想针对用户某条具体的话（尤其是用户连发多句、或你想呼应前文某句时）进行回应，可在该条文字回复的最前面加上 [QUOTE:用户那句话的原文]，紧接着写你的回复（勿加 |||）。例如：[QUOTE:今晚月色真美]确实，我刚抬头也看到了。
 ${callGuidance}
 ${stickerGuidance}
@@ -24742,7 +25197,7 @@ ${stickerGuidance}
                 } else {
                     let textPayload = '';
                     if (m.type === 'voice') textPayload = `[发送了语音] "${m.text || ''}"`;
-                    else if (m.type === 'transfer') textPayload = `[发起了转账] 金额：${m.amount}，备注：${m.note}`;
+                    else if (m.type === 'transfer') textPayload = formatTransferForLlmContext(m);
                     else if (m.type === 'location') textPayload = `[共享了位置] 地点：${m.locationName}，距离：${m.distance}`;
                     else if (m.type === 'sticker') textPayload = `[发送了表情包] 含义：${m.desc}`;
                     else if (m.type === 'call') {
@@ -24971,11 +25426,14 @@ ${stickerGuidance}
                 }
 
                 const rawReply = meta.text;
-                const { parsedBursts, incomingCallGreeting, incomingCallKind } = parseSingleChatBursts(rawReply, {
+                const { parsedBursts, incomingCallGreeting, incomingCallKind, transferDecision } = parseSingleChatBursts(rawReply, {
                     allowVoice: Boolean(turnPlan.wantVoice),
                     allowSticker: Boolean(turnPlan.wantSticker),
                     allowCall: allowProactiveCall
                 });
+
+                // 落地 AI 对用户待确认转账的收款/退回决定
+                applyAiTransferDecision(targetCharId, transferDecision, rawReply);
 
                 const finalBursts = enforceTurnReplyPlan(parsedBursts, turnPlan);
 
@@ -29751,7 +30209,7 @@ ${stickerGuidance}
                 }
             }
             const titles = {
-                reading: '「阅微 // READING」\n素笺展卷，墨香浮动。',
+                reading: '「阅微 // READING」\n展卷阅读。',
                 forum: '「清谈 // FORUM」\n长廊聚首，畅叙幽情。',
                 space: '「连理 // SPACE」\n同心结印，两情脉脉。',
                 pending: '「留白 // PENDING」\n万象更新，待赋新章。'
@@ -33685,24 +34143,24 @@ ${fullLyricDigest}
 
         const BUBBLE_PRESETS = {
             paper: {
-                style: 'normal', opacity: 0.68,
-                targetBg: '#ffffff', targetText: '#1a1a1a', targetBorder: '#d6d2c9',
-                selfBg: '#1f1f1f', selfText: '#ffffff', selfBorder: '#1f1f1f'
+                style: 'normal', opacity: 0.72,
+                targetBg: '#f8fafd', targetText: '#12151b', targetBorder: '#cbd3df',
+                selfBg: '#14181f', selfText: '#f6f8fb', selfBorder: '#14181f'
             },
             inkline: {
-                style: 'line', opacity: 0.14,
-                targetBg: '#ffffff', targetText: '#1a1a1a', targetBorder: '#262626',
-                selfBg: '#ffffff', selfText: '#1a1a1a', selfBorder: '#141414'
+                style: 'line', opacity: 0.16,
+                targetBg: '#ffffff', targetText: '#12151b', targetBorder: '#3b4658',
+                selfBg: '#ffffff', selfText: '#12151b', selfBorder: '#14181f'
             },
             dashednote: {
-                style: 'dashed', opacity: 0.36,
-                targetBg: '#faf8f3', targetText: '#2c2925', targetBorder: '#7b7469',
-                selfBg: '#f0ece3', selfText: '#1f1d1a', selfBorder: '#4e4941'
+                style: 'dashed', opacity: 0.42,
+                targetBg: '#f4f6fa', targetText: '#181e27', targetBorder: '#647082',
+                selfBg: '#e8edf4', selfText: '#12151b', selfBorder: '#3b4658'
             },
             celadon: {
-                style: 'normal', opacity: 0.58,
-                targetBg: '#f4f7f5', targetText: '#25312c', targetBorder: '#b7c7bf',
-                selfBg: '#dfe8e3', selfText: '#1d2924', selfBorder: '#9cb3a8'
+                style: 'normal', opacity: 0.64,
+                targetBg: '#eef3f8', targetText: '#16202c', targetBorder: '#9db0c6',
+                selfBg: '#dce5f0', selfText: '#121a24', selfBorder: '#6e849e'
             }
         };
 
@@ -33732,10 +34190,12 @@ ${fullLyricDigest}
 
         let bubbleThemeStore = {
             global: { ...DEFAULT_BUBBLE_THEME },
-            perChar: {}
+            perChar: {},
+            perGroup: {}
         };
-        let bubbleEditorScope = 'global';   // 'global' | 'char'
+        let bubbleEditorScope = 'global';   // 'global' | 'char' | 'group'
         let bubbleEditorCharId = null;
+        let bubbleEditorGroupId = null;
         let bubbleDraft = { ...DEFAULT_BUBBLE_THEME };
 
         let appFontConfig = {
@@ -33914,7 +34374,7 @@ ${fullLyricDigest}
             el.textContent = cssText || '';
         }
 
-        // 为当前打开的聊天室注入生效的气泡样式（单角色优先，未设则沿用全局）
+        // 为当前打开的单聊室注入生效的气泡样式（单角色优先，未设则沿用全局）
         function applyActiveBubbleThemeForChar(charId) {
             const perCharCfg = (charId && bubbleThemeStore.perChar && bubbleThemeStore.perChar[charId])
                 ? bubbleThemeStore.perChar[charId]
@@ -33923,11 +34383,20 @@ ${fullLyricDigest}
             injectStyleSheet('dossier-chat-bubble-style', buildBubbleThemeCss(effective, '#view-chat-chamber'));
         }
 
+        // 为当前打开的群聊室注入生效的气泡样式（单群聊优先，未设则沿用全局）
+        function applyActiveBubbleThemeForGroup(groupId) {
+            const perGrpCfg = (groupId && bubbleThemeStore.perGroup && bubbleThemeStore.perGroup[groupId])
+                ? bubbleThemeStore.perGroup[groupId]
+                : null;
+            const effective = perGrpCfg || bubbleThemeStore.global || DEFAULT_BUBBLE_THEME;
+            injectStyleSheet('dossier-group-bubble-style', buildBubbleThemeCss(effective, '#view-group-chamber'));
+        }
+
         // 实时刷新见素页面内的气泡预览窗
         function renderBubbleLivePreview() {
             injectStyleSheet('dossier-bubble-preview-style', buildBubbleThemeCss(bubbleDraft, '#bubble-live-preview'));
 
-            // 让预览台背景同步当前全局壁纸或该角色的聊天壁纸，便于观察透明度
+            // 让预览台背景同步当前全局壁纸、该角色壁纸或该群聊壁纸，便于观察透明度
             const stage = document.getElementById('bubble-live-preview');
             if (!stage) return;
             let bgUrl = '';
@@ -33935,6 +34404,11 @@ ${fullLyricDigest}
                 const target = characterList.find(c => c.id === bubbleEditorCharId);
                 if (target && target.chatConfig && target.chatConfig.wallpaper && !target.chatConfig.wallpaper.startsWith('[DB_REF]:')) {
                     bgUrl = target.chatConfig.wallpaper;
+                }
+            } else if (bubbleEditorScope === 'group' && bubbleEditorGroupId) {
+                const grp = window.__DossierGroupBridge?.getGroupInfoById?.(bubbleEditorGroupId);
+                if (grp && grp.wallpaper && !grp.wallpaper.startsWith('[DB_REF]:')) {
+                    bgUrl = grp.wallpaper;
                 }
             }
             if (!bgUrl) {
@@ -33998,21 +34472,44 @@ ${fullLyricDigest}
                 if (bubbleEditorCharId) sel.value = bubbleEditorCharId;
             }
 
+            const gSel = document.getElementById('bubble-group-select');
+            const allGroups = window.__DossierGroupBridge?.getAllGroups?.() || [];
+            if (gSel) {
+                if (allGroups.length === 0) {
+                    gSel.innerHTML = '<option value="">暂无聚落群聊</option>';
+                    bubbleEditorGroupId = null;
+                } else {
+                    gSel.innerHTML = allGroups.map(g => {
+                        const hasCustom = Boolean(bubbleThemeStore.perGroup && bubbleThemeStore.perGroup[g.id]);
+                        return `<option value="${g.id}">${escapeWbHtml(g.name)}${hasCustom ? ' · 专属' : ''}</option>`;
+                    }).join('');
+                    if (!bubbleEditorGroupId || !allGroups.find(g => g.id === bubbleEditorGroupId)) {
+                        bubbleEditorGroupId = allGroups[0].id;
+                    }
+                    gSel.value = bubbleEditorGroupId;
+                }
+            }
+
             setBubbleEditorScope(bubbleEditorScope);
         }
 
         function setBubbleEditorScope(scope) {
-            bubbleEditorScope = scope === 'char' ? 'char' : 'global';
+            bubbleEditorScope = (scope === 'char' || scope === 'group') ? scope : 'global';
             document.getElementById('bubble-scope-global')?.classList.toggle('active', bubbleEditorScope === 'global');
             document.getElementById('bubble-scope-char')?.classList.toggle('active', bubbleEditorScope === 'char');
+            document.getElementById('bubble-scope-group')?.classList.toggle('active', bubbleEditorScope === 'group');
 
             const charWrap = document.getElementById('bubble-char-select-wrap');
+            const grpWrap = document.getElementById('bubble-group-select-wrap');
             const clearBtn = document.getElementById('btn-bubble-clear-char');
             const scopeLbl = document.getElementById('bubble-preview-scope-label');
-            const badge = document.getElementById('bubble-char-status-badge');
+            const charBadge = document.getElementById('bubble-char-status-badge');
+            const grpBadge = document.getElementById('bubble-group-status-badge');
+
+            if (charWrap) charWrap.style.display = bubbleEditorScope === 'char' ? 'flex' : 'none';
+            if (grpWrap) grpWrap.style.display = bubbleEditorScope === 'group' ? 'flex' : 'none';
 
             if (bubbleEditorScope === 'char') {
-                if (charWrap) charWrap.style.display = 'flex';
                 if (!bubbleEditorCharId && characterList.length > 0) {
                     bubbleEditorCharId = characterList[0].id;
                 }
@@ -34021,13 +34518,27 @@ ${fullLyricDigest}
                 bubbleDraft = normalizeBubbleConfig(hasCustom ? bubbleThemeStore.perChar[bubbleEditorCharId] : bubbleThemeStore.global);
 
                 if (scopeLbl) scopeLbl.innerText = target ? `当前预览：${target.name}` : '当前预览：单个角色';
-                if (badge) {
-                    badge.innerText = hasCustom ? '专属气泡' : '沿用全局';
-                    badge.classList.toggle('is-custom', hasCustom);
+                if (charBadge) {
+                    charBadge.innerText = hasCustom ? '专属气泡' : '沿用全局';
+                    charBadge.classList.toggle('is-custom', hasCustom);
+                }
+                if (clearBtn) clearBtn.style.display = hasCustom ? 'inline-block' : 'none';
+            } else if (bubbleEditorScope === 'group') {
+                const allGroups = window.__DossierGroupBridge?.getAllGroups?.() || [];
+                if (!bubbleEditorGroupId && allGroups.length > 0) {
+                    bubbleEditorGroupId = allGroups[0].id;
+                }
+                const grp = allGroups.find(g => g.id === bubbleEditorGroupId);
+                const hasCustom = Boolean(bubbleEditorGroupId && bubbleThemeStore.perGroup && bubbleThemeStore.perGroup[bubbleEditorGroupId]);
+                bubbleDraft = normalizeBubbleConfig(hasCustom ? bubbleThemeStore.perGroup[bubbleEditorGroupId] : bubbleThemeStore.global);
+
+                if (scopeLbl) scopeLbl.innerText = grp ? `当前预览：群聊 · ${grp.name}` : '当前预览：单个群聊';
+                if (grpBadge) {
+                    grpBadge.innerText = hasCustom ? '群专属气泡' : '沿用全局';
+                    grpBadge.classList.toggle('is-custom', hasCustom);
                 }
                 if (clearBtn) clearBtn.style.display = hasCustom ? 'inline-block' : 'none';
             } else {
-                if (charWrap) charWrap.style.display = 'none';
                 if (clearBtn) clearBtn.style.display = 'none';
                 if (scopeLbl) scopeLbl.innerText = '当前预览：全局通用';
                 bubbleDraft = normalizeBubbleConfig(bubbleThemeStore.global);
@@ -34039,6 +34550,11 @@ ${fullLyricDigest}
         function onBubbleCharSelectChange(charId) {
             bubbleEditorCharId = charId;
             setBubbleEditorScope('char');
+        }
+
+        function onBubbleGroupSelectChange(groupId) {
+            bubbleEditorGroupId = groupId;
+            setBubbleEditorScope('group');
         }
 
         function setBubbleDraftStyle(styleKey) {
@@ -34094,6 +34610,8 @@ ${fullLyricDigest}
 
         async function commitBubbleThemeConfig() {
             const clean = normalizeBubbleConfig(bubbleDraft);
+            if (!bubbleThemeStore.perGroup) bubbleThemeStore.perGroup = {};
+
             if (bubbleEditorScope === 'char') {
                 if (!bubbleEditorCharId) {
                     alert('请先在名录中创建至少一位特工角色。');
@@ -34107,15 +34625,43 @@ ${fullLyricDigest}
                 const target = characterList.find(c => c.id === bubbleEditorCharId);
                 syncBubbleStudioUI();
                 alert(`已为「${target ? target.name : '该角色'}」封存专属气泡样式。`);
+            } else if (bubbleEditorScope === 'group') {
+                if (!bubbleEditorGroupId) {
+                    alert('请先在讯息名册中启立至少一个聚落群聊。');
+                    return;
+                }
+                bubbleThemeStore.perGroup[bubbleEditorGroupId] = clean;
+                await saveBubbleThemeStore();
+                const activeGrp = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
+                if (activeGrp && activeGrp.id === bubbleEditorGroupId) {
+                    applyActiveBubbleThemeForGroup(bubbleEditorGroupId);
+                }
+                const grp = window.__DossierGroupBridge?.getGroupInfoById?.(bubbleEditorGroupId);
+                syncBubbleStudioUI();
+                alert(`已为群聊「${grp ? grp.name : '该群聊'}」封存专属气泡样式。`);
             } else {
                 bubbleThemeStore.global = clean;
                 await saveBubbleThemeStore();
                 applyActiveBubbleThemeForChar(currentChatCharId);
+                const activeGrp = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
+                if (activeGrp) applyActiveBubbleThemeForGroup(activeGrp.id);
                 alert('全局气泡美化已封存并立即生效。');
             }
         }
 
         async function clearCharBubbleOverride() {
+            if (bubbleEditorScope === 'group') {
+                if (!bubbleEditorGroupId || !bubbleThemeStore.perGroup?.[bubbleEditorGroupId]) return;
+                if (!confirm('确认解除该群聊的专属气泡，恢复沿用全局样式？')) return;
+                delete bubbleThemeStore.perGroup[bubbleEditorGroupId];
+                await saveBubbleThemeStore();
+                const activeGrp = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
+                if (activeGrp && activeGrp.id === bubbleEditorGroupId) {
+                    applyActiveBubbleThemeForGroup(bubbleEditorGroupId);
+                }
+                syncBubbleStudioUI();
+                return;
+            }
             if (!bubbleEditorCharId || !bubbleThemeStore.perChar[bubbleEditorCharId]) return;
             if (!confirm('确认解除该角色的专属气泡，恢复沿用全局样式？')) return;
             delete bubbleThemeStore.perChar[bubbleEditorCharId];
@@ -34282,7 +34828,8 @@ ${fullLyricDigest}
                 if (dbBubble && typeof dbBubble === 'object') {
                     bubbleThemeStore = {
                         global: normalizeBubbleConfig(dbBubble.global),
-                        perChar: dbBubble.perChar || {}
+                        perChar: dbBubble.perChar || {},
+                        perGroup: dbBubble.perGroup || {}
                     };
                 } else {
                     const lsBubble = localStorage.getItem('dossier_bubble_themes');
@@ -34290,7 +34837,8 @@ ${fullLyricDigest}
                         const parsed = JSON.parse(lsBubble);
                         bubbleThemeStore = {
                             global: normalizeBubbleConfig(parsed.global),
-                            perChar: parsed.perChar || {}
+                            perChar: parsed.perChar || {},
+                            perGroup: parsed.perGroup || {}
                         };
                     }
                 }
@@ -36503,11 +37051,13 @@ ${blockedNote}${bridgeRuleBlock}
             'dossier_stickers',
             'dossier_api_config',
             'dossier_bubble_themes',
+            'dossier_fin_card_themes',
             'dossier_app_font_config'
         ]);
         const SMALL_MIRROR_KEYS = new Set([
             'dossier_api_config',
             'dossier_bubble_themes',
+            'dossier_fin_card_themes',
             'dossier_app_font_config'
         ]);
 
@@ -36720,11 +37270,12 @@ ${blockedNote}${bridgeRuleBlock}
                 return mergeHistoryMapById(cur, inc);
             }
 
-            // 4. 气泡美化（保留当前全局，合并各角色专属配置）
-            if (key === 'dossier_bubble_themes' && typeof cur === 'object' && typeof inc === 'object') {
+            // 4. 气泡美化 & 润资红包美化（保留当前全局，合并各角色与各群聊专属配置）
+            if ((key === 'dossier_bubble_themes' || key === 'dossier_fin_card_themes') && typeof cur === 'object' && typeof inc === 'object') {
                 return {
                     global: cur.global || inc.global,
-                    perChar: { ...(inc.perChar || {}), ...(cur.perChar || {}) }
+                    perChar: { ...(inc.perChar || {}), ...(cur.perChar || {}) },
+                    perGroup: { ...(inc.perGroup || {}), ...(cur.perGroup || {}) }
                 };
             }
 
@@ -37145,14 +37696,36 @@ ${blockedNote}${bridgeRuleBlock}
                         ? `<img src="${msg.imageUrl}" class="chat-img-payload" onclick="openChatImageLightbox('${safeId}', event)">`
                         : `<div style="font-size:8px; opacity:0.65; padding:6px 4px;">[ 图样读取中... ]</div>`;
                 } else if (msg.type === 'transfer') {
+                    row.classList.add('is-transfer-card');
+                    const trfStatus = msg.status || 'pending';
+                    const isSettled = trfStatus === 'accepted' || trfStatus === 'refunded';
+                    const dirCls = isSelf ? 'is-outgoing' : 'is-incoming';
+                    const statusBadge = trfStatus === 'accepted'
+                        ? (isSelf ? '对方已收款' : '已收款')
+                        : (trfStatus === 'refunded' ? (isSelf ? '已被退回' : '已退回') : (isSelf ? '待对方确认' : '待收款'));
+                    const footRight = trfStatus === 'pending'
+                        ? (isSelf ? '等待回应' : '轻触收款 ↗')
+                        : '查看明细 ↗';
+                    const amtStr = /^\d/.test(String(msg.amount || '').trim()) ? `¥ ${msg.amount}` : String(msg.amount || '0');
+
                     bodyContent = `
-                        <div class="chat-card-payload">
-                            <div class="card-payload-icon">
-                                <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                            </div>
-                            <div class="card-payload-info">
-                                <span class="card-payload-title">润资 // ${escapeChatHtml(msg.amount)}</span>
-                                <span class="card-payload-desc">${escapeChatHtml(msg.note || '无笺言')}</span>
+                        <div class="fin-card is-transfer ${dirCls} ${isSettled ? 'is-settled' : ''}" onclick="openTransferActionModal('${safeId}', event)">
+                            <div class="fin-card-img-layer"></div>
+                            <div class="fin-card-inner">
+                                <div class="fin-card-top">
+                                    <span>TRANSFER // 转账</span>
+                                    <span class="fin-card-tag">${escapeChatHtml(statusBadge)}</span>
+                                </div>
+                                <div class="fin-card-hero">
+                                    <div class="fin-card-texts">
+                                        <div class="fin-card-amount">${escapeChatHtml(amtStr)}</div>
+                                        <div class="fin-card-sub">${escapeChatHtml(msg.note || '即时转账')}</div>
+                                    </div>
+                                </div>
+                                <div class="fin-card-foot">
+                                    <span>即时转账</span>
+                                    <span>${footRight}</span>
+                                </div>
                             </div>
                         </div>`;
                 } else if (msg.type === 'location') {
@@ -39008,9 +39581,12 @@ ${blockedNote}${bridgeRuleBlock}
             refreshGroupHeaderBar();
             applyGroupChamberWallpaper(grp.wallpaper || '');
 
-            // 复用全局气泡美学样式到群聊室
-            if (typeof buildBubbleThemeCss === 'function' && typeof injectStyleSheet === 'function' && typeof bubbleThemeStore !== 'undefined') {
-                injectStyleSheet('dossier-group-bubble-style', buildBubbleThemeCss(bubbleThemeStore.global, '#view-group-chamber'));
+            // 应用当前群聊专属气泡美化（未设则自动沿用全局）及红包卡片美化
+            if (typeof applyActiveBubbleThemeForGroup === 'function') {
+                applyActiveBubbleThemeForGroup(groupId);
+            }
+            if (typeof applyActiveFinCardThemeForGroup === 'function') {
+                applyActiveFinCardThemeForGroup(groupId);
             }
 
             exitGroupBatchMode();
@@ -39192,23 +39768,30 @@ ${blockedNote}${bridgeRuleBlock}
                     useRawCardWrapper = true;
                     const claimedCount = Array.isArray(msg.claims) ? msg.claims.length : 0;
                     const totalCount = Math.max(1, parseInt(msg.totalCount) || 1);
-                    const isEmpty = claimedCount >= totalCount;
-                    const statusText = isEmpty
-                        ? `已被领完 (${claimedCount}/${totalCount})`
-                        : `拼手气红包 · 已领 ${claimedCount}/${totalCount}`;
+                    const remainCount = Math.max(0, totalCount - claimedCount);
+                    const isEmpty = remainCount === 0;
+                    const dirCls = isSelf ? 'is-outgoing' : 'is-incoming';
+                    const tagTxt = isEmpty ? '已领完' : `余 ${remainCount}/${totalCount} 份`;
+                    const subTxt = isEmpty ? `共 ${totalCount} 份已全部拆毕` : `拼手气 · 已领 ${claimedCount}/${totalCount} 份`;
 
                     bodyContent = `
-                        <div class="grp-rp-card ${isEmpty ? 'is-empty' : ''}" onclick="openGroupRedPacketDetail('${safeId}', event)">
-                            <div class="grp-rp-top">
-                                <div class="grp-rp-seal">润</div>
-                                <div class="grp-rp-texts">
-                                    <span class="grp-rp-note">${escGrpHtml(msg.note || '岁时清欢，手气见喜')}</span>
-                                    <span class="grp-rp-status">${escGrpHtml(statusText)}</span>
+                        <div class="fin-card is-redpacket ${dirCls} ${isEmpty ? 'is-settled' : ''}" onclick="openGroupRedPacketDetail('${safeId}', event)">
+                            <div class="fin-card-img-layer"></div>
+                            <div class="fin-card-inner">
+                                <div class="fin-card-top">
+                                    <span>RED PACKET // 拼手气</span>
+                                    <span class="fin-card-tag">${escGrpHtml(tagTxt)}</span>
                                 </div>
-                            </div>
-                            <div class="grp-rp-foot">
-                                <span>聚落拼手气红包</span>
-                                <span>轻触查看明细 ↗</span>
+                                <div class="fin-card-hero">
+                                    <div class="fin-card-texts">
+                                        <div class="fin-card-title">${escGrpHtml(msg.note || '恭喜发财，大吉大利')}</div>
+                                        <div class="fin-card-sub">${escGrpHtml(subTxt)}</div>
+                                    </div>
+                                </div>
+                                <div class="fin-card-foot">
+                                    <span>群聊拼手气红包</span>
+                                    <span>${isEmpty ? '查看手气 ↗' : '轻触领取 ↗'}</span>
+                                </div>
                             </div>
                         </div>`;
                 } else if (msg.type === 'voice') {
@@ -40202,7 +40785,7 @@ ${blockedNote}${bridgeRuleBlock}
                     grabBtn.type = 'button';
                     grabBtn.className = 'glass-btn';
                     grabBtn.style.flex = '1';
-                    grabBtn.innerText = '请群成员开抢';
+                    grabBtn.innerText = '看看群员反响';
                     grabBtn.onclick = () => {
                         closeGroupRedPacketDetailModal();
                         requestGroupAiResponse();
@@ -40803,6 +41386,13 @@ ${blockedNote}${bridgeRuleBlock}
             delete groupHistories[gid];
             grpPersistedAssets.delete(`grp_bg_${gid}`);
             await DossierDB.delete(`grp_bg_${gid}`);
+            if (typeof bubbleThemeStore === 'object' && bubbleThemeStore.perGroup && bubbleThemeStore.perGroup[gid]) {
+                delete bubbleThemeStore.perGroup[gid];
+                if (typeof saveBubbleThemeStore === 'function') await saveBubbleThemeStore();
+            }
+            if (typeof window.__cleanupFinCardGroupOverride === 'function') {
+                await window.__cleanupFinCardGroupOverride(gid);
+            }
             await saveGroupsToStorage();
 
             currentGroupId = null;
@@ -41190,58 +41780,15 @@ ${blockedNote}${bridgeRuleBlock}
                 .filter(m => m.type === 'redpacket' && Array.isArray(m.remainingShares) && m.remainingShares.length > 0)
                 .slice(0, 3);
 
-            const rpGrabEvents = [];
-            const rpRemainingNotes = [];
-
-            recentOpenRps.forEach(rp => {
-                // 优先从本轮候选成员中随机开抢，并自动排除发红包本人
-                const basePool = (speakerMode === 'random' ? activeCandidateIds : eligibleIds)
-                    .filter(cid => cid !== rp.senderId && !(rp.claims || []).some(c => c.claimerId === cid));
-                const grabPool = [...basePool];
-                for (let i = grabPool.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [grabPool[i], grabPool[j]] = [grabPool[j], grabPool[i]];
-                }
-
+            // 仅整理当前未领完红包信息交由 AI 自主决断，彻底取消系统强行代抢
+            const openRpBriefs = recentOpenRps.map(rp => {
                 const senderTxt = rp.role === 'self'
                     ? (rp.senderName || selfName)
                     : (rp.senderName || getCharDisplayName(rp.senderId));
-
-                const grabLimit = Math.min(rp.remainingShares.length, maxS);
-                let grabbedOnThisRp = 0;
-
-                for (let k = 0; k < grabPool.length && grabbedOnThisRp < grabLimit; k++) {
-                    const cid = grabPool[k];
-                    const rec = claimOneRedPacketShare(rp, cid, getCharDisplayName(cid));
-                    if (rec) {
-                        grabbedOnThisRp++;
-                        groupHistories[targetGid].push({
-                            id: 'gsys_rp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                            role: 'system',
-                            type: 'system',
-                            text: `${rec.claimerName} 领了「${senderTxt}」的红包，手气获得 ¥${rec.amount.toFixed(2)}`,
-                            timestamp: Date.now()
-                        });
-                        rpGrabEvents.push(`${rec.claimerName} 刚刚抢到了「${senderTxt}」的红包 ¥${rec.amount.toFixed(2)}`);
-                    }
-                }
-
-                if (grabbedOnThisRp > 0) {
-                    if (rp.remainingShares.length === 0) {
-                        rpRemainingNotes.push(`「${senderTxt}」的红包已被全部领完`);
-                    } else {
-                        rpRemainingNotes.push(`「${senderTxt}」的红包还剩 ${rp.remainingShares.length} 份`);
-                    }
-                    if (currentViewingRpMsgId === rp.id && document.getElementById('grp-redpacket-detail-modal')?.classList.contains('active')) {
-                        renderRedPacketDetailModal(rp);
-                    }
-                }
+                const claimedNames = (rp.claims || []).map(c => c.claimerName).filter(Boolean);
+                const claimedPart = claimedNames.length > 0 ? `，已领：${claimedNames.join('、')}` : '，暂无人领取';
+                return `「${senderTxt}」的拼手气红包（总计¥${Number(rp.totalAmount || 0).toFixed(2)}，共${rp.totalCount}份，剩余 ${rp.remainingShares.length} 份，留言“${rp.note || '岁时清欢'}”${claimedPart}）`;
             });
-
-            if (rpGrabEvents.length > 0) {
-                saveGroupsToStorage();
-                if (currentGroupId === targetGid) renderGroupStream();
-            }
 
             window.__inGroupAiRequest = true;
             let allCandidateProfiles = '';
@@ -41380,8 +41927,8 @@ ${blockedNote}${bridgeRuleBlock}
                 ? `\n10. 【群主实权 · 仅限现任群主「${aiOwnerName}」行使】：\n    作为本群群主，「${aiOwnerName}」拥有真实的禁言、解禁与移出群聊权限，可根据自身性格、情绪起伏或群内秩序自主决定是否动用（请自然克制，非群主成员严禁使用）：\n    - 禁言某人（可对任意群成员或「${selfName}」生效）：${aiOwnerName}:::[MUTE:目标称谓]\n    - 解除禁言：${aiOwnerName}:::[UNMUTE:目标称谓]\n    - 移出群聊（踢群）：${aiOwnerName}:::[KICK:目标称谓]\n    示例：${aiOwnerName}:::太吵了，先安静一会儿。[MUTE:某成员称谓]（也可单独占一行；执行后系统会立即生效并弹出群动态）。`
                 : '';
 
-            const rpContextTip = rpGrabEvents.length > 0
-                ? `\n【刚刚发生的真实抢红包结果（请严格以以下结果为准，未列出的成员切勿谎称自己抢到了）】：\n- ${rpGrabEvents.join('\n- ')}${rpRemainingNotes.length > 0 ? '\n- ' + rpRemainingNotes.join('；') : ''}`
+            const rpContextTip = openRpBriefs.length > 0
+                ? `\n【当前群内有未领完的拼手气红包（完全由各角色自主决定抢不抢）】：\n- ${openRpBriefs.join('\n- ')}\n注意：请严格按每位成员的性格、当下心情与跟发包人的关系自主决定——高冷、生气、客气或不愿拿的成员可以完全不抢；决定要抢的成员必须在该条发言带上 [GRAB_RP]（系统会按先后顺序真实随机分配金额并公示，严禁在台词里自己凭空编造领了多少钱；若剩余份数已抢光则后抢者拿不到）。`
                 : '';
 
             const candidateHeader = speakerMode === 'random'
@@ -41416,9 +41963,9 @@ ${speakerCountRule}
    ${eligibleIds[1] ? getCharDisplayName(eligibleIds[1]) + ':::我刚点开就晚了一步。' : ''}
 3. 角色名必须严格使用上面给出的准确称谓；禁止输出任何旁白解释、序号或系统前缀。
 ${voiceRuleLine}${stickerRuleLine}
-5. 【拼手气红包与真实拆包】：
+5. 【拼手气红包与自主拆包】：
    - 发红包：角色称谓:::[REDPACKET:总金额|份数|留言]
-   - 拆红包：若群里（含本轮刚发出的）有未领完的红包，其他成员想领时请在发言里加上 [GRAB_RP]（如 角色称谓:::[GRAB_RP]谢谢老板！），系统会自动真实扣份入账；未实际领到者严禁凭空编造领了多少钱。
+   - 拆红包：是否抢红包完全由角色自己依性格和情绪决定，绝不强求全员都领。决定要领的成员请在发言里加上 [GRAB_RP]（如 角色称谓:::[GRAB_RP]谢谢！），系统会自动真实随机扣份并公示金额；严禁未加标签或凭空编造具体金额。
 6. 【定位共享】：角色可主动共享所在位置，格式：角色称谓:::[LOCATION:地点名称|距离或说明]
 7. 【引用回复】：若想精准针对群里某条发言回复，可在正文开头加引用标签：角色称谓:::[QUOTE:那条发言的原文]你的回复内容
 8. 【主动来电】：仅当某位成员单聊允许主动来电、且当下非常想单独听主人声音或见面时，可单独发一行发起语音或视频来电（每轮最多一人触发，勿滥用）：
@@ -41899,7 +42446,7 @@ ${voiceRuleLine}${stickerRuleLine}
 
                 const runtimeBlockedSpeakers = new Set();
                 const CLAIM_POS_RE = /(?:抢到了?|领到了?|拆到了?|领了个|抢了个|手气最佳|谢谢.{0,6}红包|多谢.{0,6}红包|收下.{0,4}红包|拆开.{0,4}红包)/;
-                const CLAIM_NEG_RE = /(?:没抢到|没领到|没拆到|来晚了|错过了|领完了|抢完了|手慢了|不抢|不领|没赶上|抢不到)/;
+                const CLAIM_NEG_RE = /(?:没抢到|没领到|没拆到|来晚了|错过了|领完了|抢完了|手慢了|不抢|不领|不收|不要|不用|免了|留着|给别人|没赶上|抢不到)/;
 
                 function tryLiveGrabOpenRedPacket(claimerId, seqIdx) {
                     const liveList = groupHistories[targetGid] || [];
@@ -44493,36 +45040,36 @@ ${snap.visibleText}
 
         const DEFAULT_STORY_CARD_THEME = {
             borderStyle: 'solid',
-            opacity: 0.82,
-            targetBg: '#ffffff',
-            targetText: '#24221f',
-            targetBorder: '#22211e',
-            selfBg: '#f6f3ec',
-            selfText: '#24221f',
-            selfBorder: '#5c5954',
+            opacity: 0.86,
+            targetBg: '#f8fafd',
+            targetText: '#12151b',
+            targetBorder: '#3b4658',
+            selfBg: '#eef2f7',
+            selfText: '#12151b',
+            selfBorder: '#647082',
             customCss: ''
         };
 
         const STORY_CARD_PRESETS = {
             su: {
-                borderStyle: 'solid', opacity: 0.82,
-                targetBg: '#ffffff', targetText: '#24221f', targetBorder: '#22211e',
-                selfBg: '#f6f3ec', selfText: '#24221f', selfBorder: '#5c5954'
+                borderStyle: 'solid', opacity: 0.86,
+                targetBg: '#f8fafd', targetText: '#12151b', targetBorder: '#3b4658',
+                selfBg: '#eef2f7', selfText: '#12151b', selfBorder: '#647082'
             },
             borderless: {
-                borderStyle: 'none', opacity: 0.52,
-                targetBg: '#ffffff', targetText: '#1e1c19', targetBorder: '#ffffff',
-                selfBg: '#f5f2eb', selfText: '#2b2824', selfBorder: '#f5f2eb'
+                borderStyle: 'none', opacity: 0.58,
+                targetBg: '#f8fafd', targetText: '#12151b', targetBorder: '#f8fafd',
+                selfBg: '#edf1f6', selfText: '#181e27', selfBorder: '#edf1f6'
             },
             dashed: {
-                borderStyle: 'dashed', opacity: 0.72,
-                targetBg: '#fcfbf8', targetText: '#252320', targetBorder: '#6e685f',
-                selfBg: '#f3efe6', selfText: '#252320', selfBorder: '#7d776d'
+                borderStyle: 'dashed', opacity: 0.78,
+                targetBg: '#f7f9fc', targetText: '#14181f', targetBorder: '#647082',
+                selfBg: '#ebeff5', selfText: '#14181f', selfBorder: '#4e5b6e'
             },
             spine: {
-                borderStyle: 'accent', opacity: 0.78,
-                targetBg: '#f7f9f7', targetText: '#1f2822', targetBorder: '#4f6356',
-                selfBg: '#f4f2ec', selfText: '#262420', selfBorder: '#7c7569'
+                borderStyle: 'accent', opacity: 0.84,
+                targetBg: '#f4f7fb', targetText: '#141a24', targetBorder: '#3b4658',
+                selfBg: '#edf1f7', selfText: '#141a24', selfBorder: '#728096'
             }
         };
 
@@ -52152,7 +52699,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             });
         }
 
-        // 1. 单聊素笺名录：置顶优先 + 最新消息自动上浮
+        // 1. 单聊列表：置顶优先 + 最新消息自动上浮
         function enhanceSingleSessionList() {
             const host = document.getElementById('operatives-list-view');
             if (!host || !Array.isArray(characterList) || characterList.length === 0) return;
@@ -56084,6 +56631,438 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 overlayClosers.push({ id, close: closeFn });
             }
         };
+    })();
+    </script>
+    <!-- ================= 润资转账 & 群聊红包双向渐变美化引擎 ================= -->
+    <script>
+    (function installFinCardThemeEngine() {
+        const FIN_DB_KEY = 'dossier_fin_card_themes';
+        const FIN_LS_KEY = 'dossier_fin_card_themes';
+        const LOCAL_IMG_TOKEN = '[已载入本地渐变图]';
+
+        const DEFAULT_FIN_THEME = {
+            bgColor: '#f8fafd',
+            textColor: '#12151b',
+            accentColor: '#3b4658',
+            bgOpacity: 0.90,
+            imgOpacity: 0.72,
+            imgUrl: ''
+        };
+
+        const FIN_PRESETS = {
+            frost_silver:  { bgColor: '#f8fafd', textColor: '#12151b', accentColor: '#3b4658', bgOpacity: 0.90 },
+            obsidian:      { bgColor: '#13171f', textColor: '#f1f4f8', accentColor: '#98a6bc', bgOpacity: 0.90 },
+            glacier_slate: { bgColor: '#eef3f8', textColor: '#161e29', accentColor: '#4e6785', bgOpacity: 0.88 },
+            crimson_tech:  { bgColor: '#fcfcfd', textColor: '#14171c', accentColor: '#b83b3b', bgOpacity: 0.90 }
+        };
+
+        let finStore = { global: { ...DEFAULT_FIN_THEME }, perChar: {}, perGroup: {} };
+        let finScope = 'global';       // 'global' | 'char' | 'group'
+        let finCharId = null;
+        let finGroupId = null;
+        let finDraft = { ...DEFAULT_FIN_THEME };
+        let pendingFinLocalImg = '';
+
+        function normalizeFinTheme(raw) {
+            const s = raw || {};
+            const bgOp = Number(s.bgOpacity);
+            const imgOp = Number(s.imgOpacity);
+            return {
+                bgColor: /^#[0-9a-fA-F]{3,6}$/.test(s.bgColor || '') ? s.bgColor : DEFAULT_FIN_THEME.bgColor,
+                textColor: /^#[0-9a-fA-F]{3,6}$/.test(s.textColor || '') ? s.textColor : DEFAULT_FIN_THEME.textColor,
+                accentColor: /^#[0-9a-fA-F]{3,6}$/.test(s.accentColor || '') ? s.accentColor : DEFAULT_FIN_THEME.accentColor,
+                bgOpacity: Number.isFinite(bgOp) ? Math.max(0.35, Math.min(1, bgOp)) : DEFAULT_FIN_THEME.bgOpacity,
+                imgOpacity: Number.isFinite(imgOp) ? Math.max(0.15, Math.min(1, imgOp)) : DEFAULT_FIN_THEME.imgOpacity,
+                imgUrl: typeof s.imgUrl === 'string' ? s.imgUrl : ''
+            };
+        }
+
+        function toRgba(hex, alpha) {
+            if (typeof hexToRgbaColor === 'function') return hexToRgbaColor(hex, alpha);
+            let c = String(hex || '#f8fafd').replace('#', '').trim();
+            if (c.length === 3) c = c.split('').map(x => x + x).join('');
+            if (c.length !== 6) return `rgba(248,250,253,${alpha})`;
+            return `rgba(${parseInt(c.slice(0,2),16)},${parseInt(c.slice(2,4),16)},${parseInt(c.slice(4,6),16)},${alpha.toFixed(2)})`;
+        }
+
+        function applyFinCssVarsToElement(elId, rawCfg) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            const cfg = normalizeFinTheme(rawCfg);
+            const cleanImg = (cfg.imgUrl || '').trim();
+            const hasImg = Boolean(cleanImg && !cleanImg.startsWith('[DB_REF]:'));
+
+            el.style.setProperty('--fin-bg', toRgba(cfg.bgColor, cfg.bgOpacity));
+            el.style.setProperty('--fin-ink', cfg.textColor);
+            el.style.setProperty('--fin-accent', cfg.accentColor);
+            el.style.setProperty('--fin-border', toRgba(cfg.accentColor, 0.34));
+            el.style.setProperty('--fin-img', hasImg ? `url("${cleanImg}")` : 'none');
+            el.style.setProperty('--fin-img-op', cfg.imgOpacity.toFixed(2));
+            el.classList.toggle('has-fin-img', hasImg);
+        }
+
+        window.applyActiveFinCardThemeForChar = function(charId) {
+            const custom = (charId && finStore.perChar && finStore.perChar[charId]) ? finStore.perChar[charId] : null;
+            applyFinCssVarsToElement('view-chat-chamber', custom || finStore.global || DEFAULT_FIN_THEME);
+        };
+
+        window.applyActiveFinCardThemeForGroup = function(groupId) {
+            const custom = (groupId && finStore.perGroup && finStore.perGroup[groupId]) ? finStore.perGroup[groupId] : null;
+            applyFinCssVarsToElement('view-group-chamber', custom || finStore.global || DEFAULT_FIN_THEME);
+        };
+
+        function renderFinLivePreview() {
+            applyFinCssVarsToElement('fin-card-live-preview', finDraft);
+
+            const isGroupPreview = finScope === 'group';
+            const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerText = v; };
+            setTxt('fin-prev-in-head', isGroupPreview ? 'RED PACKET // 拼手气' : 'TRANSFER // 转账');
+            setTxt('fin-prev-in-tag', isGroupPreview ? '余 2/3 份' : '待收款');
+            setTxt('fin-prev-in-main', isGroupPreview ? '恭喜发财，大吉大利' : '¥ 520');
+            setTxt('fin-prev-in-sub', '对方 · 图从左往右淡化');
+            setTxt('fin-prev-in-foot-l', isGroupPreview ? '群聊拼手气红包' : '即时转账');
+
+            setTxt('fin-prev-out-head', isGroupPreview ? 'RED PACKET // 拼手气' : 'TRANSFER // 转账');
+            setTxt('fin-prev-out-tag', isGroupPreview ? '余 1/2 份' : '待确认');
+            setTxt('fin-prev-out-main', isGroupPreview ? '手气见喜，见者有份' : '¥ 1314');
+            setTxt('fin-prev-out-sub', '我们 · 图从右往左淡化');
+            setTxt('fin-prev-out-foot-l', isGroupPreview ? '群聊拼手气红包' : '即时转账');
+
+            const stage = document.getElementById('fin-card-live-preview');
+            if (!stage) return;
+            let bgUrl = '';
+            if (finScope === 'char' && finCharId) {
+                const c = (characterList || []).find(x => x.id === finCharId);
+                if (c?.chatConfig?.wallpaper && !c.chatConfig.wallpaper.startsWith('[DB_REF]:')) bgUrl = c.chatConfig.wallpaper;
+            } else if (finScope === 'group' && finGroupId) {
+                const g = window.__DossierGroupBridge?.getGroupInfoById?.(finGroupId);
+                if (g?.wallpaper && !g.wallpaper.startsWith('[DB_REF]:')) bgUrl = g.wallpaper;
+            }
+            if (!bgUrl) {
+                const gBg = document.getElementById('custom-stage-backdrop')?.style?.backgroundImage;
+                if (gBg && gBg !== 'none') { stage.style.backgroundImage = gBg; return; }
+            }
+            stage.style.backgroundImage = bgUrl ? `url("${bgUrl}")` : '';
+        }
+
+        function syncFinControlsFromDraft() {
+            const cfg = normalizeFinTheme(finDraft);
+            finDraft = cfg;
+
+            const setVal = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+            const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerText = v; };
+
+            setVal('fin-bg-color', cfg.bgColor);
+            setTxt('hex-fin-bg', cfg.bgColor.toUpperCase());
+            setVal('fin-text-color', cfg.textColor);
+            setTxt('hex-fin-text', cfg.textColor.toUpperCase());
+            setVal('fin-accent-color', cfg.accentColor);
+            setTxt('hex-fin-accent', cfg.accentColor.toUpperCase());
+
+            const bgPct = Math.round(cfg.bgOpacity * 100);
+            const imgPct = Math.round(cfg.imgOpacity * 100);
+            setVal('fin-bg-op-slider', bgPct);
+            setTxt('fin-bg-op-val', `${bgPct}%`);
+            setVal('fin-img-op-slider', imgPct);
+            setTxt('fin-img-op-val', `${imgPct}%`);
+
+            const urlInp = document.getElementById('fin-img-url');
+            if (cfg.imgUrl && cfg.imgUrl.startsWith('data:')) {
+                pendingFinLocalImg = cfg.imgUrl;
+                if (urlInp) urlInp.value = LOCAL_IMG_TOKEN;
+            } else {
+                pendingFinLocalImg = '';
+                if (urlInp) urlInp.value = cfg.imgUrl || '';
+            }
+
+            renderFinLivePreview();
+        }
+
+        function syncFinStudioUI() {
+            const cSel = document.getElementById('fin-char-select');
+            if (cSel) {
+                cSel.innerHTML = (characterList || []).map(c => {
+                    const has = Boolean(finStore.perChar && finStore.perChar[c.id]);
+                    return `<option value="${c.id}">${escapeWbHtml(c.name)}${has ? ' · 专属' : ''}</option>`;
+                }).join('');
+                if (!finCharId || !(characterList || []).find(c => c.id === finCharId)) {
+                    finCharId = characterList?.[0]?.id || null;
+                }
+                if (finCharId) cSel.value = finCharId;
+            }
+
+            const gSel = document.getElementById('fin-group-select');
+            const groups = window.__DossierGroupBridge?.getAllGroups?.() || [];
+            if (gSel) {
+                if (groups.length === 0) {
+                    gSel.innerHTML = '<option value="">暂无聚落群聊</option>';
+                    finGroupId = null;
+                } else {
+                    gSel.innerHTML = groups.map(g => {
+                        const has = Boolean(finStore.perGroup && finStore.perGroup[g.id]);
+                        return `<option value="${g.id}">${escapeWbHtml(g.name)}${has ? ' · 专属' : ''}</option>`;
+                    }).join('');
+                    if (!finGroupId || !groups.find(g => g.id === finGroupId)) {
+                        finGroupId = groups[0].id;
+                    }
+                    gSel.value = finGroupId;
+                }
+            }
+            setFinCardScope(finScope);
+        }
+
+        window.setFinCardScope = function(scope) {
+            finScope = (scope === 'char' || scope === 'group') ? scope : 'global';
+            document.getElementById('fin-scope-global')?.classList.toggle('active', finScope === 'global');
+            document.getElementById('fin-scope-char')?.classList.toggle('active', finScope === 'char');
+            document.getElementById('fin-scope-group')?.classList.toggle('active', finScope === 'group');
+
+            const cWrap = document.getElementById('fin-char-select-wrap');
+            const gWrap = document.getElementById('fin-group-select-wrap');
+            const clrBtn = document.getElementById('btn-fin-clear-override');
+            const lbl = document.getElementById('fin-preview-scope-label');
+            const cBadge = document.getElementById('fin-char-status-badge');
+            const gBadge = document.getElementById('fin-group-status-badge');
+
+            if (cWrap) cWrap.style.display = finScope === 'char' ? 'flex' : 'none';
+            if (gWrap) gWrap.style.display = finScope === 'group' ? 'flex' : 'none';
+
+            if (finScope === 'char') {
+                const c = (characterList || []).find(x => x.id === finCharId);
+                const has = Boolean(finCharId && finStore.perChar?.[finCharId]);
+                finDraft = normalizeFinTheme(has ? finStore.perChar[finCharId] : finStore.global);
+                if (lbl) lbl.innerText = c ? `当前：${c.name}` : '当前：单个角色';
+                if (cBadge) { cBadge.innerText = has ? '专属样式' : '沿用全局'; cBadge.classList.toggle('is-custom', has); }
+                if (clrBtn) clrBtn.style.display = has ? 'inline-block' : 'none';
+            } else if (finScope === 'group') {
+                const groups = window.__DossierGroupBridge?.getAllGroups?.() || [];
+                const g = groups.find(x => x.id === finGroupId);
+                const has = Boolean(finGroupId && finStore.perGroup?.[finGroupId]);
+                finDraft = normalizeFinTheme(has ? finStore.perGroup[finGroupId] : finStore.global);
+                if (lbl) lbl.innerText = g ? `当前：群聊 · ${g.name}` : '当前：单个群聊';
+                if (gBadge) { gBadge.innerText = has ? '群专属样式' : '沿用全局'; gBadge.classList.toggle('is-custom', has); }
+                if (clrBtn) clrBtn.style.display = has ? 'inline-block' : 'none';
+            } else {
+                finDraft = normalizeFinTheme(finStore.global);
+                if (lbl) lbl.innerText = '当前：全局通用';
+                if (clrBtn) clrBtn.style.display = 'none';
+            }
+
+            syncFinControlsFromDraft();
+        };
+
+        window.onFinCardCharChange = function(id) { finCharId = id; setFinCardScope('char'); };
+        window.onFinCardGroupChange = function(id) { finGroupId = id; setFinCardScope('group'); };
+
+        window.applyFinCardPreset = function(key) {
+            const p = FIN_PRESETS[key];
+            if (!p) return;
+            finDraft = normalizeFinTheme({ ...finDraft, ...p });
+            syncFinControlsFromDraft();
+        };
+
+        window.onFinCardDraftInput = function() {
+            finDraft.bgColor = document.getElementById('fin-bg-color')?.value || DEFAULT_FIN_THEME.bgColor;
+            finDraft.textColor = document.getElementById('fin-text-color')?.value || DEFAULT_FIN_THEME.textColor;
+            finDraft.accentColor = document.getElementById('fin-accent-color')?.value || DEFAULT_FIN_THEME.accentColor;
+            finDraft.bgOpacity = Math.max(0.35, Math.min(1, (parseFloat(document.getElementById('fin-bg-op-slider')?.value) || 90) / 100));
+            finDraft.imgOpacity = Math.max(0.15, Math.min(1, (parseFloat(document.getElementById('fin-img-op-slider')?.value) || 72) / 100));
+
+            const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerText = v; };
+            setTxt('hex-fin-bg', finDraft.bgColor.toUpperCase());
+            setTxt('hex-fin-text', finDraft.textColor.toUpperCase());
+            setTxt('hex-fin-accent', finDraft.accentColor.toUpperCase());
+            setTxt('fin-bg-op-val', `${Math.round(finDraft.bgOpacity * 100)}%`);
+            setTxt('fin-img-op-val', `${Math.round(finDraft.imgOpacity * 100)}%`);
+            renderFinLivePreview();
+        };
+
+        window.onFinCardImgUrlInput = function(val) {
+            const v = String(val || '').trim();
+            if (v === LOCAL_IMG_TOKEN) return;
+            pendingFinLocalImg = '';
+            finDraft.imgUrl = v;
+            renderFinLivePreview();
+        };
+
+        window.handleFinCardImageUpload = async function(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+                const dataUrl = typeof compressImageToJpeg === 'function'
+                    ? await compressImageToJpeg(file, 760, 0.86)
+                    : await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = ev => res(ev.target.result); fr.onerror = rej; fr.readAsDataURL(file); });
+                pendingFinLocalImg = dataUrl;
+                finDraft.imgUrl = dataUrl;
+                const inp = document.getElementById('fin-img-url');
+                if (inp) inp.value = LOCAL_IMG_TOKEN;
+                renderFinLivePreview();
+            } catch (err) {
+                alert('图片载入受阻：' + err.message);
+            }
+        };
+
+        window.clearFinCardImage = function() {
+            pendingFinLocalImg = '';
+            finDraft.imgUrl = '';
+            const inp = document.getElementById('fin-img-url');
+            if (inp) inp.value = '';
+            renderFinLivePreview();
+        };
+
+        async function saveFinStore() {
+            const packEntry = async (entry, keySuffix) => {
+                const copy = normalizeFinTheme(entry);
+                const dbKey = `fin_card_img_${keySuffix}`;
+                if (copy.imgUrl && copy.imgUrl.startsWith('data:')) {
+                    await DossierDB.save(dbKey, copy.imgUrl);
+                    copy.imgUrl = `[DB_REF]:${dbKey}`;
+                } else if (!copy.imgUrl) {
+                    await DossierDB.delete(dbKey);
+                }
+                return copy;
+            };
+
+            const safeStore = {
+                global: await packEntry(finStore.global, 'global'),
+                perChar: {},
+                perGroup: {}
+            };
+            for (const [cid, cfg] of Object.entries(finStore.perChar || {})) {
+                safeStore.perChar[cid] = await packEntry(cfg, `char_${cid}`);
+            }
+            for (const [gid, cfg] of Object.entries(finStore.perGroup || {})) {
+                safeStore.perGroup[gid] = await packEntry(cfg, `group_${gid}`);
+            }
+
+            await DossierDB.save(FIN_DB_KEY, safeStore);
+            try { localStorage.setItem(FIN_LS_KEY, JSON.stringify(safeStore)); } catch (e) {}
+        }
+
+        window.commitFinCardTheme = async function() {
+            const rawUrl = (document.getElementById('fin-img-url')?.value || '').trim();
+            const finalImg = rawUrl === LOCAL_IMG_TOKEN ? pendingFinLocalImg : rawUrl;
+            const clean = normalizeFinTheme({ ...finDraft, imgUrl: finalImg });
+
+            if (finScope === 'char') {
+                if (!finCharId) return alert('请先建立至少一位角色。');
+                finStore.perChar[finCharId] = clean;
+                await saveFinStore();
+                if (currentChatCharId === finCharId) applyActiveFinCardThemeForChar(finCharId);
+                syncFinStudioUI();
+                alert('已封存该角色的专属润资转账卡片样式。');
+            } else if (finScope === 'group') {
+                if (!finGroupId) return alert('请先启立至少一个聚落群聊。');
+                finStore.perGroup[finGroupId] = clean;
+                await saveFinStore();
+                const curG = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
+                if (curG && curG.id === finGroupId) applyActiveFinCardThemeForGroup(finGroupId);
+                syncFinStudioUI();
+                alert('已封存该群聊的专属拼手气红包卡片样式。');
+            } else {
+                finStore.global = clean;
+                await saveFinStore();
+                applyActiveFinCardThemeForChar(currentChatCharId);
+                const curG = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
+                if (curG) applyActiveFinCardThemeForGroup(curG.id);
+                alert('全局润资与红包卡片美化已封存并立即生效。');
+            }
+        };
+
+        window.clearFinCardScopeOverride = async function() {
+            if (finScope === 'char' && finCharId && finStore.perChar?.[finCharId]) {
+                if (!confirm('确认恢复该角色的润资卡片沿用全局样式？')) return;
+                delete finStore.perChar[finCharId];
+                await DossierDB.delete(`fin_card_img_char_${finCharId}`);
+                await saveFinStore();
+                if (currentChatCharId === finCharId) applyActiveFinCardThemeForChar(finCharId);
+                syncFinStudioUI();
+            } else if (finScope === 'group' && finGroupId && finStore.perGroup?.[finGroupId]) {
+                if (!confirm('确认恢复该群聊的红包卡片沿用全局样式？')) return;
+                delete finStore.perGroup[finGroupId];
+                await DossierDB.delete(`fin_card_img_group_${finGroupId}`);
+                await saveFinStore();
+                const curG = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
+                if (curG && curG.id === finGroupId) applyActiveFinCardThemeForGroup(finGroupId);
+                syncFinStudioUI();
+            }
+        };
+
+        window.resetFinCardDraft = function() {
+            pendingFinLocalImg = '';
+            finDraft = { ...DEFAULT_FIN_THEME };
+            syncFinControlsFromDraft();
+        };
+
+        // 挂载至「见素 → 气泡」刷新与删除角色清理
+        if (typeof syncBubbleStudioUI === 'function' && !syncBubbleStudioUI.__withFinStudio) {
+            const _prevSyncBub = syncBubbleStudioUI;
+            syncBubbleStudioUI = function(...args) {
+                const res = _prevSyncBub.apply(this, args);
+                syncFinStudioUI();
+                return res;
+            };
+            syncBubbleStudioUI.__withFinStudio = true;
+        }
+
+        if (window.DossierBus && typeof window.DossierBus.registerCharCleanup === 'function') {
+            window.DossierBus.registerCharCleanup(async (charId) => {
+                if (finStore.perChar && finStore.perChar[charId]) {
+                    delete finStore.perChar[charId];
+                    await DossierDB.delete(`fin_card_img_char_${charId}`);
+                    await saveFinStore();
+                }
+            });
+        }
+        window.__cleanupFinCardGroupOverride = async function(groupId) {
+            if (!groupId) return;
+            await DossierDB.delete(`fin_card_img_group_${groupId}`);
+            if (finStore.perGroup && finStore.perGroup[groupId]) {
+                delete finStore.perGroup[groupId];
+                await saveFinStore();
+            }
+        };
+
+        // 启动水合全部卡片美化与自定义渐变淡化底图
+        (async function hydrateFinCardThemes() {
+            await DossierDB.init();
+            try {
+                let raw = await DossierDB.get(FIN_DB_KEY);
+                if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) {} }
+                if (!raw) {
+                    const ls = localStorage.getItem(FIN_LS_KEY);
+                    if (ls) raw = JSON.parse(ls);
+                }
+                if (raw && typeof raw === 'object') {
+                    const unpack = async (entry) => {
+                        const cfg = normalizeFinTheme(entry);
+                        if (cfg.bgColor.toLowerCase() === '#fbf9f5' && cfg.accentColor.toLowerCase() === '#8f4a41') {
+                            cfg.bgColor = DEFAULT_FIN_THEME.bgColor;
+                            cfg.textColor = DEFAULT_FIN_THEME.textColor;
+                            cfg.accentColor = DEFAULT_FIN_THEME.accentColor;
+                        }
+                        if (cfg.imgUrl && cfg.imgUrl.startsWith('[DB_REF]:')) {
+                            const restored = await DossierDB.get(cfg.imgUrl.replace('[DB_REF]:', ''));
+                            cfg.imgUrl = restored || '';
+                        }
+                        return cfg;
+                    };
+                    finStore.global = await unpack(raw.global);
+                    finStore.perChar = {};
+                    for (const [cid, cfg] of Object.entries(raw.perChar || {})) {
+                        finStore.perChar[cid] = await unpack(cfg);
+                    }
+                    finStore.perGroup = {};
+                    for (const [gid, cfg] of Object.entries(raw.perGroup || {})) {
+                        finStore.perGroup[gid] = await unpack(cfg);
+                    }
+                }
+            } catch (e) {}
+            applyActiveFinCardThemeForChar(currentChatCharId);
+            const curG = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
+            if (curG) applyActiveFinCardThemeForGroup(curG.id);
+        })();
     })();
     </script>
 
