@@ -891,19 +891,23 @@
     }
 
     if (typeof saveCurrentAsApiPreset === 'function' && !saveCurrentAsApiPreset.__withVectorTab) {
-        const _prevSavePreset = saveCurrentAsApiPreset;
         saveCurrentAsApiPreset = function() {
-            const beforeKeys = new Set(Object.keys(getSavedApiPresets()));
-            const res = _prevSavePreset.apply(this, arguments);
+            const name = prompt('为当前 API 配置命名方案 (例如: DeepSeek官方 / GPT主力)：');
+            if (!name || !name.trim()) return;
+            syncFormToAppApiConfig();
             syncFormToVecApiConfig();
+
+            const cleanName = name.trim();
             const presets = getSavedApiPresets();
-            Object.keys(presets).forEach(k => {
-                if (!beforeKeys.has(k) || !presets[k].vector) {
-                    presets[k].vector = { ...vecApiCfg };
-                }
-            });
+            presets[cleanName] = {
+                llm: { ...appApiConfig.llm },
+                tts: { ...appApiConfig.tts },
+                asr: { ...appApiConfig.asr },
+                vector: { ...vecApiCfg }
+            };
             try { localStorage.setItem('dossier_api_presets', JSON.stringify(presets)); } catch (e) {}
-            return res;
+            if (typeof refreshApiPresetDropdown === 'function') refreshApiPresetDropdown();
+            alert(`「方案 ${cleanName}」已妥善封存（含脉络向量配置）。`);
         };
         saveCurrentAsApiPreset.__withVectorTab = true;
     }
@@ -1366,7 +1370,7 @@
                 return m.text || m.note || m.locationName || m.desc || '';
             })
             .filter(Boolean);
-        return hist.join('\n').slice(0, 2400);
+        return hist.join('\n').slice(-2400);
     }
 
     async function pullPureStoryQuery(charId, quoteCount) {
@@ -1375,7 +1379,7 @@
             if (window.__DossierStoryBridge && typeof window.__DossierStoryBridge.getRecentStoryItems === 'function') {
                 const items = window.__DossierStoryBridge.getRecentStoryItems(charId, quoteCount, '', '');
                 if (Array.isArray(items) && items.length > 0) {
-                    return items.map(it => it.text).filter(Boolean).join('\n').slice(0, 2400);
+                    return items.map(it => it.text).filter(Boolean).join('\n').slice(-2400);
                 }
             }
             if (typeof DossierDB !== 'undefined' && DossierDB.get) {
@@ -1386,7 +1390,7 @@
                     .filter(m => m && m.type !== 'typing' && m.type !== 'streaming' && m.text)
                     .slice(-quoteCount)
                     .map(m => m.text);
-                if (clean.length > 0) return clean.join('\n').slice(0, 2400);
+                if (clean.length > 0) return clean.join('\n').slice(-2400);
             }
         } catch (e) {}
         return '';
@@ -1427,7 +1431,7 @@
                     }
                 }
             }
-            if (grpLines.length > 0) return grpLines.join('\n').slice(0, 2400);
+            if (grpLines.length > 0) return grpLines.join('\n').slice(-2400);
         }
 
         // 3. 汇总+JSON 型任务（集物代付/挑礼、主动寻访、清谈发帖）：保留关键主题 + 纯净单聊，剔除 JSON 格式说明
@@ -1435,14 +1439,13 @@
             const joinedRaw = nonSys.map(m => typeof m.content === 'string' ? m.content : '').join('\n');
             if (/(?:严格输出|自主决策任务|请严格依照上述|挑一件具体商品|决定此刻保持沉默)/.test(joinedRaw)) {
                 const directChat = pullPureSingleChatQuery(fallbackCharId, quoteCount);
-                // 若是集物代付，把商品清单与附言拼接进查询语境
                 const goodsM = joinedRaw.match(/- 商品清单[:：]\s*([^\n]+)/);
                 const noteM = joinedRaw.match(/- 对方附言[:：]\s*([^\n]+)/);
                 const extraTopic = [goodsM ? goodsM[1].trim() : '', (noteM && !noteM[1].includes('无附言')) ? noteM[1].trim() : '']
                     .filter(Boolean)
                     .join(' ');
                 const combined = [directChat, extraTopic].filter(Boolean).join('\n').trim();
-                if (combined) return combined.slice(0, 2400);
+                if (combined) return combined.slice(-2400);
                 return '';
             }
         }
@@ -1464,7 +1467,7 @@
         }
 
         if (cleanedLines.length > 0) {
-            return cleanedLines.join('\n').slice(0, 2400);
+            return cleanedLines.join('\n').slice(-2400);
         }
         return pullPureSingleChatQuery(fallbackCharId, quoteCount);
     }
@@ -1500,12 +1503,19 @@
             const ch = findCharacterByDisplayName(m3[1]);
             if (ch) return ch;
         }
-        // 4. 插件或第三方调用：回查最近 6 秒内通过 buildActiveMemoryPrompt 登记的角色
+        // 4. 插件或第三方调用：回查最近 6 秒内通过 buildActiveMemoryPrompt 登记的角色（必须命中记忆原文或角色名，杜绝空串误伤）
         const now = Date.now();
         for (const [cid, rec] of recentMemBuildTrace.entries()) {
-            if (now - rec.ts <= 6000 && (!rec.text || sysText.includes(rec.text))) {
+            if (now - rec.ts <= 6000) {
                 const ch = characterList.find(c => c.id === cid);
-                if (ch) return ch;
+                if (!ch) continue;
+                const alias = (ch.chatConfig && ch.chatConfig.alias) ? ch.chatConfig.alias.trim() : '';
+                const matchedMem = Boolean(rec.text && sysText.includes(rec.text));
+                const matchedName = Boolean(
+                    (ch.name && sysText.includes(ch.name)) ||
+                    (alias && sysText.includes(alias))
+                );
+                if (matchedMem || matchedName) return ch;
             }
         }
         return null;
@@ -1574,7 +1584,7 @@
     async function processGroupSystemPromptVectors(sysText, messages) {
         if (!sysText.includes('【候选成员：')) return sysText;
 
-        const blockRe = /【候选成员：([^】]+)】\n[\s\S]*?(?=\n\n【候选成员：|\n\n【本群共同记忆|\n\n【单群时间轴互通|\n\n【跨室通鉴|\n\n【刚刚发生的|\n\n【严格人数|$)/g;
+        const blockRe = /【候选成员：([^】]+)】\n[\s\S]*?(?=\n+【候选成员：|\n+【本群共同记忆|\n+【单群时间轴互通|\n+【跨室通鉴|\n+【刚刚发生的|\n+【严格人数|$)/g;
         const matches = [...sysText.matchAll(blockRe)];
         if (matches.length === 0) return sysText;
 
@@ -1612,7 +1622,7 @@
 
         // 精细处理【本群共同记忆】：全员开向量则整块移除；部分开向量则剔除已开向量成员，杜绝旧常驻记忆泄露
         if (vectorHandledNames.size > 0) {
-            const sharedRe = /\n\n【本群共同记忆[^】]*】：\n([\s\S]*?)(?=\n\n【|$)/;
+            const sharedRe = /\n+【本群共同记忆[^】]*】：\n([\s\S]*?)(?=\n+【|$)/;
             if (vectorHandledNames.size === matches.length) {
                 updated = updated.replace(sharedRe, '');
             } else {
@@ -1672,14 +1682,21 @@
                         if (payload && Array.isArray(payload.messages) && payload.messages[0]?.role === 'system' && typeof payload.messages[0].content === 'string') {
                             const sysText = payload.messages[0].content;
 
-                            // 排除纯总结、纯书城写作、纯论坛热搜/买手店选品等非角色记忆请求
+                            // 排除纯总结、纯书城写作、论坛陌生人私信/热搜、买手店选品等非角色记忆请求
+                            const firstUserText = typeof payload.messages[1]?.content === 'string' ? payload.messages[1].content : '';
+                            const isSummaryTask =
+                                (payload.messages.length === 2 && /^以下为(?:【|群聊【)[\s\S]*(?:对话记录|线下剧情记录)/.test(firstUserText));
                             const isNonRoleTask =
+                                isSummaryTask ||
                                 sysText.includes('你是专业短篇网文策划') ||
                                 sysText.includes('金牌作者') ||
                                 sysText.includes('榜单编辑') ||
                                 sysText.includes('内容生态生成器') ||
                                 sysText.includes('评论区生成器') ||
                                 sysText.includes('楼中楼评论互动生成器') ||
+                                sysText.includes('陌生网友私信生态生成器') ||
+                                sysText.includes('个人主页资料') ||
+                                sysText.includes('私信窗口中扮演') ||
                                 sysText.includes('买手店「集物」的选品编辑');
 
                             if (!isNonRoleTask) {
