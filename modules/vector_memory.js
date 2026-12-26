@@ -460,7 +460,7 @@
         const baseRaw = String(vecApiCfg.baseUrl || '').trim();
         let endpoint = baseRaw.replace(/\/+$/, '');
         if (endpoint && !/\/embeddings$/i.test(endpoint)) {
-            endpoint = endpoint.replace(/\/chat\/completions$/i, '') + '/embeddings';
+            endpoint = endpoint.replace(/\/(?:chat\/completions|models)$/i, '') + '/embeddings';
         }
         let key = String(vecApiCfg.apiKey || '').trim();
         if (!key && typeof appApiConfig !== 'undefined') {
@@ -474,7 +474,7 @@
         return { endpoint, apiKey: key, model };
     }
 
-    async function requestEmbeddingsBatch(textList) {
+    async function requestEmbeddingsBatch(textList, timeoutMs = 25000) {
         const { endpoint, apiKey, model } = resolveEffectiveVectorApi();
         if (!endpoint || !apiKey || !model) {
             throw new Error('请先在「个人中心 → 接口枢纽 → 脉络 // VECTOR」填写完整端点、密钥与向量模型。');
@@ -483,30 +483,42 @@
         if (inputs.length === 0) return [];
 
         const postOneBatch = async (batchArr) => {
-            const resp = await fetch(endpoint, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${apiKey}`
-                },
-                body: JSON.stringify({
-                    model: model,
-                    input: batchArr.length === 1 ? batchArr[0] : batchArr
-                })
-            });
-            if (!resp.ok) {
-                const errTxt = await resp.text().catch(() => '');
-                throw new Error(`HTTP ${resp.status} ${errTxt.slice(0, 120)}`);
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl && timeoutMs > 0 ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+            try {
+                const resp = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: model,
+                        input: batchArr.length === 1 ? batchArr[0] : batchArr
+                    }),
+                    signal: ctrl ? ctrl.signal : undefined
+                });
+                if (!resp.ok) {
+                    const errTxt = await resp.text().catch(() => '');
+                    throw new Error(`HTTP ${resp.status} ${errTxt.slice(0, 120)}`);
+                }
+                const data = await resp.json();
+                if (data.error) {
+                    throw new Error(data.error.message || JSON.stringify(data.error).slice(0, 120));
+                }
+                if (!Array.isArray(data.data) || data.data.length !== batchArr.length) {
+                    throw new Error('接口未返回标准 embedding 数组');
+                }
+                const sorted = [...data.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+                return sorted.map(item => item.embedding);
+            } catch (err) {
+                if (err && err.name === 'AbortError') {
+                    throw new Error(`向量接口超时 (${Math.round(timeoutMs / 1000)}s)`);
+                }
+                throw err;
+            } finally {
+                if (timer) clearTimeout(timer);
             }
-            const data = await resp.json();
-            if (data.error) {
-                throw new Error(data.error.message || JSON.stringify(data.error).slice(0, 120));
-            }
-            if (!Array.isArray(data.data) || data.data.length !== batchArr.length) {
-                throw new Error('接口未返回标准 embedding 数组');
-            }
-            const sorted = [...data.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-            return sorted.map(item => item.embedding);
         };
 
         const allVectors = [];
@@ -581,7 +593,7 @@
     }
 
     // 增量同步某角色所有已启用记忆的向量（仅对新增/改字/换模型的条目发请求，零浪费）
-    async function ensureCharMemoriesIndexed(charId, onProgress = null) {
+    async function ensureCharMemoriesIndexed(charId, onProgress = null, timeoutMs = 25000) {
         const enabledList = getEnabledMemoriesForChar(charId);
         const { model } = resolveEffectiveVectorApi();
         const missing = [];
@@ -608,7 +620,7 @@
 
         if (missing.length > 0) {
             if (onProgress) onProgress(0, missing.length);
-            const vecs = await requestEmbeddingsBatch(missing.map(item => item.text));
+            const vecs = await requestEmbeddingsBatch(missing.map(item => item.text), timeoutMs);
             missing.forEach((item, idx) => {
                 if (Array.isArray(vecs[idx]) && vecs[idx].length > 0) {
                     vectorCache[item.ck] = { hash: item.hash, model, vec: vecs[idx] };
@@ -623,9 +635,9 @@
     }
 
     // 核心语义检索：返回全部打分排序与过阈值的 Top-K 召回结果
-    async function queryVectorMemoriesForChar(charId, queryText) {
+    async function queryVectorMemoriesForChar(charId, queryText, timeoutMs = 25000) {
         const cfg = getCharVecCfg(charId);
-        const { enabledList, model } = await ensureCharMemoriesIndexed(charId);
+        const { enabledList, model } = await ensureCharMemoriesIndexed(charId, null, timeoutMs);
         if (enabledList.length === 0) {
             return { recalled: [], allScored: [], cfg };
         }
@@ -636,7 +648,7 @@
             return { recalled: fallback, allScored: fallback, cfg };
         }
 
-        const [qVec] = await requestEmbeddingsBatch([cleanQuery]);
+        const [qVec] = await requestEmbeddingsBatch([cleanQuery], timeoutMs);
         const scored = enabledList.map(mem => {
             const cached = vectorCache[`${charId}::${mem.id}`];
             const score = (cached && cached.model === model && Array.isArray(cached.vec))
@@ -968,6 +980,8 @@
         memContainer.insertBefore(panel, filterBar);
     }
 
+    let lastPanelCharId = null;
+
     function refreshMemoryVectorPanelUI() {
         const panel = document.getElementById('vec-mem-panel');
         if (!panel) return;
@@ -975,6 +989,11 @@
         if (!cid) {
             panel.style.display = 'none';
             return;
+        }
+        if (lastPanelCharId !== cid) {
+            lastPanelCharId = cid;
+            const testRes = document.getElementById('vec-test-results');
+            if (testRes) testRes.innerHTML = '';
         }
         panel.style.display = 'flex';
 
@@ -1212,11 +1231,51 @@
         toggleMemoryEnabled.__withVectorSync = true;
     }
 
+    function pruneDeletedMemoryVectors(charId) {
+        if (!charId) return;
+        const allCharMems = (typeof memoryVault === 'object' && Array.isArray(memoryVault[charId])) ? memoryVault[charId] : [];
+        const validKeys = new Set(allCharMems.filter(m => m && m.id).map(m => `${charId}::${m.id}`));
+        let dirty = false;
+        Object.keys(vectorCache).forEach(k => {
+            if (k.startsWith(`${charId}::`) && !validKeys.has(k)) {
+                delete vectorCache[k];
+                dirty = true;
+            }
+        });
+        if (dirty) saveVectorCache();
+    }
+
+    if (typeof deleteEditingMemory === 'function' && !deleteEditingMemory.__withVectorClean) {
+        const _prevDelEditMem = deleteEditingMemory;
+        deleteEditingMemory = function(...args) {
+            const res = _prevDelEditMem.apply(this, args);
+            if (typeof currentMemoryCharId !== 'undefined') pruneDeletedMemoryVectors(currentMemoryCharId);
+            return res;
+        };
+        deleteEditingMemory.__withVectorClean = true;
+    }
+
+    if (typeof destroyMemoryEntry === 'function' && !destroyMemoryEntry.__withVectorClean) {
+        const _prevDestroyMem = destroyMemoryEntry;
+        destroyMemoryEntry = function(...args) {
+            const res = _prevDestroyMem.apply(this, args);
+            if (typeof currentMemoryCharId !== 'undefined') pruneDeletedMemoryVectors(currentMemoryCharId);
+            return res;
+        };
+        destroyMemoryEntry.__withVectorClean = true;
+    }
+
     if (typeof archiveSummaryToMemoryVault === 'function' && !archiveSummaryToMemoryVault.__withVectorSync) {
         const _prevArchiveSum = archiveSummaryToMemoryVault;
         archiveSummaryToMemoryVault = function(...args) {
+            const isGroupSum = window.__DossierSummaryMode === 'group';
+            const grpMemberIds = isGroupSum
+                ? (window.__DossierGroupBridge?.getCurrentGroupInfo?.()?.memberIds || [])
+                : [];
             const res = _prevArchiveSum.apply(this, args);
-            if (typeof currentChatCharId !== 'undefined' && currentChatCharId) {
+            if (isGroupSum && grpMemberIds.length > 0) {
+                grpMemberIds.forEach(cid => scheduleSilentAutoIndex(cid));
+            } else if (typeof currentChatCharId !== 'undefined' && currentChatCharId) {
                 scheduleSilentAutoIndex(currentChatCharId);
             }
             return res;
@@ -1224,13 +1283,20 @@
         archiveSummaryToMemoryVault.__withVectorSync = true;
     }
 
-    // 登记 buildActiveMemoryPrompt 输出，便于 fetch 异步拦截层精准定位与替换
+    // 登记 buildActiveMemoryPrompt 输出的纯净记忆段（剥离跨室通鉴/临境互通，供 fetch 层毫秒级 100% 精准替换）
     if (typeof buildActiveMemoryPrompt === 'function' && !buildActiveMemoryPrompt.__withVectorTrace) {
         const _prevBuildMem = buildActiveMemoryPrompt;
         buildActiveMemoryPrompt = function(charId, historyList = []) {
             const out = _prevBuildMem.apply(this, arguments);
             if (charId) {
-                recentMemBuildTrace.set(charId, { text: String(out || ''), ts: Date.now() });
+                let pureMemText = String(out || '');
+                const bridgeCutIdx = pureMemText.search(/\n?【(?:跨室通鉴|临境互通)\s*·/);
+                if (bridgeCutIdx !== -1) {
+                    pureMemText = pureMemText.slice(0, bridgeCutIdx).trim();
+                } else {
+                    pureMemText = pureMemText.trim();
+                }
+                recentMemBuildTrace.set(charId, { text: pureMemText, ts: Date.now() });
             }
             return out;
         };
@@ -1269,10 +1335,34 @@
             .trim();
     }
 
+    function pullPureSingleChatQuery(charId, quoteCount) {
+        if (!charId || typeof chatHistories !== 'object' || !Array.isArray(chatHistories[charId])) return '';
+        const hist = chatHistories[charId]
+            .filter(m => m && m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白')))
+            .slice(-quoteCount)
+            .map(m => {
+                if (m.type === 'call' && Array.isArray(m.transcript) && m.transcript.length > 0) {
+                    return m.transcript.slice(-2).map(t => t.text).join(' ');
+                }
+                return m.text || m.note || m.locationName || m.desc || '';
+            })
+            .filter(Boolean);
+        return hist.join('\n').slice(0, 2400);
+    }
+
     function extractRecentChatQueryFromPayload(messages, quoteCount, fallbackCharId = null) {
         const nonSys = (messages || []).filter(m => m && m.role !== 'system');
-        const cleanedLines = [];
 
+        // 主动寻访 / 清谈自主发帖 / 集物挑礼等“单条汇总+JSON指令”型请求，直接读取该角色真实最近 N 条纯净对话
+        if (nonSys.length <= 2 && fallbackCharId) {
+            const joinedRaw = nonSys.map(m => typeof m.content === 'string' ? m.content : '').join('\n');
+            if (/(?:严格输出|自主决策任务|请严格依照上述|挑一件具体商品|决定此刻保持沉默)/.test(joinedRaw)) {
+                const directChat = pullPureSingleChatQuery(fallbackCharId, quoteCount);
+                if (directChat) return directChat;
+            }
+        }
+
+        const cleanedLines = [];
         for (let i = nonSys.length - 1; i >= 0 && cleanedLines.length < quoteCount; i--) {
             const m = nonSys[i];
             let txt = '';
@@ -1284,34 +1374,13 @@
                 );
             }
             if (!txt) continue;
-            // 若是单条汇总型提示（如主动寻访/清谈发帖/集物挑礼把聊天拼在一整块里），拆行取最近 N 行
-            if (nonSys.length <= 2 && txt.includes('\n')) {
-                const subLines = txt
-                    .split('\n')
-                    .map(l => stripNoiseFromMessageText(l))
-                    .filter(l => l && !/^【|^---/.test(l));
-                if (subLines.length > 0) {
-                    return subLines.slice(-quoteCount).join('\n');
-                }
-            }
             cleanedLines.unshift(txt);
         }
 
         if (cleanedLines.length > 0) {
             return cleanedLines.join('\n').slice(0, 2400);
         }
-
-        // 兜底：若 payload 中暂无对话流，直接从该角色单聊记录取最近 quoteCount 条
-        if (fallbackCharId && typeof chatHistories === 'object' && Array.isArray(chatHistories[fallbackCharId])) {
-            const hist = chatHistories[fallbackCharId]
-                .filter(m => m && m.type !== 'typing')
-                .slice(-quoteCount)
-                .map(m => m.text || m.note || m.locationName || m.desc || '')
-                .filter(Boolean);
-            if (hist.length > 0) return hist.join('\n').slice(0, 2400);
-        }
-
-        return '';
+        return pullPureSingleChatQuery(fallbackCharId, quoteCount);
     }
 
     function findCharacterByDisplayName(rawName) {
@@ -1345,10 +1414,10 @@
             const ch = findCharacterByDisplayName(m3[1]);
             if (ch) return ch;
         }
-        // 4. 插件或第三方调用：回查最近 5 秒内通过 buildActiveMemoryPrompt 登记的角色
+        // 4. 插件或第三方调用：回查最近 6 秒内通过 buildActiveMemoryPrompt 登记的角色
         const now = Date.now();
         for (const [cid, rec] of recentMemBuildTrace.entries()) {
-            if (now - rec.ts <= 5000 && (!rec.text || sysText.includes(rec.text))) {
+            if (now - rec.ts <= 6000 && (!rec.text || sysText.includes(rec.text))) {
                 const ch = characterList.find(c => c.id === cid);
                 if (ch) return ch;
             }
@@ -1361,10 +1430,24 @@
         const cleanNew = String(newMemoryText || '').trim();
         const trace = recentMemBuildTrace.get(charId);
 
-        // 策略 1：匹配并替换所有标准记忆标题块（单聊/线下/通话/主动寻访/清谈/集物）
+        // 策略 1（最高精度）：按 buildActiveMemoryPrompt 登记的纯记忆原文整体替换，彻底免疫正文空行与方括号
+        if (trace && Date.now() - trace.ts <= 8000 && trace.text && out.includes(trace.text)) {
+            const idx = out.indexOf(trace.text);
+            if (cleanNew) {
+                return out.slice(0, idx) + cleanNew + out.slice(idx + trace.text.length);
+            }
+            // 未召回任何记忆时，连同紧邻其上的【识海拾遗...】/【你们的记忆】标题行一并干净剥除
+            const before = out.slice(0, idx);
+            const after = out.slice(idx + trace.text.length);
+            const cleanedBefore = before.replace(/\n?【(?:识海拾遗\s*·[^】]*|你们的记忆)】[:：]?\s*\n$/, '');
+            return cleanedBefore + after;
+        }
+
+        // 策略 2（适配清谈自主发帖等直接读 memoryVault 的场景）：仅在已知系统段边界停止，不因正文空行截断
+        const nextSectionBoundary = '(?=\\n\\n?【(?:当前对谈的主人|同行主视角身份|对方（主人）面具|现实世界时间感知|当前现实时间|重要状态感知|过往联络状态|跨室通鉴|临境互通|线上线下时间轴互通|自主寻访决策任务|当前联络状态|发信模式|线下模式|语音通话准则|视频通话准则|群内)|\\n严格只输出|$)';
         const blockPatterns = [
-            /\n?【识海拾遗\s*·[^】]*】[:：]?\n[\s\S]*?(?=\n\n|\n【|\n\[|$)/,
-            /\n?【你们的记忆】[:：]?\n[\s\S]*?(?=\n\n|\n【|严格只输出|$)/
+            new RegExp(`\\n?【识海拾遗\\s*·[^】]*】[:：]?\\n[\\s\\S]*?${nextSectionBoundary}`),
+            new RegExp(`\\n?【你们的记忆】[:：]?\\n[\\s\\S]*?${nextSectionBoundary}`)
         ];
 
         for (const re of blockPatterns) {
@@ -1378,22 +1461,17 @@
             }
         }
 
-        // 策略 2：通过 buildActiveMemoryPrompt 的实时记录精确替换（覆盖插件与自定义模板）
-        if (trace && Date.now() - trace.ts <= 6000 && trace.text && out.includes(trace.text)) {
-            return out.replace(trace.text, cleanNew);
-        }
-
-        // 策略 3：原本因为全都是未命中的词引导致记忆块为空，现在向量命中了新记忆 -> 优雅注入！
+        // 策略 3：原模式未注入任何记忆（如全是未命中词引），向量命中了新记忆 -> 优雅注入
         if (cleanNew) {
             const injected = `\n【识海拾遗 · 向量语义召回记忆（请自然铭记并在对话中贴合运用）】:\n${cleanNew}`;
             if (out.includes('\n【当前对谈的主人')) {
-                return out.replace('\n【当前对谈的主人', `${injected}\n\n【当前对谈的主人`);
+                return out.replace('\n【当前对谈的主人', () => `${injected}\n\n【当前对谈的主人`);
             }
             if (out.includes('\n【同行主视角身份')) {
-                return out.replace('\n【同行主视角身份', `${injected}\n\n【同行主视角身份`);
+                return out.replace('\n【同行主视角身份', () => `${injected}\n\n【同行主视角身份`);
             }
             if (out.includes('\n【对方（主人）面具')) {
-                return out.replace('\n【对方（主人）面具', `${injected}\n\n【对方（主人）面具`);
+                return out.replace('\n【对方（主人）面具', () => `${injected}\n\n【对方（主人）面具`);
             }
             return out + '\n' + injected;
         }
@@ -1407,36 +1485,69 @@
         const matches = [...sysText.matchAll(blockRe)];
         if (matches.length === 0) return sysText;
 
-        const vectorHandledChars = [];
+        const vectorHandledNames = new Set();
+        const nonVectorNames = [];
         let updated = sysText;
 
         for (const m of matches) {
             const fullBlock = m[0];
             const rawName = m[1];
+            const cleanName = rawName.replace(/（本群群主）|\(本群群主\)/g, '').trim();
             const ch = findCharacterByDisplayName(rawName);
             if (!ch) continue;
 
             const cfg = getCharVecCfg(ch.id);
-            if (!cfg.enabled) continue;
+            if (!cfg.enabled) {
+                nonVectorNames.push(cleanName);
+                continue;
+            }
 
             const queryText = extractRecentChatQueryFromPayload(messages, cfg.quoteCount, ch.id);
-            const { recalled } = await queryVectorMemoriesForChar(ch.id, queryText);
+            const { recalled } = await queryVectorMemoriesForChar(ch.id, queryText, 12000);
             const recalledLines = formatRecalledMemoryLines(recalled);
 
             let newBlock = fullBlock;
             if (/\n- 专属记忆：\n[\s\S]*$/.test(newBlock)) {
-                newBlock = newBlock.replace(/\n- 专属记忆：\n[\s\S]*$/, recalledLines ? `\n- 向量召回记忆：\n${recalledLines}` : '');
+                newBlock = newBlock.replace(/\n- 专属记忆：\n[\s\S]*$/, () => (recalledLines ? `\n- 向量召回记忆：\n${recalledLines}` : ''));
             } else if (recalledLines) {
                 newBlock += `\n- 向量召回记忆：\n${recalledLines}`;
             }
 
-            updated = updated.replace(fullBlock, newBlock);
-            vectorHandledChars.push({ id: ch.id, name: rawName.replace(/（本群群主）|\(本群群主\)/g, '').trim() });
+            updated = updated.replace(fullBlock, () => newBlock);
+            vectorHandledNames.add(cleanName);
         }
 
-        // 若群内所有候选角色均开启了向量化，移除旧的“本群共同记忆”重复块，避免已关闭召回的旧常驻记忆漏进去
-        if (vectorHandledChars.length > 0 && vectorHandledChars.length === matches.length) {
-            updated = updated.replace(/\n\n【本群共同记忆[^】]*】：\n[\s\S]*?(?=\n\n【|$)/, '');
+        // 精细处理【本群共同记忆】：全员开向量则整块移除；部分开向量则剔除已开向量成员，杜绝旧常驻记忆泄露
+        if (vectorHandledNames.size > 0) {
+            const sharedRe = /\n\n【本群共同记忆[^】]*】：\n([\s\S]*?)(?=\n\n【|$)/;
+            if (vectorHandledNames.size === matches.length) {
+                updated = updated.replace(sharedRe, '');
+            } else {
+                updated = updated.replace(sharedRe, (fullShared, bodyStr) => {
+                    const headerLine = fullShared.slice(0, fullShared.indexOf('：\n') + 2);
+                    const lines = String(bodyStr || '').split(/\n(?=- \[)/);
+                    const kept = [];
+                    lines.forEach(line => {
+                        if (!line.trim()) return;
+                        if (line.includes('（全员知情）')) {
+                            if (nonVectorNames.length > 0) {
+                                kept.push(line.replace('（全员知情）', () => `（仅 ${nonVectorNames.join('、')} 知情）`));
+                            }
+                            return;
+                        }
+                        const scopeM = line.match(/（仅\s*([^）]+?)\s*知情）/);
+                        if (scopeM) {
+                            const owners = scopeM[1].split('、').map(s => s.trim()).filter(n => n && !vectorHandledNames.has(n));
+                            if (owners.length > 0) {
+                                kept.push(line.replace(scopeM[0], () => `（仅 ${owners.join('、')} 知情）`));
+                            }
+                            return;
+                        }
+                        kept.push(line);
+                    });
+                    return kept.length > 0 ? `${headerLine}${kept.join('\n')}` : '';
+                });
+            }
         }
         return updated;
     }
@@ -1491,7 +1602,7 @@
                                         const cfg = getCharVecCfg(targetChar.id);
                                         if (cfg.enabled) {
                                             const queryText = extractRecentChatQueryFromPayload(payload.messages, cfg.quoteCount, targetChar.id);
-                                            const { recalled } = await queryVectorMemoriesForChar(targetChar.id, queryText);
+                                            const { recalled } = await queryVectorMemoriesForChar(targetChar.id, queryText, 12000);
                                             const recalledLines = formatRecalledMemoryLines(recalled);
                                             modifiedSys = replaceOrInjectSingleMemoryInSystem(sysText, targetChar.id, recalledLines);
                                         }
