@@ -595,8 +595,9 @@
             }
         });
 
-        // 顺手清理该角色已删除的旧缓存键
-        const validKeys = new Set(enabledList.map(m => `${charId}::${m.id}`));
+        // 仅清理该角色已彻底删除的记忆缓存（暂时关闭的记忆保留向量，重新打开直接复用，且关闭期间绝不参与检索）
+        const allCharMems = (typeof memoryVault === 'object' && Array.isArray(memoryVault[charId])) ? memoryVault[charId] : [];
+        const validKeys = new Set(allCharMems.filter(m => m && m.id).map(m => `${charId}::${m.id}`));
         let dirty = false;
         Object.keys(vectorCache).forEach(k => {
             if (k.startsWith(`${charId}::`) && !validKeys.has(k)) {
