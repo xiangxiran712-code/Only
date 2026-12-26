@@ -21597,10 +21597,17 @@
             return '角色后';
         }
 
+        let lastWbRenderKey = '';
+
         function renderWorldEntries() {
             const container = document.getElementById('wb-entries-list');
             const counterEl = document.getElementById('wb-summary-counter');
+            const panel = document.getElementById('view-worldbook');
             if (!container) return;
+
+            const curKey = `${currentWbFolder}|${currentWbFilter}`;
+            const prevTop = (panel && curKey === lastWbRenderKey) ? panel.scrollTop : 0;
+            lastWbRenderKey = curKey;
 
             const normalizedAll = worldEntries.map(normalizeWorldEntry);
             const enabledTotal = normalizedAll.filter(e => e.enabled).length;
@@ -21671,6 +21678,7 @@
                 `;
                 container.appendChild(card);
             });
+            if (panel && prevTop > 0) panel.scrollTop = prevTop;
         }
 
         async function toggleWorldEntryEnabled(id, e) {
@@ -26923,15 +26931,21 @@ ${stickerGuidance}
             renderMemoryStream();
         }
 
+        let lastMemRenderKey = '';
+
         // 核心渲染卡片流：极简清透纤薄横笺（零正文外露，轻点展卷修纂，右侧独立启闭）
         function renderMemoryStream() {
             const host = document.getElementById('memory-stream-host');
             if (!host) return;
+
+            const keyword = (document.getElementById('memory-search-key').value || '').trim().toLowerCase();
+            const curKey = `${currentMemoryCharId}|${currentMemoryCategory}|${keyword}`;
+            const prevTop = (curKey === lastMemRenderKey) ? host.scrollTop : 0;
+            lastMemRenderKey = curKey;
+
             host.innerHTML = '';
 
             if (!currentMemoryCharId) return;
-
-            const keyword = (document.getElementById('memory-search-key').value || '').trim().toLowerCase();
             let memories = memoryVault[currentMemoryCharId] || [];
 
             memories = [...memories].sort((a, b) => b.timestamp - a.timestamp);
@@ -26988,6 +27002,7 @@ ${stickerGuidance}
                 `;
                 host.appendChild(card);
             });
+            if (prevTop > 0) host.scrollTop = prevTop;
         }
 
         // 在卡片上直接切换单条记忆的开启/关闭状态
@@ -37665,10 +37680,51 @@ ${blockedNote}${bridgeRuleBlock}
             document.body.removeChild(a);
         };
 
-        // ================= 3. 重构聊天流渲染：安全转义防吞 <...> + 保留换行 + 站内看图 =================
+        // ================= 3. 重构聊天流渲染：安全转义 + 先排时间戳再钉底 + 仅新消息动效 =================
+        window.__pinStreamToBottom = function(stream) {
+            if (!stream) return;
+            if (typeof stream.__cancelPinBottom === 'function') {
+                stream.__cancelPinBottom();
+            }
+            let userMoved = false;
+            const stop = () => {
+                userMoved = true;
+                stream.removeEventListener('touchstart', stop);
+                stream.removeEventListener('wheel', stop);
+                stream.__cancelPinBottom = null;
+            };
+            stream.__cancelPinBottom = stop;
+            stream.addEventListener('touchstart', stop, { passive: true });
+            stream.addEventListener('wheel', stop, { passive: true });
+
+            const snap = () => {
+                if (!userMoved) stream.scrollTop = stream.scrollHeight;
+            };
+            snap();
+            requestAnimationFrame(() => {
+                snap();
+                requestAnimationFrame(snap);
+            });
+
+            const startTs = Date.now();
+            stream.querySelectorAll('img').forEach(img => {
+                if (img.complete) return;
+                img.addEventListener('load', () => {
+                    if (!userMoved && Date.now() - startTs < 1500) snap();
+                }, { once: true });
+            });
+        };
+
+        let lastSingleRenderCharId = null;
+        let lastSingleTailMsgId = null;
+
         renderChatStream = function(options = {}) {
             const stream = document.getElementById('chat-message-stream');
             if (!stream || !currentChatCharId) return;
+
+            if ((options.preserveScroll || options.anchorBottom) && typeof stream.__cancelPinBottom === 'function') {
+                stream.__cancelPinBottom();
+            }
 
             const prevScrollHeight = stream.scrollHeight;
             const prevScrollTop = stream.scrollTop;
@@ -37679,6 +37735,14 @@ ${blockedNote}${bridgeRuleBlock}
 
             const visibleList = list.length > chatVisibleCount ? list.slice(-chatVisibleCount) : list;
             const hiddenCount = list.length - visibleList.length;
+
+            const newestMsg = visibleList.length > 0 ? visibleList[visibleList.length - 1] : null;
+            const canAnimNewest =
+                !options.preserveScroll &&
+                !options.anchorBottom &&
+                lastSingleRenderCharId === currentChatCharId &&
+                newestMsg &&
+                newestMsg.id !== lastSingleTailMsgId;
 
             stream.innerHTML = '';
 
@@ -37694,12 +37758,15 @@ ${blockedNote}${bridgeRuleBlock}
                 stream.appendChild(loadMoreWrap);
             }
 
-            visibleList.forEach(msg => {
+            visibleList.forEach((msg, idx) => {
                 const isSelf = msg.role === 'self';
                 const safeId = escapeChatHtml(msg.id);
                 const row = document.createElement('div');
                 row.className = `chat-bubble-row ${isSelf ? 'self' : 'target'} ${isBatchSelectMode ? 'selectable' : ''}`;
                 row.id = `chat-row-${msg.id}`;
+                if (!(canAnimNewest && idx === visibleList.length - 1)) {
+                    row.style.animation = 'none';
+                }
 
                 const isChecked = selectedMsgIds.has(msg.id);
                 const checkboxHtml = `<div class="msg-select-checkbox ${isChecked ? 'checked' : ''}" onclick="toggleSelectMessage('${safeId}', event)"></div>`;
@@ -37718,7 +37785,7 @@ ${blockedNote}${bridgeRuleBlock}
                 } else if (msg.type === 'image') {
                     const imgReady = msg.imageUrl && !msg.imageUrl.startsWith('[DB_REF]:');
                     bodyContent = imgReady
-                        ? `<img src="${msg.imageUrl}" loading="lazy" class="chat-img-payload" onclick="openChatImageLightbox('${safeId}', event)">`
+                        ? `<img src="${msg.imageUrl}" class="chat-img-payload" onclick="openChatImageLightbox('${safeId}', event)">`
                         : `<div style="font-size:8px; opacity:0.65; padding:6px 4px;">[ 图样读取中... ]</div>`;
                 } else if (msg.type === 'transfer') {
                     bodyContent = `
@@ -37750,7 +37817,7 @@ ${blockedNote}${bridgeRuleBlock}
                     }
                     const stkReady = resolvedStkUrl && !resolvedStkUrl.startsWith('[STK_REF]:') && !resolvedStkUrl.startsWith('[DB_REF]:');
                     bodyContent = stkReady
-                        ? `<img src="${resolvedStkUrl}" loading="lazy" class="chat-sticker-payload" title="${escapeChatHtml(msg.desc || '')}">`
+                        ? `<img src="${resolvedStkUrl}" class="chat-sticker-payload" title="${escapeChatHtml(msg.desc || '')}">`
                         : `<div style="font-size:8px; opacity:0.65; padding:4px 2px;">[ 表情：${escapeChatHtml(msg.desc || '逸趣')} ]</div>`;
                 } else if (msg.type === 'call') {
                     const isVideoCall = msg.callKind === 'video';
@@ -37816,17 +37883,21 @@ ${blockedNote}${bridgeRuleBlock}
                 stream.appendChild(row);
             });
 
+            lastSingleRenderCharId = currentChatCharId;
+            lastSingleTailMsgId = newestMsg ? newestMsg.id : null;
+
+            // 必须先排完气泡时间戳再计算滚动位置，杜绝底部增高导致画面上弹
+            if (typeof renderChatBubbleTimestamps === 'function') {
+                renderChatBubbleTimestamps();
+            }
+
             if (options && options.anchorBottom) {
                 const delta = stream.scrollHeight - prevScrollHeight;
                 stream.scrollTop = Math.max(0, prevScrollTop + delta);
             } else if (options && options.preserveScroll) {
                 stream.scrollTop = prevScrollTop;
             } else {
-                stream.scrollTop = stream.scrollHeight;
-            }
-
-            if (typeof renderChatBubbleTimestamps === 'function') {
-                renderChatBubbleTimestamps();
+                window.__pinStreamToBottom(stream);
             }
         };
 
@@ -39683,10 +39754,17 @@ ${blockedNote}${bridgeRuleBlock}
             }
         };
 
+        let lastGrpRenderId = null;
+        let lastGrpTailMsgId = null;
+
         window.renderGroupStream = function(options = {}) {
             const stream = document.getElementById('group-message-stream');
             const grp = getCurrentGroup();
             if (!stream || !grp) return;
+
+            if ((options.preserveScroll || options.anchorBottom) && typeof stream.__cancelPinBottom === 'function') {
+                stream.__cancelPinBottom();
+            }
 
             const prevScrollHeight = stream.scrollHeight;
             const prevScrollTop = stream.scrollTop;
@@ -39695,6 +39773,14 @@ ${blockedNote}${bridgeRuleBlock}
             const list = groupHistories[currentGroupId] || [];
             const visibleList = list.length > groupVisibleCount ? list.slice(-groupVisibleCount) : list;
             const hiddenCount = list.length - visibleList.length;
+
+            const newestGrpMsg = visibleList.length > 0 ? visibleList[visibleList.length - 1] : null;
+            const canAnimNewestGrp =
+                !options.preserveScroll &&
+                !options.anchorBottom &&
+                lastGrpRenderId === currentGroupId &&
+                newestGrpMsg &&
+                newestGrpMsg.id !== lastGrpTailMsgId;
 
             stream.innerHTML = '';
 
@@ -39709,7 +39795,7 @@ ${blockedNote}${bridgeRuleBlock}
                 stream.appendChild(loadMoreWrap);
             }
 
-            visibleList.forEach(msg => {
+            visibleList.forEach((msg, idx) => {
                 if (msg.type === 'system') {
                     const sysDiv = document.createElement('div');
                     sysDiv.className = 'grp-sys-notice';
@@ -39723,6 +39809,9 @@ ${blockedNote}${bridgeRuleBlock}
                 const row = document.createElement('div');
                 row.className = `chat-bubble-row ${isSelf ? 'self' : 'target'} ${isGrpBatchMode ? 'selectable' : ''}`;
                 row.id = `grp-row-${msg.id}`;
+                if (!(canAnimNewestGrp && idx === visibleList.length - 1)) {
+                    row.style.animation = 'none';
+                }
 
                 const isChecked = grpSelectedIds.has(msg.id);
                 const checkboxHtml = `<div class="msg-select-checkbox ${isChecked ? 'checked' : ''}" onclick="toggleSelectGroupMessage('${safeId}', event)"></div>`;
@@ -39777,7 +39866,7 @@ ${blockedNote}${bridgeRuleBlock}
                 } else if (msg.type === 'image') {
                     const imgReady = msg.imageUrl && !msg.imageUrl.startsWith('[DB_REF]:');
                     bodyContent = imgReady
-                        ? `<img src="${msg.imageUrl}" loading="lazy" class="chat-img-payload" onclick="openGroupImageLightbox('${safeId}', event)">`
+                        ? `<img src="${msg.imageUrl}" class="chat-img-payload" onclick="openGroupImageLightbox('${safeId}', event)">`
                         : `<div style="font-size:8px; opacity:0.65; padding:6px 4px;">[ 图样读取中... ]</div>`;
                 } else if (msg.type === 'location') {
                     bodyContent = `
@@ -39798,7 +39887,7 @@ ${blockedNote}${bridgeRuleBlock}
                     }
                     const ready = stkUrl && !stkUrl.startsWith('[STK_REF]:') && !stkUrl.startsWith('[DB_REF]:');
                     bodyContent = ready
-                        ? `<img src="${stkUrl}" loading="lazy" class="chat-sticker-payload" title="${escGrpHtml(msg.desc || '')}">`
+                        ? `<img src="${stkUrl}" class="chat-sticker-payload" title="${escGrpHtml(msg.desc || '')}">`
                         : `<div style="font-size:8px; opacity:0.65;">[ 表情：${escGrpHtml(msg.desc || '逸趣')} ]</div>`;
                 } else if (msg.type === 'call') {
                     const isVideoCall = msg.callKind === 'video';
@@ -39867,11 +39956,16 @@ ${blockedNote}${bridgeRuleBlock}
                 stream.appendChild(row);
             });
 
+            lastGrpRenderId = currentGroupId;
+            lastGrpTailMsgId = newestGrpMsg ? newestGrpMsg.id : null;
+
             if (options && options.anchorBottom) {
                 const delta = stream.scrollHeight - prevScrollHeight;
                 stream.scrollTop = Math.max(0, prevScrollTop + delta);
             } else if (options && options.preserveScroll) {
                 stream.scrollTop = prevScrollTop;
+            } else if (typeof window.__pinStreamToBottom === 'function') {
+                window.__pinStreamToBottom(stream);
             } else {
                 stream.scrollTop = stream.scrollHeight;
             }
@@ -44568,7 +44662,11 @@ ${prevTail ? `【上一章结尾衔接】：\n…${prevTail}` : ''}
                 row.innerHTML = `<div class="yw-fc-bubble">${contentHtml}</div>`;
                 host.appendChild(row);
             });
-            host.scrollTop = host.scrollHeight;
+            if (typeof window.__pinStreamToBottom === 'function') {
+                window.__pinStreamToBottom(host);
+            } else {
+                host.scrollTop = host.scrollHeight;
+            }
         }
 
         // 小窗发信（直接写入该角色真实单聊历史）
@@ -46741,7 +46839,11 @@ ${lengthRule}
                     liveMsg.type = 'text';
                     delete liveMsg.statusHint;
                     await saveStoryHistories();
-                    if (storyState.activeCharId === targetCharId) renderStoryStream();
+                    if (storyState.activeCharId === targetCharId) {
+                        const sh = document.getElementById('story-message-stream');
+                        const nearBot = !sh || (sh.scrollHeight - sh.scrollTop - sh.clientHeight < 140);
+                        renderStoryStream({ preserveScroll: !nearBot });
+                    }
                 } finally {
                     window.__storyModeInternalReq = Math.max(0, window.__storyModeInternalReq - 1);
                 }
@@ -46949,6 +47051,7 @@ ${lengthRule}
             }
 
             if (!host) return;
+            const prevTop = host.scrollTop;
             host.innerHTML = '';
 
             const list = storyState.regexes || [];
@@ -46979,6 +47082,7 @@ ${lengthRule}
                 `;
                 host.appendChild(item);
             });
+            host.scrollTop = prevTop;
         }
 
         window.toggleStoryRegexMaster = function() {
@@ -47159,6 +47263,7 @@ ${lengthRule}
             const preset = getActivePresetObj();
             if (!host) return;
 
+            const prevTop = host.scrollTop;
             host.innerHTML = '';
             if (!preset || !Array.isArray(preset.entries) || preset.entries.length === 0) {
                 if (lbl) lbl.innerText = '预设条目（0 条）';
@@ -47186,6 +47291,7 @@ ${lengthRule}
                 `;
                 host.appendChild(item);
             });
+            host.scrollTop = prevTop;
         }
 
         window.toggleStoryPresetMaster = function() {
@@ -49357,6 +49463,16 @@ ${lengthRule}
         }
 
         function refreshAllActiveQingtanViews() {
+            const scrollEls = [
+                document.getElementById('qt-pane-home'),
+                document.getElementById('qt-pane-profile'),
+                document.getElementById('qt-detail-scroll'),
+                document.querySelector('#qt-topic-view .qt-scroll'),
+                document.querySelector('#qt-user-profile-view .qt-scroll'),
+                document.querySelector('#qt-following-view .qt-scroll')
+            ].filter(Boolean);
+            const savedTops = scrollEls.map(el => el.scrollTop);
+
             if (qt.activePostId && document.getElementById('qt-post-detail-view')?.classList.contains('active')) {
                 renderQingtanPostDetail();
             }
@@ -49372,6 +49488,10 @@ ${lengthRule}
             if (qt.mainTab === 'home') renderQingtanHomeArea();
             else if (qt.mainTab === 'dm') renderQingtanDmList();
             else if (qt.mainTab === 'profile') renderQingtanProfileView();
+
+            scrollEls.forEach((el, idx) => {
+                if (savedTops[idx] > 0) el.scrollTop = savedTops[idx];
+            });
         }
 
         // ================= 3. 入口进出与四大底栏切换 =================
@@ -50509,12 +50629,18 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
             if (inp) inp.placeholder = '写下你的评论...';
         };
 
+        let lastQtDetailPostId = null;
+
         function renderQingtanPostDetail() {
             const post = qt.data.posts.find(p => p.id === qt.activePostId);
             const postHost = document.getElementById('qt-detail-post-host');
             const cmtHost = document.getElementById('qt-detail-comments-host');
             const cntEl = document.getElementById('qt-detail-comment-count');
+            const detailScroll = document.getElementById('qt-detail-scroll');
             if (!post || !postHost || !cmtHost) return;
+
+            const prevTop = (detailScroll && lastQtDetailPostId === post.id) ? detailScroll.scrollTop : 0;
+            lastQtDetailPostId = post.id;
 
             postHost.innerHTML = '';
             const card = buildPostCardElement(post, post.authorId === 'self' || post.isChar);
@@ -50596,6 +50722,7 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
                 `;
                 cmtHost.appendChild(row);
             });
+            if (detailScroll) detailScroll.scrollTop = prevTop;
         }
 
         window.toggleLikeQingtanComment = function(commentId) {
@@ -52285,9 +52412,12 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 if (replaced) {
                     if (typeof renderChatBubbleTimestamps === 'function') renderChatBubbleTimestamps();
                     const opts = args[0] || {};
-                    if (!opts.preserveScroll) {
+                    if (!opts.preserveScroll && !opts.anchorBottom) {
                         const stream = document.getElementById('chat-message-stream');
-                        if (stream) stream.scrollTop = stream.scrollHeight;
+                        if (stream) {
+                            if (typeof window.__pinStreamToBottom === 'function') window.__pinStreamToBottom(stream);
+                            else stream.scrollTop = stream.scrollHeight;
+                        }
                     }
                 }
                 return res;
@@ -53274,9 +53404,12 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 if (replaced) {
                     if (typeof renderChatBubbleTimestamps === 'function') renderChatBubbleTimestamps();
                     const opts = args[0] || {};
-                    if (!opts.preserveScroll) {
+                    if (!opts.preserveScroll && !opts.anchorBottom) {
                         const stream = document.getElementById('chat-message-stream');
-                        if (stream) stream.scrollTop = stream.scrollHeight;
+                        if (stream) {
+                            if (typeof window.__pinStreamToBottom === 'function') window.__pinStreamToBottom(stream);
+                            else stream.scrollTop = stream.scrollHeight;
+                        }
                     }
                 }
                 return res;
@@ -57427,10 +57560,18 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             return card;
         }
 
+        let lastMkGridKey = '';
+
         function renderMarketGoodsGrid() {
             const grid = document.getElementById('mk-goods-grid');
             const hint = document.getElementById('mk-home-hint');
+            const scroller = document.getElementById('mk-home-scroll');
             if (!grid) return;
+
+            const curKey = `${mk.activeCat}|${mk.searchQuery}`;
+            const prevTop = (scroller && curKey === lastMkGridKey) ? scroller.scrollTop : 0;
+            lastMkGridKey = curKey;
+
             const list = getFilteredGoods();
 
             if (hint && !mk.busy) {
@@ -57449,6 +57590,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 return;
             }
             list.forEach(item => grid.appendChild(buildGoodsCardEl(item)));
+            if (scroller) scroller.scrollTop = prevTop;
         }
 
         async function fetchAiMarketGoods(keyword, catLabel) {
@@ -57614,6 +57756,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             const bar = document.getElementById('mk-cart-checkout-bar');
             if (!host) return;
 
+            const prevTop = host.scrollTop;
             mk.data.cart = (mk.data.cart || []).filter(c => mk.data.goods.some(g => g.id === c.itemId));
             host.innerHTML = '';
 
@@ -57657,6 +57800,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
 
             document.getElementById('mk-cart-total-price').innerText = fmtMoney(total);
             document.getElementById('mk-cart-select-all-dot')?.classList.toggle('checked', allChecked);
+            host.scrollTop = prevTop;
         }
 
         window.toggleMarketCartItem = function(itemId) {
@@ -58502,9 +58646,12 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 if (replaced) {
                     if (typeof renderChatBubbleTimestamps === 'function') renderChatBubbleTimestamps();
                     const opts = args[0] || {};
-                    if (!opts.preserveScroll) {
+                    if (!opts.preserveScroll && !opts.anchorBottom) {
                         const stream = document.getElementById('chat-message-stream');
-                        if (stream) stream.scrollTop = stream.scrollHeight;
+                        if (stream) {
+                            if (typeof window.__pinStreamToBottom === 'function') window.__pinStreamToBottom(stream);
+                            else stream.scrollTop = stream.scrollHeight;
+                        }
                     }
                 }
                 return res;
@@ -58923,9 +59070,12 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 if (replaced) {
                     if (typeof renderChatBubbleTimestamps === 'function') renderChatBubbleTimestamps();
                     const opts = args[0] || {};
-                    if (!opts.preserveScroll) {
+                    if (!opts.preserveScroll && !opts.anchorBottom) {
                         const stream = document.getElementById('chat-message-stream');
-                        if (stream) stream.scrollTop = stream.scrollHeight;
+                        if (stream) {
+                            if (typeof window.__pinStreamToBottom === 'function') window.__pinStreamToBottom(stream);
+                            else stream.scrollTop = stream.scrollHeight;
+                        }
                     }
                 }
                 return res;
