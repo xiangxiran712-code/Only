@@ -25022,6 +25022,15 @@ ${stickerGuidance}
                     } else {
                         messagesPayload.push({ role: role, content: `${timePrefix}[发送了一张图片]` });
                     }
+                } else if (m.type === 'forum_post' && m.postSnapshot && m.postSnapshot.image && !String(m.postSnapshot.image).startsWith('[DB_REF]:')) {
+                    const sanitizedShareText = String(m.text || '').replace(/^(?:\[(?:你在)?被拉黑期间[^\]]*\]\s*)+/g, '');
+                    messagesPayload.push({
+                        role: role,
+                        content: [
+                            { type: "text", text: `${timePrefix}${sanitizedShareText}\n（附：该清谈帖子的配图，请结合画面与帖文评论一起回应）` },
+                            { type: "image_url", image_url: { url: m.postSnapshot.image, detail: "auto" } }
+                        ]
+                    });
                 } else {
                     let textPayload = '';
                     if (m.type === 'voice') textPayload = `[发送了语音] "${m.text || ''}"`;
@@ -38732,6 +38741,16 @@ ${voiceRuleLine}${stickerRuleLine}
                     });
                     return;
                 }
+                if (m.type === 'forum_post' && m.postSnapshot && m.postSnapshot.image && !String(m.postSnapshot.image).startsWith('[DB_REF]:')) {
+                    messagesPayload.push({
+                        role: 'user',
+                        content: [
+                            { type: 'text', text: `${timePrefix}${who}:::${m.text || ''}\n（附：该清谈帖子的配图，请结合画面一起讨论）` },
+                            { type: 'image_url', image_url: { url: m.postSnapshot.image, detail: 'auto' } }
+                        ]
+                    });
+                    return;
+                }
                 let txt = '';
                 if (m.type === 'redpacket') {
                     const claimedInfo = (m.claims || []).map(c => `${c.claimerName}抢了¥${Number(c.amount).toFixed(2)}`).join('，');
@@ -46130,7 +46149,8 @@ ${lengthRule}
                         });
                     });
                     const tagStr = (post.tags || []).length > 0 ? `｜话题：${post.tags.map(t => '#' + t).join(' ')}` : '';
-                    return `(${idx + 1}) ${post.title ? `《${post.title}》` : ''}[${post.category || '日常'}] ${post.content}${tagStr}（赞 ${post.likes || 0}）${cmtLines.length > 0 ? '\n  评论区：\n' + cmtLines.join('\n') : '\n  评论区：暂无评论'}`;
+                    const imgTag = (post.image && !String(post.image).startsWith('[DB_REF]:')) ? ' [附有配图]' : '';
+                    return `(${idx + 1}) ${post.title ? `《${post.title}》` : ''}[${post.category || '日常'}] ${post.content || '（图片帖）'}${imgTag}${tagStr}（赞 ${post.likes || 0}）${cmtLines.length > 0 ? '\n  评论区：\n' + cmtLines.join('\n') : '\n  评论区：暂无评论'}`;
                 }).join('\n');
                 block += `\n\n【用户发布的帖子及评论区内容（请准确参考，切勿凭空编造或已读乱回）】：\n${postsDigest}`;
             } else {
@@ -46138,6 +46158,14 @@ ${lengthRule}
             }
 
             return block;
+        }
+
+        function getRecentUserPostImages(limit = 2) {
+            return (qt.data.posts || [])
+                .filter(p => p && p.authorId === 'self' && p.image && !String(p.image).startsWith('[DB_REF]:'))
+                .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+                .slice(0, limit)
+                .map(p => p.image);
         }
 
         // 汇编对方自己的论坛主页公开信息 + 自己最新发布的 1 条帖子与近期评论（NPC 与角色私信通用）
@@ -46239,7 +46267,7 @@ ${lengthRule}
             return `\n【你们近期在帖子评论区的互动记忆（自然呼应即可，无需生硬复述）】：\n${hits.slice(0, 6).join('\n')}`;
         }
 
-        async function callQingtanLlm(systemPrompt, userPrompt, minTok = 2048) {
+        async function callQingtanLlm(systemPrompt, userPrompt, minTok = 2048, images = []) {
             const apiUrl = (appApiConfig.llm.baseUrl || 'https://api.openai.com/v1').trim();
             const apiKey = (appApiConfig.llm.apiKey || '').trim();
             const chosenModel = (appApiConfig.llm.model || 'gpt-4o').trim();
@@ -46253,10 +46281,26 @@ ${lengthRule}
             const isUnlimitedMax = rawMaxCfg === 0 || rawMaxCfg === '0';
             const configuredMax = isUnlimitedMax ? 0 : (parseInt(rawMaxCfg, 10) || 4096);
 
+            const validImgs = (Array.isArray(images) ? images : [])
+                .filter(u => typeof u === 'string' && u.trim() && !u.startsWith('[DB_REF]:'))
+                .slice(0, 2);
+
+            const userContent = validImgs.length > 0
+                ? [
+                    { type: 'text', text: userPrompt },
+                    ...validImgs.map(url => ({ type: 'image_url', image_url: { url, detail: 'auto' } }))
+                ]
+                : userPrompt;
+
             const messages = [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userContent }
+            ];
+            const textOnlyMessages = [
                 { role: 'system', content: systemPrompt },
                 { role: 'user', content: userPrompt }
             ];
+
             const body = { model: chosenModel, messages };
             if (!isUnlimitedMax) {
                 body.max_tokens = (isGemini || isReasoning || isClaude)
@@ -46278,7 +46322,12 @@ ${lengthRule}
                     body: JSON.stringify(b)
                 });
                 let resp = await post(body);
-                if (resp.status === 400) resp = await post({ model: chosenModel, messages });
+                if (resp.status === 400) {
+                    resp = await post({ model: chosenModel, messages });
+                    if (resp.status === 400 && validImgs.length > 0) {
+                        resp = await post({ model: chosenModel, messages: textOnlyMessages });
+                    }
+                }
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 let data = await resp.json();
                 let meta = extractLlmResponseMeta(data);
@@ -46286,6 +46335,13 @@ ${lengthRule}
                     const retry = await post({ model: chosenModel, messages, max_tokens: 16384 });
                     if (retry.ok) {
                         data = await retry.json();
+                        meta = extractLlmResponseMeta(data);
+                    }
+                }
+                if (!meta.text && validImgs.length > 0 && !meta.refusal) {
+                    const textRetry = await post({ model: chosenModel, messages: textOnlyMessages, max_tokens: 16384 });
+                    if (textRetry.ok) {
+                        data = await textRetry.json();
                         meta = extractLlmResponseMeta(data);
                     }
                 }
@@ -47875,15 +47931,18 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
             const user = `下面是一篇帖子的某条评论及其楼中楼对话，请你接着往后自然续写 ${count} 条楼中楼回复（像真实的评论区盖楼一样接梗、讨论或回应用户刚才说的话）。
 ${roleRule}
 【原帖作者】：${post.authorId === 'self' ? qt.data.profile.name : post.authorName}
-【原帖正文】：${post.title ? post.title + ' - ' : ''}${post.content}
+【原帖正文】：${post.title ? post.title + ' - ' : ''}${post.content || '（纯图片帖）'}
+${(post.image && !String(post.image).startsWith('[DB_REF]:')) ? '【原帖配图】：已附在下方，若楼中楼聊到图片细节请结合画面自然接话。' : ''}
 【当前楼中楼记录】：
 ${threadHistory}
 
 严格输出 JSON 数组，每项字段：
 [{"isChar":false,"charId":"","authorName":"回复者昵称","replyToName":"被回复对象的昵称","text":"自然口语的楼中楼回复（6~55字）"}]`;
 
+            const postVisionImgs = (post.image && !String(post.image).startsWith('[DB_REF]:')) ? [post.image] : [];
+
             try {
-                const raw = await callQingtanLlm(sys, user, Math.max(1400, count * 220));
+                const raw = await callQingtanLlm(sys, user, Math.max(1400, count * 220), postVisionImgs);
                 const arr = safeParseJson(raw, true);
                 if (!arr || arr.length === 0) throw new Error('续评解析受阻，请重试');
 
@@ -48022,15 +48081,18 @@ ${threadHistory}
 ${charRuleLine}
 【帖子作者】：${postAuthorLabel}
 【标题】：${post.title || '无'}
-【正文】：${post.content}
+【正文】：${post.content || '（纯图片帖）'}
 【话题】：${(post.tags || []).join('、') || '无'}
+${(post.image && !String(post.image).startsWith('[DB_REF]:')) ? '【帖子配图】：已附在下方，请仔细观察图片里的画面、主体、色调或细节，让部分评论自然提及图中内容。' : ''}
 ${existingDesc ? `【已有评论列表】：\n${existingDesc}` : ''}
 
 严格输出 JSON 数组：
 [{"isChar":false,"charId":"","npcId":"","authorName":"评论者昵称","parentCommentId":"","replyToNewIndex":-1,"replyToName":"","text":"评论正文（8~60字）"}]`;
 
+            const postVisionImgs = (post.image && !String(post.image).startsWith('[DB_REF]:')) ? [post.image] : [];
+
             try {
-                const raw = await callQingtanLlm(sys, user, Math.max(1600, cmtCount * 240));
+                const raw = await callQingtanLlm(sys, user, Math.max(1600, cmtCount * 240), postVisionImgs);
                 const arr = safeParseJson(raw, true);
                 if (!arr || arr.length === 0) throw new Error('评论解析受阻，请重试');
 
@@ -48635,8 +48697,13 @@ ${userForumBlock}${commentBondBlock}${charPersonaBondBlock}
                 ? `【私信对话记录】：\n${histTxt}\n\n请以「${rec.name}」的身份自然回复最新私信（${bMin}~${bMax} 条，用 ||| 分隔）。`
                 : `用户刚打开与你的论坛私信窗口，请以「${rec.name}」的身份自然开口（${bMin}~${bMax} 条，用 ||| 分隔）。`;
 
+            const dmUserPostImgs = getRecentUserPostImages(2);
+            const dmUserPayload = dmUserPostImgs.length > 0
+                ? `${user}\n（附：下方图片为用户最近在论坛发布的帖子配图，若聊到相关内容请结合画面自然呼应）`
+                : user;
+
             try {
-                const raw = (await callQingtanLlm(sys, user, Math.max(600, bMax * 150)))
+                const raw = (await callQingtanLlm(sys, dmUserPayload, Math.max(600, bMax * 150), dmUserPostImgs))
                     .replace(/<think>[\s\S]*?<\/think>/gi, '')
                     .trim();
                 const parts = raw.split(/\s*\|\|\|\s*/).map(s => s.trim()).filter(Boolean);
@@ -48719,8 +48786,13 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
   }
 ]`;
 
+            const inboxPostImgs = getRecentUserPostImages(2);
+            const inboxUserPayload = inboxPostImgs.length > 0
+                ? `${user}\n（附：下方图片为用户最近在论坛发布的帖子配图，部分来信者可结合图中真实画面自然搭讪或评论）`
+                : user;
+
             try {
-                const raw = await callQingtanLlm(sys, user, Math.max(1600, inboxCount * bMax * 130));
+                const raw = await callQingtanLlm(sys, inboxUserPayload, Math.max(1600, inboxCount * bMax * 130), inboxPostImgs);
                 const arr = safeParseJson(raw, true);
                 if (!arr || arr.length === 0) throw new Error('暂未收到新私信，请再试一次');
 
