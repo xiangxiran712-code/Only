@@ -46830,7 +46830,32 @@ ${lengthRule}
 
             if (mode === 'single_author' && singleAuthorId) {
                 const aRec = getAuthorProfileRecord(singleAuthorId);
-                focusPrompt = `这 ${count} 条帖子【必须全部】由论坛博主「${aRec.name}」（authorId: "${singleAuthorId}", isChar: false，签名：${aRec.bio}）本人发布。请写出自然真实、符合其主页风格的日常切片、心情或见闻。`;
+                const dm = (qt.data.dms || []).find(d => d && d.peerId === singleAuthorId);
+                const isFollowed = (qt.data.followedAuthorIds || []).includes(singleAuthorId);
+                const dmMsgs = (dm && Array.isArray(dm.messages) && dm.messages.length > 0)
+                    ? sliceByUnlimitedCount(dm.messages, qt.data.settings.dmContextCount, 20)
+                    : [];
+                const dmDigest = dmMsgs.length > 0
+                    ? dmMsgs.map(m => `${m.role === 'self' ? qt.data.profile.name : aRec.name}：${m.text}`).join('\n')
+                    : '';
+                const commentBond = buildRecentCommentInteractionsWithPeer(singleAuthorId);
+                const prevPosts = (qt.data.posts || [])
+                    .filter(p => p.authorId === singleAuthorId)
+                    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+                    .slice(0, 5)
+                    .map((p, i) => `${i + 1}. ${p.title ? `《${p.title}》` : ''}${p.content}（${formatQtRelativeTime(p.createdAt)}）`)
+                    .join('\n');
+                const toneHint = dm?.dmTone === 'hostile'
+                    ? `（偏毒舌/挑刺风格${dm.dmArchetype ? '·' + dm.dmArchetype : ''}）`
+                    : (dm?.dmArchetype ? `（${dm.dmArchetype}）` : '');
+
+                focusPrompt = `这 ${count} 条帖子【必须全部】由论坛博主「${aRec.name}」（authorId: "${singleAuthorId}", isChar: false）本人发布。
+- TA 的主页签名：${aRec.bio || '无'}${toneHint}
+${aRec.personaNote ? `- TA 的性格与互动印象：${aRec.personaNote}` : ''}
+- 与用户「${qt.data.profile.name}」的论坛关系：${isFollowed ? '用户已关注了 TA' : '用户暂未关注 TA'}
+${prevPosts ? `【TA 之前发过的帖子（请保持人设连续，不要重复雷同内容）】：\n${prevPosts}` : ''}
+${dmDigest ? `【TA 与用户「${qt.data.profile.name}」的论坛私信记录】：\n${dmDigest}` : '【与用户的私信记录】：暂无私信往来。'}${commentBond}
+请写出自然真实、符合 TA 主页风格的日常切片、心情或见闻；如果你们私信聊过或评论区互动过，可按 TA 的性格自然流露或暗暗呼应（注意这是公开发在自己主页的动态，保持公开分寸感，不必每条都硬提用户）。`;
             } else if (mode === 'topic' && topicObj) {
                 focusPrompt = `所有 ${count} 条帖子必须严格围绕热搜话题「#${topicObj.title}#」（导语：${topicObj.summary || ''}）展开多角度讨论。\n${publicRoleRule}`;
             } else if (mode === 'follow') {
@@ -47278,6 +47303,16 @@ ${focusPrompt}
                 .map((p, i) => `${i + 1}. ${p.title ? `《${p.title}》` : ''}${p.content}（${formatQtRelativeTime(p.createdAt)}）`)
                 .join('\n');
 
+            // 4.5 读取你们在清谈论坛里的私信记录与评论区近期互动
+            const forumDm = (qt.data.dms || []).find(d => d && d.peerId === charId);
+            const forumDmMsgs = (forumDm && Array.isArray(forumDm.messages) && forumDm.messages.length > 0)
+                ? sliceByUnlimitedCount(forumDm.messages, qt.data.settings.dmContextCount, 20)
+                : [];
+            const forumDmDigest = forumDmMsgs.length > 0
+                ? forumDmMsgs.map(m => `${m.role === 'self' ? (qt.data.profile.name || selfName) : charDisplayName}：${m.text}`).join('\n')
+                : '';
+            const forumCommentBond = buildRecentCommentInteractionsWithPeer(charId);
+
             // 5. 完整角色人设（绝不截断！）+ 面具身份 + 当前现实时间与拉黑态
             const nowClock = typeof formatRealWorldTime === 'function' ? formatRealWorldTime(Date.now()) : new Date().toLocaleString('zh-CN');
             const blockedTip = cfg.isBlocked ? '\n【当前联络状态】：对方目前已经将你拉黑（你们正处于冷战/拉黑状态）。' : '';
@@ -47302,6 +47337,7 @@ ${forumWorldBlock}${charWbText}${maskBondBlock}${blockedTip}
 ${activeMemLines.length > 0 ? `\n【识海拾遗 · 你与对方的专属记忆（全部有效记录）】：\n${activeMemLines.join('\n')}` : ''}${isForumCharTimeAware ? `\n【当前现实时间】：${nowClock}` : ''}`;
 
             const user = `${chatDigest ? `【你们最近的私下单聊记录】：\n${chatDigest}` : '【近期单聊记录】：你们最近暂时还没有单聊消息。'}
+${forumDmDigest ? `\n【你们在清谈论坛里的私信记录】：\n${forumDmDigest}` : ''}${forumCommentBond}${rec.personaNote ? `\n【论坛主页补充印象】：${rec.personaNote}` : ''}
 ${charPrevPosts ? `\n【你之前在清谈发过的帖子（请保持连续性，不要重复发雷同内容）】：\n${charPrevPosts}` : '\n【你之前在清谈发过的帖子】：你还没有发过任何帖子。'}
 
 【自主决策任务】：
