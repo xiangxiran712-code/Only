@@ -2635,35 +2635,45 @@
             box-shadow: none;
         }
         .chat-card-payload {
-            background: rgba(255, 255, 255, 0.45);
-            border: 1px solid rgba(255, 255, 255, 0.65);
+            background: rgba(128, 128, 128, 0.08);
+            border: 1px solid rgba(128, 128, 128, 0.22);
             border-radius: 10px;
             padding: 8px 12px;
             display: flex;
             align-items: center;
             gap: 10px;
             margin-top: 2px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+            box-shadow: none;
             min-width: 140px;
+            color: inherit;
         }
         .chat-bubble-row.self .chat-card-payload {
-            background: rgba(255, 255, 255, 0.15);
-            border-color: rgba(255, 255, 255, 0.3);
-            color: #ffffff;
+            background: rgba(128, 128, 128, 0.12);
+            border-color: rgba(128, 128, 128, 0.26);
+            color: inherit;
         }
         .card-payload-icon {
             width: 32px; height: 32px;
             border-radius: 50%;
-            background: rgba(255,255,255,0.6);
+            background: rgba(128, 128, 128, 0.14);
+            border: 1px solid rgba(128, 128, 128, 0.24);
             display: flex; align-items: center; justify-content: center;
             flex-shrink: 0;
-            color: var(--ink);
+            color: inherit;
         }
         .chat-bubble-row.self .card-payload-icon {
-            background: rgba(255,255,255,0.25);
-            color: #ffffff;
+            background: rgba(128, 128, 128, 0.16);
+            border-color: rgba(128, 128, 128, 0.28);
+            color: inherit;
         }
-        .card-payload-icon svg { width: 16px; height: 16px; stroke: currentColor; fill: none; }
+        .card-payload-icon svg {
+            width: 16px; height: 16px;
+            stroke: currentColor;
+            stroke-width: 1.75;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+        }
         .card-payload-info { display: flex; flex-direction: column; gap: 2px; overflow: hidden;}
         .card-payload-title { font-family: var(--font-sans); font-size: 10.5px; font-weight: 700; }
         .card-payload-desc { font-family: var(--font-typewriter); font-size: 8px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -15274,6 +15284,11 @@
         .fin-preview-stage .fin-card:hover {
             transform: none;
         }
+        /* 密钥框圆点遮罩：视觉保密且彻底杜绝浏览器自动填充 BAAI/bge-m3 到聊天输入框 */
+        .dossier-masked-secret {
+            -webkit-text-security: disc;
+            text-security: disc;
+        }
     </style>
 </head>
 <body>
@@ -16932,7 +16947,7 @@
 
                 <div class="editor-field">
                     <label class="editor-label">API KEY / 通信密钥</label>
-                    <input type="password" class="editor-input" id="cfg-llm-key" placeholder="sk-...">
+                    <input type="text" class="editor-input dossier-masked-secret" id="cfg-llm-key" autocomplete="off" spellcheck="false" data-lpignore="true" placeholder="sk-...">
                 </div>
 
                 <!-- 模型标号输入与在线拉取 -->
@@ -17058,7 +17073,7 @@
 
                 <div class="editor-field">
                     <label class="editor-label">TTS API KEY // 语音合成鉴权密钥</label>
-                    <input type="password" class="editor-input" id="cfg-tts-key" placeholder="输入 MiniMax 或 ElevenLabs API Key...">
+                    <input type="text" class="editor-input dossier-masked-secret" id="cfg-tts-key" autocomplete="off" spellcheck="false" data-lpignore="true" placeholder="输入 MiniMax 或 ElevenLabs API Key...">
                 </div>
 
                 <!-- MiniMax 专备字段 -->
@@ -17097,7 +17112,7 @@
 
                 <div class="editor-field">
                     <label class="editor-label">API KEY // 授权密钥</label>
-                    <input type="password" class="editor-input" id="cfg-asr-key" placeholder="sk-...">
+                    <input type="text" class="editor-input dossier-masked-secret" id="cfg-asr-key" autocomplete="off" spellcheck="false" data-lpignore="true" placeholder="sk-...">
                 </div>
 
                 <div class="editor-field">
@@ -17307,7 +17322,7 @@
             </button>
 
             <!-- 2) 磨砂文本输入框 -->
-            <input type="text" class="chat-text-input" id="chat-input-field" placeholder="清墨流转，在此寄语..." onkeydown="handleChatInputKey(event)">
+            <input type="text" class="chat-text-input" id="chat-input-field" name="dossier_single_msg" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" placeholder="清墨流转，在此寄语..." onkeydown="handleChatInputKey(event)">
 
             <!-- 3) 发送按钮 -->
             <button class="chat-btn-send" onclick="sendChatMessage()">发信</button>
@@ -18903,7 +18918,7 @@
             <button type="button" class="chat-btn-addon" onclick="toggleGroupAddonTray()" title="拓展面板">
                 <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
             </button>
-            <input type="text" class="chat-text-input" id="grp-input-field" placeholder="群墨流转，在此寄语..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendGroupTextMessage();}">
+            <input type="text" class="chat-text-input" id="grp-input-field" name="dossier_group_msg" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" placeholder="群墨流转，在此寄语..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendGroupTextMessage();}">
             <button type="button" class="chat-btn-send" onclick="sendGroupTextMessage()">发信</button>
             <button type="button" class="chat-btn-reply" onclick="requestGroupAiResponse()" title="流思 // 群员回应">
                 <svg viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
@@ -19429,23 +19444,14 @@
                 <span class="editor-label" id="story-regex-count-label" style="margin-top:2px;">正则条目（轻触可修纂规则）</span>
                 <div class="preset-entry-list" id="story-regex-list-host"></div>
             </div>
-            <!-- 1.8 线下剧情卡片独立美化（按角色独立 / 全局默认 + 全元素 CSS 自定义） -->
+            <!-- 1.8 线下剧情卡片独立美化（仅当前角色专属 + 全元素 CSS 自定义） -->
             <div class="backdrop-setting-card">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                     <div style="display:flex; align-items:center; gap:6px; min-width:0;">
                         <span class="setting-section-title">CARD AESTHETICS // 剧情卡片美化</span>
-                        <span class="story-cfg-char-pill" id="sc-scope-badge">沿用全局</span>
+                        <span class="story-cfg-char-pill" id="sc-scope-badge">当前角色</span>
                     </div>
-                    <div style="display:flex; gap:5px; flex-shrink:0;">
-                        <button type="button" class="btn-sub-action" id="btn-sc-clear-char" style="display:none; padding:2px 7px; font-size:7px;" onclick="clearStoryCharCardOverride()">沿用全局</button>
-                        <button type="button" class="btn-sub-action" style="padding:2px 7px; font-size:7px;" onclick="resetStoryCardThemeDraft()">恢复默认</button>
-                    </div>
-                </div>
-
-                <!-- 卡片美化生效范围：仅当前角色 / 全局默认 -->
-                <div class="wb-segment-row">
-                    <button type="button" class="wb-seg-btn active" id="sc-scope-char" onclick="setStoryCardScope('char')">仅当前角色（专属）</button>
-                    <button type="button" class="wb-seg-btn" id="sc-scope-global" onclick="setStoryCardScope('global')">全局默认</button>
+                    <button type="button" class="btn-sub-action" style="padding:2px 7px; font-size:7px; flex-shrink:0;" onclick="resetStoryCardThemeDraft()">恢复默认</button>
                 </div>
 
                 <!-- 实时卡片预览窗（含完整头像/名字/标签/楼层/正文/字数/时间/操作栏） -->
@@ -41834,9 +41840,9 @@ ${snap.visibleText}
             const b = Math.max(0, Math.min(24, Number(blurPx) || 0));
             const op = Math.max(0, Math.min(85, Number(opacityPct) || 0));
             if (hasWallpaper && (b > 0 || op > 0)) {
-                frostEl.style.backdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
-                frostEl.style.webkitBackdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
-                frostEl.style.background = op > 0 ? `rgba(244, 241, 235, ${(op / 100).toFixed(2)})` : 'transparent';
+                frostEl.style.backdropFilter = b > 0 ? `blur(${b}px)` : 'none';
+                frostEl.style.webkitBackdropFilter = b > 0 ? `blur(${b}px)` : 'none';
+                frostEl.style.background = op > 0 ? `rgba(255, 255, 255, ${(op / 100).toFixed(2)})` : 'transparent';
             } else {
                 frostEl.style.backdropFilter = 'none';
                 frostEl.style.webkitBackdropFilter = 'none';
@@ -41859,9 +41865,9 @@ ${snap.visibleText}
             if (opVal) opVal.innerText = `${op}%`;
 
             if (prevFrost) {
-                prevFrost.style.backdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
-                prevFrost.style.webkitBackdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
-                prevFrost.style.background = op > 0 ? `rgba(244, 241, 235, ${(op / 100).toFixed(2)})` : 'transparent';
+                prevFrost.style.backdropFilter = b > 0 ? `blur(${b}px)` : 'none';
+                prevFrost.style.webkitBackdropFilter = b > 0 ? `blur(${b}px)` : 'none';
+                prevFrost.style.background = op > 0 ? `rgba(255, 255, 255, ${(op / 100).toFixed(2)})` : 'transparent';
             }
         }
 
@@ -42063,9 +42069,7 @@ ${snap.visibleText}
 
         let storySaveQueue = Promise.resolve();
         let pendingStoryBgData = '';
-        let storyCardScope = 'char';      // 'char' | 'global'
         let storyCardDraft = { ...DEFAULT_STORY_CARD_THEME };
-        let storyCardCharTouched = false;
         let storyRegexScope = 'char';     // 'char' | 'global'
         window.__storyModeInternalReq = 0;
 
@@ -42288,31 +42292,12 @@ ${snap.visibleText}
             stage.style.backgroundImage = resolved.wallpaper ? `url("${resolved.wallpaper}")` : '';
         }
 
-        function syncStoryCardScopeHeaderUI() {
-            const cid = storyState.activeCharId;
-            const hasOverride = Boolean(cid && storyState.cardThemes.perChar && storyState.cardThemes.perChar[cid]);
-            const charLabel = getStoryActiveCharLabel(cid);
-
-            document.getElementById('sc-scope-char')?.classList.toggle('active', storyCardScope === 'char');
-            document.getElementById('sc-scope-global')?.classList.toggle('active', storyCardScope === 'global');
-
-            const badge = document.getElementById('sc-scope-badge');
-            const clrBtn = document.getElementById('btn-sc-clear-char');
-            if (badge) {
-                if (storyCardScope === 'global') {
-                    badge.innerText = '全局默认';
-                } else {
-                    badge.innerText = (hasOverride || storyCardCharTouched) ? `${charLabel} · 专属` : `${charLabel} · 沿用全局`;
-                }
-            }
-            if (clrBtn) {
-                clrBtn.style.display = (storyCardScope === 'char' && (hasOverride || storyCardCharTouched)) ? 'inline-block' : 'none';
-            }
-        }
-
         function syncStoryCardThemeControls() {
             const t = normalizeStoryCardTheme(storyCardDraft);
             storyCardDraft = t;
+            const badgeEl = document.getElementById('sc-scope-badge');
+            if (badgeEl) badgeEl.innerText = getStoryActiveCharLabel(storyState.activeCharId);
+
             ['solid', 'dashed', 'accent', 'none'].forEach(st => {
                 document.getElementById(`sc-border-${st}`)?.classList.toggle('active', t.borderStyle === st);
             });
@@ -42337,38 +42322,10 @@ ${snap.visibleText}
 
             const cssArea = document.getElementById('sc-custom-css');
             if (cssArea) cssArea.value = t.customCss || '';
-            syncStoryCardScopeHeaderUI();
             renderStoryCardThemePreview();
         }
 
-        window.setStoryCardScope = function(scope) {
-            storyCardScope = scope === 'global' ? 'global' : 'char';
-            storyCardCharTouched = false;
-            const cid = storyState.activeCharId;
-            if (storyCardScope === 'global') {
-                storyCardDraft = normalizeStoryCardTheme(storyState.cardThemes.global);
-            } else {
-                storyCardDraft = normalizeStoryCardTheme(getEffectiveStoryCardTheme(cid));
-            }
-            syncStoryCardThemeControls();
-        };
-
-        window.clearStoryCharCardOverride = async function() {
-            const cid = storyState.activeCharId;
-            if (!cid) return;
-            if (storyState.cardThemes.perChar && storyState.cardThemes.perChar[cid]) {
-                if (!confirm(`确认解除「${getStoryActiveCharLabel(cid)}」的专属卡片样式，恢复沿用全局默认？`)) return;
-                delete storyState.cardThemes.perChar[cid];
-                await saveStoryCardTheme();
-            }
-            storyCardCharTouched = false;
-            storyCardDraft = normalizeStoryCardTheme(storyState.cardThemes.global);
-            syncStoryCardThemeControls();
-            applyStoryCardThemeToChamber(cid);
-        };
-
         window.setStoryCardBorderStyle = function(st) {
-            if (storyCardScope === 'char') storyCardCharTouched = true;
             storyCardDraft.borderStyle = st;
             syncStoryCardThemeControls();
         };
@@ -42376,13 +42333,11 @@ ${snap.visibleText}
         window.applyStoryCardPreset = function(key) {
             const p = STORY_CARD_PRESETS[key];
             if (!p) return;
-            if (storyCardScope === 'char') storyCardCharTouched = true;
             storyCardDraft = normalizeStoryCardTheme({ ...storyCardDraft, ...p });
             syncStoryCardThemeControls();
         };
 
         window.onStoryCardThemeInput = function() {
-            if (storyCardScope === 'char') storyCardCharTouched = true;
             const opPct = parseFloat(document.getElementById('sc-opacity-slider')?.value ?? 82);
             storyCardDraft.opacity = Math.max(0, Math.min(1, opPct / 100));
             storyCardDraft.targetBg = document.getElementById('sc-target-bg')?.value || '#ffffff';
@@ -42403,12 +42358,10 @@ ${snap.visibleText}
             upd('hex-sc-self-text', storyCardDraft.selfText);
             upd('hex-sc-self-border', storyCardDraft.selfBorder);
 
-            syncStoryCardScopeHeaderUI();
             renderStoryCardThemePreview();
         };
 
         window.resetStoryCardThemeDraft = function() {
-            if (storyCardScope === 'char') storyCardCharTouched = true;
             storyCardDraft = { ...DEFAULT_STORY_CARD_THEME };
             syncStoryCardThemeControls();
         };
@@ -42935,9 +42888,9 @@ ${snap.visibleText}
 
         function applyStoryHeaderToneByRgb(view, rgb, frostOpacityPct) {
             const alpha = Math.max(0, Math.min(0.85, (Number(frostOpacityPct) || 0) / 100));
-            const effR = rgb.r * (1 - alpha) + 244 * alpha;
-            const effG = rgb.g * (1 - alpha) + 241 * alpha;
-            const effB = rgb.b * (1 - alpha) + 235 * alpha;
+            const effR = rgb.r * (1 - alpha) + 255 * alpha;
+            const effG = rgb.g * (1 - alpha) + 255 * alpha;
+            const effB = rgb.b * (1 - alpha) + 255 * alpha;
             const luma = 0.299 * effR + 0.587 * effG + 0.114 * effB;
             view.classList.toggle('is-dark-header', luma < 145);
         }
@@ -43023,9 +42976,9 @@ ${snap.visibleText}
             if (spec.wallpaper) {
                 bgEl.style.backgroundImage = `url("${spec.wallpaper}")`;
                 view.classList.add('has-wallpaper');
-                frostEl.style.backdropFilter = spec.blur > 0 ? `blur(${spec.blur}px) saturate(135%)` : 'none';
-                frostEl.style.webkitBackdropFilter = spec.blur > 0 ? `blur(${spec.blur}px) saturate(135%)` : 'none';
-                frostEl.style.background = spec.opacity > 0 ? `rgba(244, 241, 235, ${(spec.opacity / 100).toFixed(2)})` : 'transparent';
+                frostEl.style.backdropFilter = spec.blur > 0 ? `blur(${spec.blur}px)` : 'none';
+                frostEl.style.webkitBackdropFilter = spec.blur > 0 ? `blur(${spec.blur}px)` : 'none';
+                frostEl.style.background = spec.opacity > 0 ? `rgba(255, 255, 255, ${(spec.opacity / 100).toFixed(2)})` : 'transparent';
             } else {
                 bgEl.style.backgroundImage = 'none';
                 view.classList.remove('has-wallpaper');
@@ -43059,9 +43012,9 @@ ${snap.visibleText}
                 if (box) box.style.backgroundImage = `url("${effectiveUrl}")`;
                 if (tag) tag.innerText = effectiveUrl.startsWith('data:image') ? 'CUSTOM LOCAL // 线下专属原图' : 'CUSTOM URL // 线下专属直链';
                 if (frost) {
-                    frost.style.backdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
-                    frost.style.webkitBackdropFilter = b > 0 ? `blur(${b}px) saturate(135%)` : 'none';
-                    frost.style.background = op > 0 ? `rgba(244, 241, 235, ${(op / 100).toFixed(2)})` : 'transparent';
+                    frost.style.backdropFilter = b > 0 ? `blur(${b}px)` : 'none';
+                    frost.style.webkitBackdropFilter = b > 0 ? `blur(${b}px)` : 'none';
+                    frost.style.background = op > 0 ? `rgba(255, 255, 255, ${(op / 100).toFixed(2)})` : 'transparent';
                 }
             } else {
                 const inherited = getResolvedStoryVisual(storyState.activeCharId);
@@ -43069,9 +43022,9 @@ ${snap.visibleText}
                     if (box) box.style.backgroundImage = `url("${inherited.wallpaper}")`;
                     if (tag) tag.innerText = 'INHERIT // 当前沿用线上单聊背景';
                     if (frost) {
-                        frost.style.backdropFilter = inherited.blur > 0 ? `blur(${inherited.blur}px) saturate(135%)` : 'none';
-                        frost.style.webkitBackdropFilter = inherited.blur > 0 ? `blur(${inherited.blur}px) saturate(135%)` : 'none';
-                        frost.style.background = inherited.opacity > 0 ? `rgba(244, 241, 235, ${(inherited.opacity / 100).toFixed(2)})` : 'transparent';
+                        frost.style.backdropFilter = inherited.blur > 0 ? `blur(${inherited.blur}px)` : 'none';
+                        frost.style.webkitBackdropFilter = inherited.blur > 0 ? `blur(${inherited.blur}px)` : 'none';
+                        frost.style.background = inherited.opacity > 0 ? `rgba(255, 255, 255, ${(inherited.opacity / 100).toFixed(2)})` : 'transparent';
                     }
                 } else {
                     if (box) box.style.backgroundImage = 'none';
@@ -44297,8 +44250,6 @@ ${lengthRule}
         window.openStorySettingsSubpage = async function() {
             await hydrateStoryData();
             storyRegexScope = 'char';
-            storyCardScope = 'char';
-            storyCardCharTouched = false;
             storyCardDraft = normalizeStoryCardTheme(getEffectiveStoryCardTheme(storyState.activeCharId));
             document.getElementById('sc-selector-cheat')?.classList.remove('open');
             renderStorySettingsUI();
@@ -44543,15 +44494,11 @@ ${lengthRule}
                 await saveStoryCharPrefs();
             }
 
-            if (storyCardScope === 'global') {
-                storyState.cardThemes.global = normalizeStoryCardTheme(storyCardDraft);
-                await saveStoryCardTheme();
-            } else if (cid && (storyCardCharTouched || (storyState.cardThemes.perChar && storyState.cardThemes.perChar[cid]))) {
+            if (cid) {
                 if (!storyState.cardThemes.perChar) storyState.cardThemes.perChar = {};
                 storyState.cardThemes.perChar[cid] = normalizeStoryCardTheme(storyCardDraft);
                 await saveStoryCardTheme();
             }
-            storyCardCharTouched = false;
             applyStoryCardThemeToChamber(cid);
 
             if (cid) {
@@ -45804,9 +45751,9 @@ ${lengthRule}
 
         function mixedLuma(rgb, frostAlpha) {
             const a = Math.max(0, Math.min(0.85, frostAlpha || 0));
-            const effR = rgb.r * (1 - a) + 244 * a;
-            const effG = rgb.g * (1 - a) + 241 * a;
-            const effB = rgb.b * (1 - a) + 235 * a;
+            const effR = rgb.r * (1 - a) + 255 * a;
+            const effG = rgb.g * (1 - a) + 255 * a;
+            const effB = rgb.b * (1 - a) + 255 * a;
             return 0.299 * effR + 0.587 * effG + 0.114 * effB;
         }
 
@@ -54906,6 +54853,55 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             const curG = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
             if (curG) applyActiveFinCardThemeForGroup(curG.id);
         })();
+    })();
+    </script>
+    <!-- ================= 防浏览器密码管家误填聊天框守卫（覆盖主页面与 vector_memory 等外置插件） ================= -->
+    <script>
+    (function installAntiAutofillGuard() {
+        const CHAT_INPUT_IDS = [
+            'chat-input-field', 'grp-input-field', 'yw-fc-input',
+            'qt-comment-input', 'qt-dm-input', 'vc-keyboard-input',
+            'vdc-keyboard-input', 'mk-search-input', 'memory-search-key'
+        ];
+
+        function hardenNode(root) {
+            if (!root || root.nodeType !== 1) return;
+            const pwList = root.matches && root.matches('input[type="password"]')
+                ? [root]
+                : Array.from(root.querySelectorAll('input[type="password"]'));
+            pwList.forEach(inp => {
+                if (inp.dataset.secretHardened === '1') return;
+                inp.dataset.secretHardened = '1';
+                inp.type = 'text';
+                inp.classList.add('dossier-masked-secret');
+                inp.setAttribute('autocomplete', 'off');
+                inp.setAttribute('spellcheck', 'false');
+                inp.setAttribute('data-lpignore', 'true');
+                inp.setAttribute('data-1p-ignore', 'true');
+            });
+
+            CHAT_INPUT_IDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.setAttribute('autocomplete', 'off');
+                el.setAttribute('autocorrect', 'off');
+                el.setAttribute('autocapitalize', 'off');
+                el.setAttribute('spellcheck', 'false');
+                el.setAttribute('data-lpignore', 'true');
+                el.setAttribute('data-1p-ignore', 'true');
+            });
+        }
+
+        hardenNode(document.body);
+
+        const obs = new MutationObserver(mutations => {
+            mutations.forEach(m => {
+                m.addedNodes.forEach(node => {
+                    if (node && node.nodeType === 1) hardenNode(node);
+                });
+            });
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
     })();
     </script>
 
