@@ -45083,12 +45083,14 @@ ${lengthRule}
     <!-- ================= 沉浸全屏视界 & 主屏幕独立应用清单 ================= -->
     <script>
     (function installFullscreenAndPwaModule() {
-        function isStandaloneMode() {
+        function isNativeFullscreenPwa() {
+            return Boolean(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches);
+        }
+
+        function isStandalonePwa() {
             return Boolean(
-                (window.matchMedia && (
-                    window.matchMedia('(display-mode: standalone)').matches ||
-                    window.matchMedia('(display-mode: fullscreen)').matches
-                )) || window.navigator.standalone === true
+                (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+                window.navigator.standalone === true
             );
         }
 
@@ -45105,26 +45107,26 @@ ${lengthRule}
             const tip = document.getElementById('cfg-fullscreen-tip');
             if (!sw || !tip) return;
 
-            if (isStandaloneMode()) {
+            const elFull = Boolean(getActiveFullscreenEl());
+            const osFull = isNativeFullscreenPwa();
+
+            if (osFull && !elFull) {
                 sw.classList.add('active');
-                tip.innerText = '已处于主屏幕独立全屏模式 · 浏览器导航栏已永久隐藏';
+                tip.innerText = '已处于桌面原生真全屏模式 · 状态栏与导航栏已隐藏';
                 return;
             }
 
-            const isFull = Boolean(getActiveFullscreenEl());
-            sw.classList.toggle('active', isFull);
-            tip.innerText = isFull
-                ? '已开启沉浸全屏 · 再次轻触或按返回键可退出'
-                : '开启后隐藏浏览器导航栏（亦可「添加到主屏幕」永久满屏）';
+            sw.classList.toggle('active', elFull);
+            if (elFull) {
+                tip.innerText = '已开启沉浸真全屏 · 状态栏与底部条已隐藏，再点或下滑可退出';
+            } else if (isStandalonePwa()) {
+                tip.innerText = '桌面独立模式 · 开启后可隐藏手机顶部状态栏与底部导航条';
+            } else {
+                tip.innerText = '开启后隐藏浏览器导航栏与手机顶部状态栏';
+            }
         }
 
         window.toggleAppFullscreenMode = async function() {
-            if (isStandaloneMode()) {
-                alert('当前已是通过「添加到主屏幕」启动的永久全屏模式，无需再手动切换。');
-                syncFullscreenSwitchUI();
-                return;
-            }
-
             const docEl = document.documentElement;
             if (getActiveFullscreenEl()) {
                 try {
@@ -45133,6 +45135,12 @@ ${lengthRule}
                     else if (document.mozCancelFullScreen) await document.mozCancelFullScreen();
                     else if (document.msExitFullscreen) await document.msExitFullscreen();
                 } catch (e) {}
+                syncFullscreenSwitchUI();
+                return;
+            }
+
+            if (isNativeFullscreenPwa()) {
+                alert('当前桌面应用已由系统直接以真全屏模式运行。');
                 syncFullscreenSwitchUI();
                 return;
             }
@@ -45156,8 +45164,8 @@ ${lengthRule}
             } catch (err) {
                 alert(
                     '「沉浸全屏提示」\n\n' +
-                    '当前浏览器限制网页一键全屏（如 iPhone Safari 或部分内置浏览器）。\n' +
-                    '建议点击浏览器菜单里的「添加到主屏幕」，之后从桌面图标打开即可永久去除导航栏！'
+                    '当前桌面容器未放行网页动态全屏 API。\n' +
+                    '您可以把同目录 manifest.json 里的 "display": "standalone" 改为 "display": "fullscreen" 后重新添加到桌面，即可启动自带真全屏。'
                 );
             }
             syncFullscreenSwitchUI();
@@ -45165,6 +45173,7 @@ ${lengthRule}
 
         document.addEventListener('fullscreenchange', syncFullscreenSwitchUI);
         document.addEventListener('webkitfullscreenchange', syncFullscreenSwitchUI);
+        window.addEventListener('resize', syncFullscreenSwitchUI);
 
         if (typeof openAestheticsSubpage === 'function' && !openAestheticsSubpage.__withFsSync) {
             const _prevOpenAes = openAestheticsSubpage;
@@ -55249,6 +55258,14 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             sysNotifyEnabled = localStorage.getItem(NOTIFY_LS_KEY) === '1';
         } catch (e) {}
 
+        function getAbsoluteIconUrl() {
+            try {
+                return new URL('./icon.png', window.location.href).href;
+            } catch (e) {
+                return './icon.png';
+            }
+        }
+
         // ================= 0. 注册轻量 Service Worker（打通安卓/鸿蒙系统横幅通知） =================
         async function ensureNotifyServiceWorker() {
             if (!('serviceWorker' in navigator) || !window.isSecureContext) return null;
@@ -55278,22 +55295,27 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
         }
 
         async function pushNativeSystemNotification(title, options = {}, onDirectClick = null) {
-            // 优先走 ServiceWorkerRegistration.showNotification（安卓/鸿蒙 Chrome、Edge、PWA 必须用此通道）
+            const finalOpts = {
+                silent: false,
+                vibrate: [180, 90, 180],
+                timestamp: Date.now(),
+                ...options
+            };
+
             if ('serviceWorker' in navigator && window.isSecureContext) {
                 try {
                     const reg = (await ensureNotifyServiceWorker())
                         || (await navigator.serviceWorker.getRegistration())
                         || (await navigator.serviceWorker.ready);
                     if (reg && typeof reg.showNotification === 'function') {
-                        await reg.showNotification(title, options);
+                        await reg.showNotification(title, finalOpts);
                         return true;
                     }
                 } catch (swErr) {}
             }
 
-            // 兼容桌面端或未启用 SW 的浏览器
             try {
-                const n = new Notification(title, options);
+                const n = new Notification(title, finalOpts);
                 if (typeof onDirectClick === 'function') {
                     n.onclick = () => {
                         try { window.focus(); } catch (e) {}
@@ -55307,11 +55329,12 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             }
         }
 
-        // ================= 1. 纯内存生成 3 秒零噪声静音 WAV（不依赖网络，不占存储） =================
-        function buildSilentWavBlobUrl() {
+        // ================= 1. 纯内存生成 30 秒 12Hz 人耳不可闻次声波 WAV（通过安卓/鸿蒙音频活跃检测，唤出媒体常驻条） =================
+        function buildKeepAliveWavBlobUrl() {
             if (silentBlobUrl) return silentBlobUrl;
             const sampleRate = 8000;
-            const numSamples = sampleRate * 3;
+            const durationSec = 30;
+            const numSamples = sampleRate * durationSec;
             const buffer = new ArrayBuffer(44 + numSamples);
             const view = new DataView(buffer);
             const writeStr = (off, s) => {
@@ -55330,7 +55353,13 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             view.setUint16(34, 8, true);
             writeStr(36, 'data');
             view.setUint32(40, numSamples, true);
-            new Uint8Array(buffer, 44).fill(128);
+
+            // 12Hz 极低幅次声波：手机扬声器物理上完全不可闻，但可满足 Chromium 非零音频活跃阈值（>=5秒 + 非全零）
+            const pcm = new Uint8Array(buffer, 44);
+            const omega = (2 * Math.PI * 12) / sampleRate;
+            for (let i = 0; i < numSamples; i++) {
+                pcm[i] = 128 + Math.round(Math.sin(omega * i) * 3);
+            }
             silentBlobUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
             return silentBlobUrl;
         }
@@ -55340,16 +55369,31 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             return Boolean(acAudio && !acAudio.paused && !acAudio.ended);
         }
 
+        function isKeepAliveAudioReallyActive() {
+            return Boolean(silentAudioEl && !silentAudioEl.paused && !silentAudioEl.ended);
+        }
+
         function ensureSilentAudioEl() {
             if (silentAudioEl) return silentAudioEl;
             const a = document.createElement('audio');
             a.id = 'dossier-keepalive-audio';
-            a.src = buildSilentWavBlobUrl();
+            a.src = buildKeepAliveWavBlobUrl();
             a.loop = true;
             a.preload = 'auto';
-            a.volume = 0.01;
+            a.volume = 0.16;
             a.setAttribute('playsinline', '');
             a.style.display = 'none';
+            a.addEventListener('play', () => {
+                waitingGestureForKa = false;
+                bindKeepAliveMediaSession();
+                syncKeepAliveSwitchUI();
+            });
+            a.addEventListener('pause', () => {
+                if (keepAliveEnabled && !isAcousticsCurrentlyPlaying()) {
+                    waitingGestureForKa = true;
+                }
+                syncKeepAliveSwitchUI();
+            });
             document.body.appendChild(a);
             silentAudioEl = a;
             return a;
@@ -55376,10 +55420,19 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             try {
                 navigator.mediaSession.metadata = new MediaMetadata({
                     title: 'DOSSIER · 静默驻留中',
-                    artist: '后台防清理护航已开启',
-                    album: 'DOSSIER'
+                    artist: '后台防清理护航已激活',
+                    album: 'DOSSIER',
+                    artwork: [{ src: getAbsoluteIconUrl(), sizes: '512x512', type: 'image/png' }]
                 });
                 navigator.mediaSession.playbackState = 'playing';
+                navigator.mediaSession.setActionHandler('play', () => {
+                    if (keepAliveEnabled) startKeepAliveEngine();
+                });
+                navigator.mediaSession.setActionHandler('pause', () => {
+                    if (silentAudioEl && !silentAudioEl.paused) silentAudioEl.pause();
+                });
+                navigator.mediaSession.setActionHandler('previoustrack', null);
+                navigator.mediaSession.setActionHandler('nexttrack', null);
             } catch (e) {}
         }
 
@@ -55423,6 +55476,7 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
         if (acAudioEl) {
             acAudioEl.addEventListener('play', () => {
                 if (silentAudioEl && !silentAudioEl.paused) silentAudioEl.pause();
+                syncKeepAliveSwitchUI();
             });
             ['pause', 'ended'].forEach(ev => {
                 acAudioEl.addEventListener(ev, () => {
@@ -55432,7 +55486,7 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
         }
 
         function resumeKeepAliveOnGesture() {
-            if (keepAliveEnabled && waitingGestureForKa) {
+            if (keepAliveEnabled && (waitingGestureForKa || (!isKeepAliveAudioReallyActive() && !isAcousticsCurrentlyPlaying()))) {
                 startKeepAliveEngine();
             }
         }
@@ -55446,10 +55500,12 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             if (tip) {
                 if (!keepAliveEnabled) {
                     tip.innerText = '已关闭 · 开启后切至后台不易被系统清理，主动寻访与长文生成更稳';
-                } else if (waitingGestureForKa) {
-                    tip.innerText = '已开启 · 轻触屏幕任意处即刻启动静默后台护航';
+                } else if (isAcousticsCurrentlyPlaying()) {
+                    tip.innerText = '● 护航生效中（由「清响」音乐通道接管保活）';
+                } else if (isKeepAliveAudioReallyActive()) {
+                    tip.innerText = '● 护航生效中（音频通道已激活）· 下拉手机通知栏可见驻留条';
                 } else {
-                    tip.innerText = '驻留护航中 · 建议在手机多任务栏给浏览器加锁以达最佳保活效果';
+                    tip.innerText = '已开启 · 轻触屏幕任意处即刻激活后台保活通道';
                 }
             }
         }
@@ -55478,7 +55534,7 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 } else if (perm === 'denied') {
                     tip.innerText = '通知权限已被浏览器拦截，请在手机系统「应用通知管理」中允许此站点';
                 } else if (effectiveOn) {
-                    tip.innerText = '已开启 · 离开应用时单聊、主动寻访与群聊新讯将直推手机通知栏';
+                    tip.innerText = '已开启 · 若只进通知栏未弹横幅，长按通知开启系统「横幅/悬浮通知」';
                 } else {
                     tip.innerText = '已关闭 · 开启后离开应用时单聊与群聊新讯将推送至手机通知栏';
                 }
@@ -55512,14 +55568,16 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 }
                 sysNotifyEnabled = true;
                 const sent = await pushNativeSystemNotification('DOSSIER 通知已就绪', {
-                    body: '离开应用玩手机时，角色与群聊的新消息将弹出到您的手机通知栏。',
-                    icon: './icon.png',
-                    badge: './icon.png',
-                    tag: 'dossier_test_notify',
-                    renotify: true
+                    body: '如仅出现在通知栏未弹横幅，请长按此通知开启「横幅通知/悬浮弹窗」。',
+                    icon: getAbsoluteIconUrl(),
+                    badge: getAbsoluteIconUrl(),
+                    tag: 'dossier_test_' + Date.now(),
+                    renotify: true,
+                    silent: false,
+                    vibrate: [180, 90, 180]
                 });
                 if (!sent) {
-                    alert('已获得权限，但测试弹窗未弹出：请确认同目录已放置 sw.js，且手机系统设置已允许该浏览器显示“横幅通知”。');
+                    alert('已获得权限，但测试通知未发出：请确认同目录已放置 sw.js，且手机系统设置已允许该应用显示通知。');
                 }
             }
 
@@ -55552,7 +55610,7 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
 
             let title = 'DOSSIER';
             let body = '收到一条新消息';
-            let icon = './icon.png';
+            let icon = getAbsoluteIconUrl();
 
             if (kind === 'group') {
                 const gName = window.__DossierGroupBridge?.getGroupNameById?.(targetId) || '聚落群聊';
@@ -55568,12 +55626,16 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 }
             }
 
+            // 每条消息使用独立 tag + silent:false + vibrate，避免安卓/鸿蒙合并静默吞掉横幅弹窗
+            const uniqueTag = `dossier_${kind}_${targetId}_${msgObj.id || Date.now()}`;
             pushNativeSystemNotification(title, {
                 body: String(body).slice(0, 120),
                 icon,
-                badge: './icon.png',
-                tag: `dossier_${kind}_${targetId}`,
+                badge: getAbsoluteIconUrl(),
+                tag: uniqueTag,
                 renotify: true,
+                silent: false,
+                vibrate: [180, 90, 180],
                 data: { kind, targetId }
             }, () => jumpToNotificationTarget(kind, targetId));
         };
@@ -55692,7 +55754,6 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             }, waitMs);
         }
 
-        // 完整保留原链（声韵提示音、名录动态置顶、阅微共读小窗与小红点），并由智能队列接管展示
         showGlobalMessageToast = function(charId, msgObj, isBlockedMsg = false) {
             if (document.hidden) {
                 window.__dispatchDossierSystemNotify('single', charId, msgObj, isBlockedMsg);
