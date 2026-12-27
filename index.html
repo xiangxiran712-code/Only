@@ -45610,6 +45610,8 @@ ${lengthRule}
             replyTarget: null,
             composeImage: '',
             busy: false,
+            topicAbortCtrl: null,
+            activeTopicGenId: null,
             topZ: 1068,
             data: {
                 profile: {
@@ -46324,7 +46326,7 @@ ${lengthRule}
             return `\n【你们近期在帖子评论区的互动记忆（自然呼应即可，无需生硬复述）】：\n${hits.slice(0, 6).join('\n')}`;
         }
 
-        async function callQingtanLlm(systemPrompt, userPrompt, minTok = 2048, images = []) {
+        async function callQingtanLlm(systemPrompt, userPrompt, minTok = 2048, images = [], externalSignal = null) {
             const apiUrl = (appApiConfig.llm.baseUrl || 'https://api.openai.com/v1').trim();
             const apiKey = (appApiConfig.llm.apiKey || '').trim();
             const chosenModel = (appApiConfig.llm.model || 'gpt-4o').trim();
@@ -46370,13 +46372,30 @@ ${lengthRule}
                 body.top_p = appApiConfig.llm.top_p ?? 0.95;
             }
 
+            const reqCtrl = new AbortController();
+            let timedOut = false;
+            const onExternalAbort = () => reqCtrl.abort();
+            if (externalSignal) {
+                if (externalSignal.aborted) {
+                    const abErr = new Error('ABORTED');
+                    abErr.name = 'AbortError';
+                    throw abErr;
+                }
+                externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+            }
+            const timeoutTimer = setTimeout(() => {
+                timedOut = true;
+                reqCtrl.abort();
+            }, 75000);
+
             const endpoint = apiUrl.replace(/\/+$/, '') + '/chat/completions';
             window.__storyModeInternalReq = (window.__storyModeInternalReq || 0) + 1;
             try {
                 const post = (b) => fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-                    body: JSON.stringify(b)
+                    body: JSON.stringify(b),
+                    signal: reqCtrl.signal
                 });
                 let resp = await post(body);
                 if (resp.status === 400) {
@@ -46404,29 +46423,61 @@ ${lengthRule}
                 }
                 if (!meta.text) throw new Error('模型未返回有效内容');
                 return meta.text;
+            } catch (err) {
+                if (timedOut) {
+                    throw new Error('接口响应超时（75秒），请检查网络或切换更快的模型后重试');
+                }
+                throw err;
             } finally {
+                clearTimeout(timeoutTimer);
+                if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
                 window.__storyModeInternalReq = Math.max(0, (window.__storyModeInternalReq || 1) - 1);
             }
         }
 
         function safeParseJson(rawText, expectArray = true) {
-            let cleaned = String(rawText || '')
+            const cleaned = String(rawText || '')
                 .replace(/<think>[\s\S]*?<\/think>/gi, '')
                 .replace(/```json|```/gi, '')
                 .trim();
-            const match = expectArray ? cleaned.match(/\[[\s\S]*\]/) : cleaned.match(/\{[\s\S]*\}/);
-            if (!match) return null;
-            let candidate = match[0];
-            try {
-                return JSON.parse(candidate);
-            } catch (e) {
-                try {
-                    candidate = candidate.replace(/,\s*([}\]])/g, '$1');
-                    return JSON.parse(candidate);
-                } catch (e2) {
+
+            const tryParse = (str) => {
+                try { return JSON.parse(str); } catch (e) {
+                    try { return JSON.parse(str.replace(/,\s*([}\]])/g, '$1')); } catch (e2) { return null; }
+                }
+            };
+
+            const unwrapResult = (val) => {
+                if (!val) return null;
+                if (expectArray) {
+                    if (Array.isArray(val)) return val;
+                    if (typeof val === 'object') {
+                        const arrField = val.posts || val.data || val.items || val.list || val.topics || val.comments;
+                        if (Array.isArray(arrField)) return arrField;
+                    }
                     return null;
                 }
+                return (typeof val === 'object' && !Array.isArray(val)) ? val : null;
+            };
+
+            // 1. 优先直接整体解析（兼容模型返回 {"posts":[...]} 包装对象）
+            const direct = unwrapResult(tryParse(cleaned));
+            if (direct) return direct;
+
+            // 2. 退回子串提取
+            const primaryMatch = expectArray ? cleaned.match(/\[[\s\S]*\]/) : cleaned.match(/\{[\s\S]*\}/);
+            if (primaryMatch) {
+                const parsed = unwrapResult(tryParse(primaryMatch[0]));
+                if (parsed) return parsed;
             }
+            if (expectArray) {
+                const objMatch = cleaned.match(/\{[\s\S]*\}/);
+                if (objMatch) {
+                    const parsedObj = unwrapResult(tryParse(objMatch[0]));
+                    if (parsedObj) return parsedObj;
+                }
+            }
+            return null;
         }
 
         function refreshAllActiveQingtanViews() {
@@ -46856,11 +46907,24 @@ ${lengthRule}
             else generateQingtanPosts({ mode: 'rec' });
         };
 
+        function abortActiveTopicGeneration() {
+            if (qt.topicAbortCtrl) {
+                try { qt.topicAbortCtrl.abort(); } catch (e) {}
+                qt.topicAbortCtrl = null;
+            }
+            qt.activeTopicGenId = null;
+            const tBtn = document.getElementById('qt-topic-gen-btn');
+            if (tBtn) {
+                tBtn.disabled = false;
+                tBtn.innerText = '✦ 生成讨论';
+            }
+        }
+
         function setQingtanLoading(loading, tipText = '') {
             qt.busy = loading;
             const hintEl = document.getElementById('qt-home-status-hint');
             [
-                'qt-top-gen-btn', 'qt-topic-gen-btn', 'qt-btn-gen-comments',
+                'qt-top-gen-btn', 'qt-btn-gen-comments',
                 'qt-dm-inbox-gen-btn', 'qt-up-gen-post-btn', 'qt-up-ai-profile-btn'
             ].forEach(id => {
                 const b = document.getElementById(id);
@@ -46926,12 +46990,29 @@ ${lengthRule}
             const allowCharInThisBatch = isPublicFeed && joinedIds.length > 0 && (Math.random() * 100 < charPostChance);
             const joinedCharNameList = joinedIds.map(cid => getAuthorProfileRecord(cid).name).filter(Boolean);
 
-            const loadingLabel = mode === 'topic'
-                ? `正在围绕「${topicObj?.title}」生成 ${count} 条讨论帖...`
+            const isTopicMode = mode === 'topic' && Boolean(topicObj);
+            let localTopicCtrl = null;
+
+            const loadingLabel = isTopicMode
+                ? `正在围绕「${topicObj.title}」生成 ${count} 条讨论帖...`
                 : (mode === 'single_author'
                     ? `正在为 TA 生成 ${count} 条新动态...`
                     : (mode === 'follow' ? `正在生成已关注对象的 ${count} 条最新动态...` : `正在刷新 ${count} 条推荐帖子...`));
-            setQingtanLoading(true, loadingLabel);
+
+            if (isTopicMode) {
+                abortActiveTopicGeneration();
+                localTopicCtrl = new AbortController();
+                qt.topicAbortCtrl = localTopicCtrl;
+                qt.activeTopicGenId = topicObj.id;
+                const tBtn = document.getElementById('qt-topic-gen-btn');
+                if (tBtn) {
+                    tBtn.disabled = false;
+                    tBtn.innerText = '✕ 取消生成';
+                }
+                renderQingtanTopicPosts();
+            } else {
+                setQingtanLoading(true, loadingLabel);
+            }
 
             const includeCharsInPrompt = mode === 'follow' || allowCharInThisBatch;
             const ctx = buildForumWorldAndCharsPrompt(includeCharsInPrompt);
@@ -47010,7 +47091,14 @@ ${focusPrompt}
 ]`;
 
             try {
-                const raw = await callQingtanLlm(sys, user, Math.max(2048, count * 320));
+                const raw = await callQingtanLlm(
+                    sys,
+                    user,
+                    Math.max(2048, count * 320),
+                    [],
+                    localTopicCtrl ? localTopicCtrl.signal : null
+                );
+                if (localTopicCtrl && localTopicCtrl.signal.aborted) return;
                 const arr = safeParseJson(raw, true);
                 if (!arr || arr.length === 0) throw new Error('帖子格式解析受阻，请重试');
 
@@ -47108,20 +47196,35 @@ ${focusPrompt}
                     };
                 }).filter(p => p.content);
 
+                if (localTopicCtrl && localTopicCtrl.signal.aborted) return;
                 qt.data.posts = [...created, ...qt.data.posts];
                 await saveQingtanData();
                 refreshAllActiveQingtanViews();
             } catch (err) {
+                if (err && (err.name === 'AbortError' || err.message === 'ABORTED')) return;
                 alert(`生成帖子受阻：${err.message}`);
             } finally {
-                setQingtanLoading(false);
-                refreshAllActiveQingtanViews();
+                if (isTopicMode) {
+                    if (qt.topicAbortCtrl === localTopicCtrl) {
+                        abortActiveTopicGeneration();
+                    }
+                    if (qt.activeTopicObj && document.getElementById('qt-topic-view')?.classList.contains('active')) {
+                        renderQingtanTopicPosts();
+                    }
+                } else {
+                    setQingtanLoading(false);
+                    refreshAllActiveQingtanViews();
+                }
             }
         }
 
         // ================= 6. 热搜话题广场 =================
         window.openQingtanTopicView = function(topicObj) {
             if (!topicObj) return;
+            // 若切换了另一条热搜，立即中止上一条尚未完成的请求，绝不死锁
+            if (qt.activeTopicGenId && qt.activeTopicGenId !== topicObj.id) {
+                abortActiveTopicGeneration();
+            }
             qt.activeTopicObj = topicObj;
             document.getElementById('qt-topic-header-title').innerText = `# ${topicObj.title}`;
             document.getElementById('qt-topic-banner-title').innerText = `#${topicObj.title}#`;
@@ -47129,13 +47232,15 @@ ${focusPrompt}
             bringViewToFront('qt-topic-view');
 
             const existing = getPostsForTopic(topicObj);
-            renderQingtanTopicPosts();
             if (existing.length === 0 && (appApiConfig?.llm?.apiKey || '').trim()) {
                 generatePostsForActiveTopic();
+            } else {
+                renderQingtanTopicPosts();
             }
         };
 
         window.closeQingtanTopicView = function() {
+            abortActiveTopicGeneration();
             document.getElementById('qt-topic-view')?.classList.remove('active');
             qt.activeTopicObj = null;
         };
@@ -47156,16 +47261,28 @@ ${focusPrompt}
             const host = document.getElementById('qt-topic-posts-host');
             if (!host || !qt.activeTopicObj) return;
             const list = getPostsForTopic(qt.activeTopicObj);
+            const isThisTopicLoading = qt.activeTopicGenId === qt.activeTopicObj.id;
             host.innerHTML = '';
             if (list.length === 0) {
-                host.innerHTML = `<div style="text-align:center; padding:42px 14px; font-family:var(--font-typewriter); font-size:8.5px; color:#8c8880;">${qt.busy ? '正在汇集该热搜话题下的实时帖文...' : '暂无讨论帖，点击右上角「✦ 生成讨论」'}</div>`;
+                host.innerHTML = `<div style="text-align:center; padding:42px 14px; font-family:var(--font-typewriter); font-size:8.5px; color:#8c8880; line-height:1.8;">${isThisTopicLoading ? '正在汇集该热搜话题下的实时帖文...<br>轻触右上角「✕ 取消生成」可随时中止' : '暂无讨论帖，点击右上角「✦ 生成讨论」'}</div>`;
                 return;
+            }
+            if (isThisTopicLoading) {
+                const tip = document.createElement('div');
+                tip.style.cssText = 'text-align:center; padding:8px 10px; font-family:var(--font-typewriter); font-size:7.5px; color:#8c8880;';
+                tip.innerText = '正在刷新本话题最新讨论帖，稍候自动替换...';
+                host.appendChild(tip);
             }
             list.forEach(p => host.appendChild(buildPostCardElement(p, p.authorId === 'self')));
         }
 
         window.generatePostsForActiveTopic = function() {
-            if (!qt.activeTopicObj || qt.busy) return;
+            if (!qt.activeTopicObj) return;
+            if (qt.activeTopicGenId === qt.activeTopicObj.id) {
+                abortActiveTopicGeneration();
+                renderQingtanTopicPosts();
+                return;
+            }
             generateQingtanPosts({ mode: 'topic', topicObj: qt.activeTopicObj });
         };
 
