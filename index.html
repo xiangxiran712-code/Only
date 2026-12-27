@@ -45702,6 +45702,63 @@ ${lengthRule}
             return `${d.getMonth() + 1}/${d.getDate()}`;
         }
 
+        function formatQtCount(num) {
+            const n = Math.max(0, Math.floor(Number(num) || 0));
+            if (n >= 100000000) return `${(n / 100000000).toFixed(1).replace(/\.0$/, '')}亿`;
+            if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, '')}W`;
+            return String(n);
+        }
+
+        // 按粉丝量级推算真实合理的帖子点赞数（避免百万粉丝却只有几十赞的割裂感）
+        function calcRealisticPostLikes(followers, aiSuggested = 0) {
+            const f = Math.max(0, Number(followers) || 0);
+            let base = 0;
+            if (f < 500) {
+                base = Math.round(f * (0.06 + Math.random() * 0.16) + 6 + Math.random() * 28);
+            } else if (f < 5000) {
+                base = Math.round(f * (0.05 + Math.random() * 0.10));
+            } else if (f < 50000) {
+                base = Math.round(f * (0.035 + Math.random() * 0.075));
+            } else if (f < 500000) {
+                base = Math.round(f * (0.025 + Math.random() * 0.055));
+            } else if (f < 5000000) {
+                base = Math.round(f * (0.018 + Math.random() * 0.042));
+            } else {
+                base = Math.round(f * (0.012 + Math.random() * 0.033));
+            }
+            // 叠加小幅自然尾数与冷热门波动
+            const jitter = Math.floor(Math.random() * 9);
+            const natural = Math.max(1, base + jitter);
+            const aiVal = parseInt(aiSuggested, 10) || 0;
+            if (aiVal >= natural * 0.45 && aiVal <= natural * 2.4) {
+                return aiVal;
+            }
+            return natural;
+        }
+
+        // 生成评论时按作者粉丝量自然涨赞（首波达到匹配量级，后续按温和比例递增）
+        function calcCommentLikeGain(post, newCmtCount = 3) {
+            const authorFollowers = post.authorId === 'self'
+                ? (Number(qt.data.profile.followers) || 0)
+                : (getAuthorProfileRecord(post.authorId, { name: post.authorName, isChar: post.isChar }).followers || 0);
+            const targetLikes = calcRealisticPostLikes(authorFollowers, 0);
+            const curLikes = Number(post.likes) || 0;
+
+            if (curLikes < targetLikes * 0.5) {
+                return Math.max(newCmtCount, Math.round(targetLikes * (0.55 + Math.random() * 0.45)));
+            }
+            return Math.max(newCmtCount, Math.round(targetLikes * (0.05 + Math.random() * 0.10)));
+        }
+
+        // 评论自身的点赞数同步随帖子热度浮动
+        function calcRealisticCommentLikes(postLikes) {
+            const p = Math.max(0, Number(postLikes) || 0);
+            if (p < 300) return Math.floor(Math.random() * 14);
+            const isHotCmt = Math.random() < 0.28;
+            const ratio = isHotCmt ? (0.012 + Math.random() * 0.035) : (0.0015 + Math.random() * 0.008);
+            return Math.max(1, Math.round(p * ratio) + Math.floor(Math.random() * 7));
+        }
+
         function getCharNameById(cid) {
             const c = (characterList || []).find(x => x.id === cid);
             if (!c) return '神秘访客';
@@ -46653,11 +46710,11 @@ ${lengthRule}
                 <div class="qt-post-foot" onclick="event.stopPropagation()">
                     <button type="button" class="qt-foot-btn ${post.liked ? 'active' : ''}" onclick="toggleLikeQingtanPost('${safeId}', event)">
                         <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                        <span>${post.likes || 0}</span>
+                        <span>${formatQtCount(post.likes || 0)}</span>
                     </button>
                     <button type="button" class="qt-foot-btn" onclick="openQingtanPostDetail('${safeId}')">
                         <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                        <span>${totalCommentCount}</span>
+                        <span>${formatQtCount(totalCommentCount)}</span>
                     </button>
                     <button type="button" class="qt-foot-btn ${isBookmarked ? 'bookmarked' : ''}" onclick="toggleBookmarkQingtanPost('${safeId}', event)">
                         <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
@@ -47020,12 +47077,17 @@ ${focusPrompt}
                     const catVal = mode === 'rec' && qt.recCategory !== '全部' && !qt.activeFavTag
                         ? qt.recCategory
                         : (REC_CATEGORIES.includes(item.category) && item.category !== '全部' ? item.category : '日常');
+                    const authorRecFinal = getAuthorProfileRecord(authorId, { name: authorName, isChar: isCharPost });
+                    const hasKnownFollowers = isCharPost || Boolean(qt.data.authorProfiles[authorId]) || mode === 'single_author' || mode === 'follow';
+                    const finalLikes = hasKnownFollowers
+                        ? calcRealisticPostLikes(authorRecFinal.followers, parseInt(item.likes, 10) || 0)
+                        : Math.max(1, parseInt(item.likes, 10) || Math.floor(12 + Math.random() * 180));
 
                     return {
                         id: `qt_p_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
                         authorId,
                         authorName,
-                        authorHandle: getAuthorProfileRecord(authorId, { name: authorName, isChar: isCharPost }).handle,
+                        authorHandle: authorRecFinal.handle,
                         authorAvatar,
                         isChar: isCharPost,
                         category: catVal,
@@ -47039,7 +47101,7 @@ ${focusPrompt}
                             : (mode === 'rec' ? getCurrentRecFeedSlot() : (mode === 'follow' ? 'follow' : 'profile')),
                         hiddenFromRec: mode === 'topic' || mode === 'single_author' || mode === 'follow',
                         hiddenFromTopic: false,
-                        likes: Math.max(1, parseInt(item.likes, 10) || Math.floor(12 + Math.random() * 180)),
+                        likes: finalLikes,
                         liked: false,
                         comments: [],
                         createdAt: now - idx * 90000
@@ -47240,9 +47302,9 @@ ${focusPrompt}
             document.getElementById('qt-up-name').innerHTML = `${escQt(rec.name)}${friendTagHtml}`;
             document.getElementById('qt-up-handle').innerText = rec.handle;
             document.getElementById('qt-up-bio').innerText = rec.bio || '暂未填写签名。';
-            document.getElementById('qt-up-stat-following').innerText = rec.following;
-            document.getElementById('qt-up-stat-followers').innerText = rec.followers;
-            document.getElementById('qt-up-stat-posts').innerText = posts.length;
+            document.getElementById('qt-up-stat-following').innerText = formatQtCount(rec.following);
+            document.getElementById('qt-up-stat-followers').innerText = formatQtCount(rec.followers);
+            document.getElementById('qt-up-stat-posts').innerText = formatQtCount(posts.length);
 
             const hintEl = document.getElementById('qt-up-posts-hint');
             const genBtn = document.getElementById('qt-up-gen-post-btn');
@@ -47459,7 +47521,7 @@ ${charPrevPosts ? `\n【你之前在清谈发过的帖子（请保持连续性�
                         topicId: null,
                         hiddenFromRec: true,
                         hiddenFromTopic: false,
-                        likes: Math.max(1, parseInt(item.likes, 10) || Math.floor(20 + Math.random() * 240)),
+                        likes: calcRealisticPostLikes(rec.followers, parseInt(item.likes, 10) || 0),
                         liked: false,
                         comments: [],
                         createdAt: now - idx * 45000
@@ -47708,7 +47770,7 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
 
             const comments = Array.isArray(post.comments) ? post.comments : [];
             const totalCnt = comments.reduce((acc, c) => acc + 1 + (Array.isArray(c.replies) ? c.replies.length : 0), 0);
-            if (cntEl) cntEl.innerText = `评论 (${totalCnt})`;
+            if (cntEl) cntEl.innerText = `评论 (${formatQtCount(totalCnt)})`;
 
             cmtHost.innerHTML = '';
             if (comments.length === 0) {
@@ -47772,7 +47834,7 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
                         <div class="qt-comment-ops">
                             <button type="button" class="qt-cmt-op-btn" onclick="setQingtanReplyTarget('${safeCid}', '${safeNameAttr}')">回复</button>
                             <button type="button" class="qt-cmt-op-btn" id="qt-subgen-${safeCid}" onclick="generateRepliesForComment('${safeCid}')">✦ 续评</button>
-                            <button type="button" class="qt-cmt-op-btn ${c.liked ? 'liked' : ''}" onclick="toggleLikeQingtanComment('${safeCid}')">赞${c.likes ? ' ' + c.likes : ''}</button>
+                            <button type="button" class="qt-cmt-op-btn ${c.liked ? 'liked' : ''}" onclick="toggleLikeQingtanComment('${safeCid}')">赞${c.likes ? ' ' + formatQtCount(c.likes) : ''}</button>
                             <button type="button" class="qt-cmt-op-btn danger" onclick="deleteQingtanComment('${safeCid}')">删</button>
                         </div>
                         ${repliesHtml}
@@ -48100,6 +48162,8 @@ ${existingDesc ? `【已有评论列表】：\n${existingDesc}` : ''}
                 const now = Date.now();
                 const batchCreatedTopRefs = [];
                 let charCommentCountInBatch = 0;
+                const postLikeGain = calcCommentLikeGain(post, arr.length);
+                const nextPostLikes = (Number(post.likes) || 0) + postLikeGain;
 
                 arr.forEach((item, idx) => {
                     if (!item || !item.text) { batchCreatedTopRefs.push(null); return; }
@@ -48164,7 +48228,7 @@ ${existingDesc ? `【已有评论列表】：\n${existingDesc}` : ''}
                             authorName,
                             isChar: Boolean(matchedChar),
                             text: String(item.text).trim(),
-                            likes: Math.floor(Math.random() * 14),
+                            likes: calcRealisticCommentLikes(nextPostLikes),
                             liked: false,
                             createdAt: now + idx * 1000,
                             replies: []
@@ -48174,12 +48238,8 @@ ${existingDesc ? `【已有评论列表】：\n${existingDesc}` : ''}
                     }
                 });
 
-                // 生成评论时同步为帖子本体自然增长点赞数（参考本批评论量与粉丝基数）
-                const cmtLikeGain = Math.max(arr.length, Math.floor(arr.length * (1.8 + Math.random() * 2.4)));
-                const fanBonus = post.authorId === 'self'
-                    ? Math.floor(Math.min(120, (Number(qt.data.profile.followers) || 0) * (0.02 + Math.random() * 0.05)))
-                    : Math.floor(Math.random() * 12);
-                post.likes = (Number(post.likes) || 0) + cmtLikeGain + fanBonus;
+                // 生成评论时按作者粉丝量自然涨赞（大V破万/十万，小号几十赞）
+                post.likes = nextPostLikes;
 
                 await saveQingtanData();
                 renderQingtanPostDetail();
@@ -48876,10 +48936,10 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             const followingCnt = (qt.data.followedAuthorIds || []).length;
             const bmPosts = (qt.data.bookmarkedPostIds || []).filter(id => qt.data.posts.some(p => p.id === id));
 
-            document.getElementById('qt-stat-following').innerText = followingCnt;
-            document.getElementById('qt-stat-followers').innerText = Number.isFinite(Number(prof.followers)) ? prof.followers : 128;
-            document.getElementById('qt-stat-posts').innerText = myPosts.length;
-            document.getElementById('qt-stat-bookmarks').innerText = bmPosts.length;
+            document.getElementById('qt-stat-following').innerText = formatQtCount(followingCnt);
+            document.getElementById('qt-stat-followers').innerText = formatQtCount(Number.isFinite(Number(prof.followers)) ? prof.followers : 128);
+            document.getElementById('qt-stat-posts').innerText = formatQtCount(myPosts.length);
+            document.getElementById('qt-stat-bookmarks').innerText = formatQtCount(bmPosts.length);
 
             renderQingtanProfilePostsList();
         }
@@ -49242,7 +49302,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             if (Array.isArray(snapshot.tags) && snapshot.tags.length > 0) {
                 lines.push(`话题：${snapshot.tags.map(t => '#' + t).join(' ')}`);
             }
-            lines.push(`【帖子评论区（共 ${totalCmts} 条）】：`);
+            lines.push(`【帖子评论区（共 ${formatQtCount(totalCmts)} 条）】：`);
             if (cmtLines.length > 0) lines.push(cmtLines.join('\n'));
             else lines.push('（暂无评论）');
             return lines.join('\n');
@@ -49302,7 +49362,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                     ${s.content ? `<div class="qt-chat-share-excerpt">${escQt(s.content)}</div>` : ''}
                     ${thumbHtml}
                     <div class="qt-chat-share-foot">
-                        <span>♥ ${s.likes || 0} · 评 ${totalCmts}</span>
+                        <span>♥ ${formatQtCount(s.likes || 0)} · 评 ${formatQtCount(totalCmts)}</span>
                         <span>展阅全帖 ↗</span>
                     </div>
                 </div>
@@ -49528,7 +49588,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 <div class="qt-compose-card" style="gap:7px;">
                     <div style="display:flex; justify-content:space-between; font-family:var(--font-typewriter); font-size:7.5px; color:#8c8880;">
                         <span>${escQt(s.authorName)} ${escQt(s.authorHandle || '')}</span>
-                        <span>${escQt(s.category || '清谈')} · ♥ ${s.likes || 0}</span>
+                        <span>${escQt(s.category || '清谈')} · ♥ ${formatQtCount(s.likes || 0)}</span>
                     </div>
                     ${s.title ? `<div class="qt-post-title">${escQt(s.title)}</div>` : ''}
                     <div class="qt-post-body">${escQt(s.content || '')}</div>
@@ -49537,7 +49597,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 </div>
                 <div class="qt-compose-card" style="gap:4px;">
                     <div style="font-family:var(--font-sans); font-size:9.5px; font-weight:700; padding-bottom:6px; border-bottom:0.8px dashed rgba(24,24,24,0.08);">
-                        评论区（共 ${totalCmts} 条）
+                        评论区（共 ${formatQtCount(totalCmts)} 条）
                     </div>
                     ${cmtsHtml}
                 </div>
