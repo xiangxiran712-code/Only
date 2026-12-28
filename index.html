@@ -15438,6 +15438,19 @@
         #global-msg-toast {
             top: calc(14px + env(safe-area-inset-top, 0px));
         }
+
+        /* 单聊 & 群聊：正在输入时的「回复键」切换为极简停止态（再点即取消） */
+        #view-chat-chamber .chat-btn-reply.is-abortable,
+        #view-group-chamber .chat-btn-reply.is-abortable {
+            background: rgba(181, 74, 63, 0.88) !important;
+            border-color: rgba(255, 255, 255, 0.42) !important;
+            color: #ffffff !important;
+        }
+        #view-chat-chamber .chat-btn-reply.is-abortable:hover,
+        #view-group-chamber .chat-btn-reply.is-abortable:hover {
+            background: rgba(165, 60, 49, 0.96) !important;
+            transform: scale(1.06) !important;
+        }
     </style>
 </head>
 <body>
@@ -18165,9 +18178,12 @@
 
             <!-- 1. 存储占用总览卡 -->
             <div class="backdrop-setting-card">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                     <span class="setting-section-title">STORAGE FOOTPRINT / 应用存储占用</span>
-                    <button type="button" class="btn-sub-action" style="padding:2px 8px; font-size:7px;" onclick="refreshRepositoryStorageStats()">刷新测算</button>
+                    <div style="display:flex; gap:5px; flex-shrink:0;">
+                        <button type="button" class="btn-sub-action" style="padding:2px 8px; font-size:7px;" onclick="scanAndCleanZombieStorage()">清理僵尸缓存</button>
+                        <button type="button" class="btn-sub-action" style="padding:2px 8px; font-size:7px;" onclick="refreshRepositoryStorageStats()">刷新测算</button>
+                    </div>
                 </div>
 
                 <div class="repo-hero-metric">
@@ -20930,6 +20946,17 @@
                 return this._initPromise;
             },
 
+            _lastQuotaWarnTs: 0,
+            _notifyWriteFailure(err) {
+                const now = Date.now();
+                if (now - this._lastQuotaWarnTs < 15000) return;
+                this._lastQuotaWarnTs = now;
+                const isQuota = err && (err.name === 'QuotaExceededError' || /quota|space|storage/i.test(String(err.message || '')));
+                alert(isQuota
+                    ? '「存储空间不足」\n设备本地空间已满，刚才的内容未能写入！请清理手机空间或前往「个人中心 → 溯影」清理僵尸缓存并导出备份。'
+                    : '「本地数据库写入受阻」\n数据暂未落盘，建议立即前往「个人中心 → 溯影」导出备份以防丢失。');
+            },
+
             async save(key, dataUrl) {
                 if (!this.instance) await this.init();
                 if (!this.instance) return false;
@@ -20938,9 +20965,10 @@
                         const tx = this.instance.transaction(this.storeName, 'readwrite');
                         tx.objectStore(this.storeName).put(dataUrl, key);
                         tx.oncomplete = () => resolve(true);
-                        tx.onerror = () => resolve(false);
-                        tx.onabort = () => resolve(false);
+                        tx.onerror = () => { this._notifyWriteFailure(tx.error); resolve(false); };
+                        tx.onabort = () => { this._notifyWriteFailure(tx.error); resolve(false); };
                     } catch (err) {
+                        this._notifyWriteFailure(err);
                         resolve(false);
                     }
                 });
@@ -22425,9 +22453,10 @@
         let characterList = [];
         try {
             const saved = localStorage.getItem('dossier_characters');
-            characterList = saved ? JSON.parse(saved) : DEFAULT_CHARACTERS;
+            const vaultReady = localStorage.getItem('dossier_vault_initialized') === '1';
+            characterList = saved ? JSON.parse(saved) : (vaultReady ? [] : DEFAULT_CHARACTERS);
         } catch (e) {
-            characterList = DEFAULT_CHARACTERS;
+            characterList = [];
         }
 
         function restoreSavedActiveCharIndex() {
@@ -23028,8 +23057,20 @@
             chatHistories = {};
         }
 
-        // 记录正在后台生成回复的角色集合，避免同一角色重复并发请求
+        // 记录正在后台生成回复的角色集合与取消控制器（再点回复键可随时中止）
         const activeReplyCharSet = new Set();
+        const activeReplyAbortMap = new Map();
+
+        function syncSingleReplyButtonUI(charId = currentChatCharId) {
+            const btn = document.querySelector('#view-chat-chamber .chat-btn-reply');
+            if (!btn) return;
+            const isBusy = Boolean(charId && activeReplyCharSet.has(charId));
+            btn.classList.toggle('is-abortable', isBusy);
+            btn.title = isBusy ? '点击取消当前回复' : '流思 // 回复';
+            btn.innerHTML = isBusy
+                ? `<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.8" fill="currentColor" stroke="none"/></svg>`
+                : `<svg viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`;
+        }
 
         // 聊天记录独占 15GB IndexedDB 主存：带防覆盖锁，写入成功后自动释放 localStorage 旧副本
         function saveChatToStorage() {
@@ -23244,6 +23285,7 @@
             exitBatchSelectMode();
             clearCurrentQuote();
             syncChatBlockedComposerUI();
+            syncSingleReplyButtonUI(charId);
 
             // 先显现聊天室视口，再渲染消息流，确保 scrollHeight 准确并稳稳滚到最底部
             if (chamber) chamber.classList.add('active');
@@ -24464,20 +24506,21 @@
         // 处理相册图片选择并发送
         async function handleChatPhotoUpload(e) {
             const file = e.target.files[0];
-            if (!file) return;
+            const targetCharId = currentChatCharId;
+            if (!file || !targetCharId) return;
             try {
                 const compressedBase64 = await compressImageToJpeg(file, 1024, 0.82);
-                if (!chatHistories[currentChatCharId]) chatHistories[currentChatCharId] = [];
-                chatHistories[currentChatCharId].push({
+                if (!chatHistories[targetCharId]) chatHistories[targetCharId] = [];
+                chatHistories[targetCharId].push({
                     id: 'img_' + Date.now(),
                     role: 'self',
                     type: 'image',
                     imageUrl: compressedBase64
                 });
 
-                markCharInteraction(currentChatCharId);
+                markCharInteraction(targetCharId);
                 saveChatToStorage();
-                renderChatStream();
+                if (currentChatCharId === targetCharId) renderChatStream();
             } catch (err) {
                 alert('图片读取或处理受阻：' + err.message);
             } finally {
@@ -24733,6 +24776,18 @@
                         const txtPart = last.content.find(p => p.type === 'text');
                         if (txtPart) txtPart.text = `${txtPart.text || ''}\n${val}`;
                         else last.content.push({ type: 'text', text: val });
+                    } else if (Array.isArray(last.content) && Array.isArray(val)) {
+                        const merged = last.content.map(p => ({ ...p }));
+                        val.forEach(part => {
+                            if (part && part.type === 'text') {
+                                const txtPart = merged.find(p => p.type === 'text');
+                                if (txtPart) txtPart.text = `${txtPart.text || ''}\n${part.text || ''}`;
+                                else merged.unshift({ ...part });
+                            } else if (part) {
+                                merged.push({ ...part });
+                            }
+                        });
+                        out[out.length - 1] = { role, content: merged };
                     } else {
                         out.push({ role, content: val });
                     }
@@ -25188,7 +25243,9 @@
             if (!targetCharId) return;
 
             if (activeReplyCharSet.has(targetCharId)) {
-                return; // 该角色正在思考回复中，防止连点重复触发
+                const ctrl = activeReplyAbortMap.get(targetCharId);
+                if (ctrl) ctrl.abort();
+                return;
             }
 
             const target = characterList.find(c => c.id === targetCharId);
@@ -25469,7 +25526,10 @@ ${stickerGuidance}
             // 按 SillyTavern @D 深度与插入顺序编排对话流内世界书
             applyWorldbookDepthInjections(messagesPayload, wbResult.depthInjections);
 
+            const abortCtrl = new AbortController();
             activeReplyCharSet.add(targetCharId);
+            activeReplyAbortMap.set(targetCharId, abortCtrl);
+            if (currentChatCharId === targetCharId) syncSingleReplyButtonUI(targetCharId);
 
             // ================= 插入临时“正在输入”气泡 =================
             const typingMsgId = 'typing_indicator_' + Date.now();
@@ -25534,7 +25594,8 @@ ${stickerGuidance}
                     return fetch(endpoint, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-                        body: JSON.stringify(bodyObj)
+                        body: JSON.stringify(bodyObj),
+                        signal: abortCtrl.signal
                     });
                 };
 
@@ -25606,12 +25667,12 @@ ${stickerGuidance}
                 const finalBursts = enforceTurnReplyPlan(parsedBursts, turnPlan);
 
                 if (finalBursts.length > 0) {
-                    await playBurstMessageStream(finalBursts, targetCharId, { isBlocked: isBlockedNow });
+                    await playBurstMessageStream(finalBursts, targetCharId, { isBlocked: isBlockedNow, abortSignal: abortCtrl.signal });
                 } else {
                     if (currentChatCharId === targetCharId) renderChatStream();
                 }
 
-                if (incomingCallGreeting !== null && allowProactiveCall) {
+                if (!abortCtrl.signal.aborted && incomingCallGreeting !== null && allowProactiveCall) {
                     setTimeout(() => {
                         if (incomingCallKind === 'video') {
                             triggerIncomingVideoCall(targetCharId, incomingCallGreeting);
@@ -25620,14 +25681,17 @@ ${stickerGuidance}
                         }
                     }, 600);
                 }
-            } catch (err) { 
-                // ================= 发生异常，精准抹去该角色气泡以防残留 =================
+            } catch (err) {
+                // ================= 取消或异常，精准抹去该角色的“正在输入”气泡 =================
                 chatHistories[targetCharId] = (chatHistories[targetCharId] || []).filter(m => m.id !== typingMsgId);
                 if (currentChatCharId === targetCharId) renderChatStream();
-                // =====================================================================
-                alert(`API 请求失败 (${target.name}): ${err.message}`); 
+                // =========================================================================
+                if (err && err.name === 'AbortError') return;
+                alert(`API 请求失败 (${target.name}): ${err.message}`);
             } finally {
                 activeReplyCharSet.delete(targetCharId);
+                activeReplyAbortMap.delete(targetCharId);
+                if (currentChatCharId === targetCharId) syncSingleReplyButtonUI(targetCharId);
             }
         }
 
@@ -25643,7 +25707,9 @@ ${stickerGuidance}
                 : Boolean(targetChar?.chatConfig?.isBlocked);
 
             for (let i = 0; i < bursts.length; i++) {
+                if (options.abortSignal && options.abortSignal.aborted) break;
                 await new Promise(r => setTimeout(r, i === 0 ? 350 : 1350));
+                if (options.abortSignal && options.abortSignal.aborted) break;
                 const item = bursts[i];
                 const newMsg = {
                     ...item,
@@ -27203,8 +27269,11 @@ ${stickerGuidance}
 
         // ================= 9. 引擎全局初始化挂载 (全域图文双轨唤醒) =================
         (async function initializeDossierSystem() {
-            // 1. 底层持久化数据库就位，优先唤醒接口配置
+            // 1. 底层持久化数据库就位，向系统申请持久存储豁免（防长期未开被系统清理）
             await DossierDB.init();
+            if (navigator.storage && typeof navigator.storage.persist === 'function') {
+                navigator.storage.persist().catch(() => {});
+            }
             await hydrateApiConfigFromStorage();
 
             // 2. 异步唤醒主页照片、画框寸景、全局壁纸、气泡美化与全应用字体
@@ -27922,7 +27991,7 @@ ${modeRules}
                 let textPayload = '';
                 if (m.type === 'image') textPayload = '[发送了一张图片]';
                 else if (m.type === 'voice') textPayload = `[发送了语音] "${m.text || ''}"`;
-                else if (m.type === 'transfer') textPayload = `[发起了转账] 金额：${m.amount}，备注：${m.note || '无'}`;
+                else if (m.type === 'transfer') textPayload = typeof formatTransferForLlmContext === 'function' ? formatTransferForLlmContext(m) : `[发起了转账] 金额：${m.amount}，备注：${m.note || '无'}`;
                 else if (m.type === 'location') textPayload = `[共享了位置] 地点：${m.locationName}，距离：${m.distance || '未知'}`;
                 else if (m.type === 'sticker') textPayload = `[发送了表情包] 含义：${m.desc || ''}`;
                 else if (m.type === 'call') {
@@ -32258,7 +32327,7 @@ ${fullLyricDigest}
                     if (m.type === 'image') return `${tTag}${who}：${blkTag}[图片]`;
                     if (m.type === 'voice') return `${tTag}${who}：${blkTag}[语音] ${m.text || ''}`;
                     if (m.type === 'sticker') return `${tTag}${who}：${blkTag}[表情:${m.desc || ''}]`;
-                    if (m.type === 'transfer') return `${tTag}${who}：${blkTag}[转账 ${m.amount || ''}${m.note ? ' · ' + m.note : ''}]`;
+                    if (m.type === 'transfer') return `${tTag}${who}：${blkTag}${typeof formatTransferForLlmContext === 'function' ? formatTransferForLlmContext(m) : `[转账 ${m.amount || ''}${m.note ? ' · ' + m.note : ''}]`}`;
                     if (m.type === 'location') return `${tTag}${who}：${blkTag}[定位 ${m.locationName || ''}]`;
                     if (m.type === 'call') return `${tTag}${formatCallRecordForContext(m, selfName, charName)}`;
                     if (m.type === 'forum_post') return `${tTag}${who}：${blkTag}[清谈分享] ${m.postSnapshot?.title || (m.postSnapshot?.content || '').slice(0, 60) || m.text || ''}`;
@@ -33158,6 +33227,8 @@ ${blockedNote}${bridgeRuleBlock}
             }
 
             if (!isRecordingAudio) {
+                const targetCharId = currentChatCharId;
+                if (!targetCharId) return;
                 try {
                     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                     recordedAudioChunks = [];
@@ -33182,8 +33253,8 @@ ${blockedNote}${bridgeRuleBlock}
                         if (statusEl) statusEl.innerText = '识别中...';
                         const asrText = await transcribeAudioWithApi(audioBlob, 'audio.webm');
 
-                        if (!chatHistories[currentChatCharId]) chatHistories[currentChatCharId] = [];
-                        chatHistories[currentChatCharId].push({
+                        if (!chatHistories[targetCharId]) chatHistories[targetCharId] = [];
+                        chatHistories[targetCharId].push({
                             id: msgId,
                             role: 'self',
                             type: 'voice',
@@ -33194,10 +33265,10 @@ ${blockedNote}${bridgeRuleBlock}
                             showAsr: false
                         });
 
-                        markCharInteraction(currentChatCharId);
+                        markCharInteraction(targetCharId);
                         saveChatToStorage();
                         closeVoiceComposerModal();
-                        renderChatStream();
+                        if (currentChatCharId === targetCharId) renderChatStream();
                     };
 
                     mediaRecorderInstance.start();
@@ -33220,7 +33291,8 @@ ${blockedNote}${bridgeRuleBlock}
 
         handleFallbackAudioFile = async function(e) {
             const file = e.target.files[0];
-            if (!file) return;
+            const targetCharId = currentChatCharId;
+            if (!file || !targetCharId) return;
 
             const statusEl = document.getElementById('voice-record-status');
             if (statusEl) statusEl.innerText = '正在识音转写...';
@@ -33243,8 +33315,8 @@ ${blockedNote}${bridgeRuleBlock}
 
             const asrText = await transcribeAudioWithApi(file, file.name || 'audio.m4a');
 
-            if (!chatHistories[currentChatCharId]) chatHistories[currentChatCharId] = [];
-            chatHistories[currentChatCharId].push({
+            if (!chatHistories[targetCharId]) chatHistories[targetCharId] = [];
+            chatHistories[targetCharId].push({
                 id: msgId,
                 role: 'self',
                 type: 'voice',
@@ -33255,11 +33327,11 @@ ${blockedNote}${bridgeRuleBlock}
                 showAsr: false
             });
 
-            markCharInteraction(currentChatCharId);
+            markCharInteraction(targetCharId);
             saveChatToStorage();
             e.target.value = '';
             closeVoiceComposerModal();
-            renderChatStream();
+            if (currentChatCharId === targetCharId) renderChatStream();
         };
 
         playMessageVoice = function(msgId) {
@@ -33599,10 +33671,10 @@ ${blockedNote}${bridgeRuleBlock}
                 const lsArr = Array.isArray(lsData?.[cid]) ? lsData[cid] : null;
                 const memArr = Array.isArray(chatHistories?.[cid]) ? chatHistories[cid] : null;
 
-                if (splitArr && !legArr && !lsArr) {
+                if (splitArr && !legArr && !lsArr && (!memArr || memArr.length === 0)) {
                     merged[cid] = splitArr.filter(m => m && m.type !== 'typing');
                 } else {
-                    // 若存在旧版整包数据或合并备份，按消息 ID 无损合并并排序
+                    // 无损合并分键、旧版整包与启动瞬间新发消息，绝不覆盖丢失
                     merged[cid] = mergeMsgListsById([splitArr, legArr, lsArr, memArr]);
                     needsMigrationSave = true;
                 }
@@ -33788,6 +33860,7 @@ ${blockedNote}${bridgeRuleBlock}
 
             isCharactersHydrated = true;
             window.__dossierCharsReady = true;
+            try { localStorage.setItem('dossier_vault_initialized', '1'); } catch (e) {}
             if (needsMigrate) {
                 await saveCharactersToStorage();
             }
@@ -34088,12 +34161,13 @@ ${blockedNote}${bridgeRuleBlock}
                 lateHydrationRunning = false;
             }
         };
+        // 放宽至 2500ms 后仅在主启动链意外中断时兜底补水合，避免与首屏主流程并发踩踏
         DossierDB.init().then(() => {
             setTimeout(() => {
                 if (!isCharactersHydrated || !isPersonasHydrated || !isStickersHydrated) {
                     syncLateHydration();
                 }
-            }, 300);
+            }, 2500);
         });
         // （同域安全隔离与全量备份还原已统一收口至下方 installDossierQualityAndSafetyPatch 模块）
     })();
@@ -34210,6 +34284,127 @@ ${blockedNote}${bridgeRuleBlock}
         }
         deleteSpecificLocalStorageKey = function() {};
         migrateLocalStorageToIndexedDB = async function() {};
+
+        // 溯影 // 僵尸缓存安全巡检（仅清点确已失去归属的孤立媒体与废弃分键，绝不触碰任何外置插件键）
+        window.scanAndCleanZombieStorage = async function() {
+            if (!DossierDB.instance) await DossierDB.init();
+            if (!DossierDB.instance) return;
+
+            const allKeys = await new Promise((resolve) => {
+                const keys = [];
+                try {
+                    const tx = DossierDB.instance.transaction(DossierDB.storeName, 'readonly');
+                    const req = tx.objectStore(DossierDB.storeName).openCursor();
+                    req.onsuccess = (e) => {
+                        const c = e.target.result;
+                        if (c) {
+                            const val = c.value;
+                            let sz = new Blob([String(c.key || '')]).size;
+                            if (typeof val === 'string') sz += new Blob([val]).size;
+                            else if (val instanceof Blob) sz += val.size;
+                            else if (val != null) { try { sz += new Blob([JSON.stringify(val)]).size; } catch (err) {} }
+                            keys.push({ key: String(c.key), bytes: sz });
+                            c.continue();
+                        } else resolve(keys);
+                    };
+                    req.onerror = () => resolve(keys);
+                } catch (err) { resolve(keys); }
+            });
+
+            // 收集全应用现存有效引用集合
+            const validCharIds = new Set((characterList || []).map(c => c.id));
+            const validPersonaIds = new Set((personaList || []).map(p => p.id));
+            const validStickerIds = new Set((globalStickers || []).map(s => s.id));
+            const validGroupIds = new Set((window.__DossierGroupBridge?.getAllGroups?.() || []).map(g => g.id));
+
+            const validMsgRefs = new Set();
+            const collectFromMsgList = (list) => {
+                (list || []).forEach(m => {
+                    if (!m || !m.id) return;
+                    if (m.type === 'image') { validMsgRefs.add(`chat_img_${m.id}`); validMsgRefs.add(`grp_img_${m.id}`); }
+                    if (m.type === 'sticker') {
+                        if (m.stickerId) validMsgRefs.add(`stk_img_${m.stickerId}`);
+                        validMsgRefs.add(`chat_stk_${m.id}`); validMsgRefs.add(`grp_stk_${m.id}`);
+                    }
+                    if (m.type === 'voice') {
+                        if (m.audioDbKey) validMsgRefs.add(m.audioDbKey);
+                        validMsgRefs.add(`chat_audio_${m.id}`); validMsgRefs.add(`grp_audio_${m.id}`);
+                    }
+                    if (m.type === 'forum_post') validMsgRefs.add(`fshare_img_${m.id}`);
+                    if (m.type === 'chat_forward' && Array.isArray(m.forwardSnapshot?.items)) {
+                        m.forwardSnapshot.items.forEach(it => {
+                            if (it?.imageDbKey) validMsgRefs.add(it.imageDbKey);
+                            if (it?.stickerDbKey) validMsgRefs.add(it.stickerDbKey);
+                            if (it?.stickerId) validMsgRefs.add(`stk_img_${it.stickerId}`);
+                        });
+                    }
+                });
+            };
+
+            Object.values(chatHistories || {}).forEach(collectFromMsgList);
+            validGroupIds.forEach(gid => collectFromMsgList(window.__DossierGroupBridge?.getGroupMessagesById?.(gid) || []));
+
+            const trIndex = parseIfJsonString(await DossierDB.get('dossier_transcript_index'));
+            const validTrIds = new Set((Array.isArray(trIndex) ? trIndex : []).map(x => x?.id).filter(Boolean));
+            const ywLib = parseIfJsonString(await DossierDB.get('dossier_yuewei_library'));
+            const validBookIds = new Set((Array.isArray(ywLib) ? ywLib : []).map(b => b?.id).filter(Boolean));
+            const qtData = parseIfJsonString(await DossierDB.get('dossier_qingtan_forum'));
+            const validQtPostIds = new Set((Array.isArray(qtData?.posts) ? qtData.posts : []).map(p => p?.id).filter(Boolean));
+            const validQtAuthorIds = new Set(Object.keys(qtData?.authorProfiles || {}));
+            const finData = parseIfJsonString(await DossierDB.get('dossier_fin_card_themes'));
+            const validFinImgKeys = new Set();
+            const collectFin = (obj) => {
+                if (obj && typeof obj.imgUrl === 'string' && obj.imgUrl.startsWith('[DB_REF]:')) {
+                    validFinImgKeys.add(obj.imgUrl.replace('[DB_REF]:', ''));
+                }
+            };
+            if (finData && typeof finData === 'object') {
+                collectFin(finData.global);
+                Object.values(finData.perChar || {}).forEach(collectFin);
+                Object.values(finData.perGroup || {}).forEach(collectFin);
+            }
+            const hasSplitIndex = allKeys.some(k => k.key === 'dossier_chat_hist_index');
+
+            // 严格按已知内部前缀筛出真正失去归属的僵尸键
+            const orphans = allKeys.filter(({ key }) => {
+                if (key === 'dossier_chat_histories' && hasSplitIndex) return true;
+                if (key.startsWith('chat_hist_')) return !validCharIds.has(key.slice(10));
+                if (key.startsWith('char_avatar_')) return !validCharIds.has(key.slice(12));
+                if (key.startsWith('char_cover_')) return !validCharIds.has(key.slice(11));
+                if (key.startsWith('char_chatbg_')) return !validCharIds.has(key.slice(12));
+                if (key.startsWith('char_videomedia_')) return !validCharIds.has(key.slice(16));
+                if (key.startsWith('story_bg_')) return !validCharIds.has(key.slice(9));
+                if (key.startsWith('persona_avatar_')) return !validPersonaIds.has(key.slice(15));
+                if (key.startsWith('grp_bg_')) return !validGroupIds.has(key.slice(7));
+                if (key.startsWith('stk_img_')) return !validStickerIds.has(key.slice(8)) && !validMsgRefs.has(key);
+                if (/^(?:chat_img_|chat_stk_|chat_audio_|grp_img_|grp_stk_|grp_audio_|fshare_img_|fwd_img_|fwd_stk_)/.test(key)) {
+                    return !validMsgRefs.has(key);
+                }
+                if (key.startsWith('transcript_body_')) return !validTrIds.has(key.slice(16));
+                if (key.startsWith('yuewei_book_chapters_')) return !validBookIds.has(key.slice(21));
+                if (key.startsWith('qt_post_img_')) return !validQtPostIds.has(key.slice(12));
+                if (key.startsWith('qt_author_cover_')) return !validQtAuthorIds.has(key.slice(16));
+                if (key.startsWith('qt_author_avatar_')) return !validQtAuthorIds.has(key.slice(17));
+                if (key.startsWith('fin_card_img_')) return !validFinImgKeys.has(key);
+                return false;
+            });
+
+            if (orphans.length === 0) {
+                alert('「空间巡检完成」\n当前本地库非常干净，未发现任何僵尸缓存文件。');
+                return;
+            }
+
+            const totalBytes = orphans.reduce((acc, o) => acc + o.bytes, 0);
+            if (!confirm(`「空间巡检报告」\n发现 ${orphans.length} 项已失去归属的废弃僵尸缓存（共占 ${formatStorageBytes(totalBytes)}）。\n\n确认无损清理以释放空间？（绝不影响任何现存角色、聊天记录、尺素存档与外置插件）`)) {
+                return;
+            }
+
+            for (const o of orphans) {
+                await DossierDB.delete(o.key);
+            }
+            await refreshRepositoryStorageStats();
+            alert(`已安全清理 ${orphans.length} 项僵尸缓存，共释放 ${formatStorageBytes(totalBytes)}。`);
+        };
 
         measureLocalStorageUsage = function() {
             let bytes = 0;
@@ -34687,6 +34882,7 @@ ${blockedNote}${bridgeRuleBlock}
                 }
 
                 alert(isOverwrite ? '数据已完整覆盖还原！即将刷新工作台。' : '增量合并已完成（现有数据已妥善保留）！即将刷新工作台。');
+                window.__dossierSuppressSnapshotOnUnload = true;
                 window.location.reload();
             } catch (err) {
                 alert(`导入受阻：${err.message}`);
@@ -35158,6 +35354,7 @@ ${blockedNote}${bridgeRuleBlock}
             await DossierDB.delete(`char_chatbg_${id}`);
             await DossierDB.delete(`char_videomedia_${id}`);
             await DossierDB.delete(`story_bg_${id}`);
+            await DossierDB.delete(`chat_hist_${id}`);
             if (window.__DossierGroupBridge?.removeCharacterFromAllGroups) {
                 await window.__DossierGroupBridge.removeCharacterFromAllGroups(id);
             }
@@ -35232,7 +35429,11 @@ ${blockedNote}${bridgeRuleBlock}
             if (activeCharIndex >= characterList.length) {
                 activeCharIndex = Math.max(0, characterList.length - 1);
             }
-            persistActiveCharSelection();
+            if (characterList.length === 0) {
+                try { localStorage.removeItem('dossier_active_char_id'); } catch (e) {}
+            } else {
+                persistActiveCharSelection();
+            }
             await saveCharactersToStorage();
             await saveChatToStorage();
             closeCharacterEditor();
@@ -36332,6 +36533,18 @@ ${blockedNote}${bridgeRuleBlock}
         let currentGroupId = null;
         let groupVisibleCount = GRP_PAGE_SIZE;
         let activeGroupReplySet = new Set();
+        const activeGroupAbortMap = new Map();
+
+        function syncGroupReplyButtonUI(gid = currentGroupId) {
+            const btn = document.querySelector('#view-group-chamber .chat-btn-reply');
+            if (!btn) return;
+            const isBusy = Boolean(gid && activeGroupReplySet.has(gid));
+            btn.classList.toggle('is-abortable', isBusy);
+            btn.title = isBusy ? '点击取消群聊回应' : '流思 // 群员回应';
+            btn.innerHTML = isBusy
+                ? `<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.8" fill="currentColor" stroke="none"/></svg>`
+                : `<svg viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`;
+        }
 
         // 群内交互态
         let grpQuoteSnippet = null;
@@ -36722,6 +36935,7 @@ ${blockedNote}${bridgeRuleBlock}
             clearGroupQuote();
             closeGroupAddonTray();
             syncGroupSelfRestrictionUI();
+            syncGroupReplyButtonUI(groupId);
 
             document.getElementById('view-group-chamber')?.classList.add('active');
             const dock = document.querySelector('.bottom-line-dock');
@@ -37445,11 +37659,13 @@ ${blockedNote}${bridgeRuleBlock}
 
         window.handleGroupPhotoUpload = async function(e) {
             const file = e.target.files[0];
+            const targetGid = currentGroupId;
             e.target.value = '';
-            if (!file || !currentGroupId) return;
+            if (!file || !targetGid) return;
             try {
                 const b64 = await compressImageToJpeg(file, 1024, 0.82);
-                groupHistories[currentGroupId].push({
+                if (!groupHistories[targetGid]) groupHistories[targetGid] = [];
+                groupHistories[targetGid].push({
                     id: 'gimg_' + Date.now(),
                     role: 'self',
                     senderId: 'self',
@@ -37458,7 +37674,7 @@ ${blockedNote}${bridgeRuleBlock}
                     timestamp: Date.now()
                 });
                 saveGroupsToStorage();
-                renderGroupStream();
+                if (currentGroupId === targetGid) renderGroupStream();
             } catch (err) {
                 alert('图片处理失败：' + err.message);
             }
@@ -37566,6 +37782,8 @@ ${blockedNote}${bridgeRuleBlock}
                 return;
             }
             if (!isGrpRecording) {
+                const targetGid = currentGroupId;
+                if (!targetGid) return;
                 try {
                     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                     grpAudioChunks = [];
@@ -37580,7 +37798,8 @@ ${blockedNote}${bridgeRuleBlock}
                         const dur = Math.max(1, Math.round((Date.now() - grpRecStartTs) / 1000));
                         if (statusEl) statusEl.innerText = '识别中...';
                         const asrText = await transcribeAudioWithApi(blob, 'grp_voice.webm');
-                        groupHistories[currentGroupId].push({
+                        if (!groupHistories[targetGid]) groupHistories[targetGid] = [];
+                        groupHistories[targetGid].push({
                             id: msgId,
                             role: 'self',
                             senderId: 'self',
@@ -37593,7 +37812,7 @@ ${blockedNote}${bridgeRuleBlock}
                         });
                         saveGroupsToStorage();
                         closeGroupVoiceModal();
-                        renderGroupStream();
+                        if (currentGroupId === targetGid) renderGroupStream();
                     };
                     grpMediaRecorder.start();
                     isGrpRecording = true;
@@ -37612,13 +37831,15 @@ ${blockedNote}${bridgeRuleBlock}
 
         window.handleGroupFallbackAudioFile = async function(e) {
             const file = e.target.files[0];
+            const targetGid = currentGroupId;
             e.target.value = '';
-            if (!file || !currentGroupId) return;
+            if (!file || !targetGid) return;
             const msgId = 'gv_' + Date.now();
             const dbKey = `grp_audio_${msgId}`;
             await DossierDB.save(dbKey, file);
             const asrText = await transcribeAudioWithApi(file, file.name || 'grp.m4a');
-            groupHistories[currentGroupId].push({
+            if (!groupHistories[targetGid]) groupHistories[targetGid] = [];
+            groupHistories[targetGid].push({
                 id: msgId,
                 role: 'self',
                 senderId: 'self',
@@ -37631,7 +37852,7 @@ ${blockedNote}${bridgeRuleBlock}
             });
             saveGroupsToStorage();
             closeGroupVoiceModal();
-            renderGroupStream();
+            if (currentGroupId === targetGid) renderGroupStream();
         };
 
         window.toggleGroupVoiceAsr = function(msgId) {
@@ -38647,6 +38868,18 @@ ${blockedNote}${bridgeRuleBlock}
                         const txtPart = last.content.find(p => p.type === 'text');
                         if (txtPart) txtPart.text = `${txtPart.text || ''}\n${val}`;
                         else last.content.push({ type: 'text', text: val });
+                    } else if (Array.isArray(last.content) && Array.isArray(val)) {
+                        const merged = last.content.map(p => ({ ...p }));
+                        val.forEach(part => {
+                            if (part && part.type === 'text') {
+                                const txtPart = merged.find(p => p.type === 'text');
+                                if (txtPart) txtPart.text = `${txtPart.text || ''}\n${part.text || ''}`;
+                                else merged.unshift({ ...part });
+                            } else if (part) {
+                                merged.push({ ...part });
+                            }
+                        });
+                        out[out.length - 1] = { role, content: merged };
                     } else {
                         out.push({ role, content: val });
                     }
@@ -38888,7 +39121,12 @@ ${blockedNote}${bridgeRuleBlock}
 
         window.requestGroupAiResponse = async function() {
             const targetGid = currentGroupId;
-            if (!targetGid || activeGroupReplySet.has(targetGid)) return;
+            if (!targetGid) return;
+            if (activeGroupReplySet.has(targetGid)) {
+                const ctrl = activeGroupAbortMap.get(targetGid);
+                if (ctrl) ctrl.abort();
+                return;
+            }
             const grp = groupList.find(g => g.id === targetGid);
             if (!grp) return;
 
@@ -39289,7 +39527,10 @@ ${voiceRuleLine}${stickerRuleLine}
                 applyWorldbookDepthInjections(messagesPayload, wbResult.depthInjections);
             }
 
+            const abortCtrl = new AbortController();
             activeGroupReplySet.add(targetGid);
+            activeGroupAbortMap.set(targetGid, abortCtrl);
+            if (currentGroupId === targetGid) syncGroupReplyButtonUI(targetGid);
             window.__storyModeInternalReq = (window.__storyModeInternalReq || 0) + 1;
             const typingId = 'gtyping_' + Date.now();
             groupHistories[targetGid].push({
@@ -39331,7 +39572,8 @@ ${voiceRuleLine}${stickerRuleLine}
                 const postReq = (b) => fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-                    body: JSON.stringify(b)
+                    body: JSON.stringify(b),
+                    signal: abortCtrl.signal
                 });
 
                 let resp = await postReq(reqBody);
@@ -39763,7 +40005,9 @@ ${voiceRuleLine}${stickerRuleLine}
                 }
 
                 for (let i = 0; i < parsedEvents.length; i++) {
+                    if (abortCtrl.signal.aborted) break;
                     await new Promise(r => setTimeout(r, i === 0 ? 320 : 1250));
+                    if (abortCtrl.signal.aborted) break;
                     const ev = parsedEvents[i];
 
                     if (ev.type === 'owner_action') {
@@ -39843,6 +40087,7 @@ ${voiceRuleLine}${stickerRuleLine}
 
                 // 若有角色在群聊中途跑去单聊发悄悄话、转账、语音、表情包或定位，全部完整落盘至其单聊界面
                 for (let j = 0; j < dmEvents.length; j++) {
+                    if (abortCtrl.signal.aborted) break;
                     const dm = dmEvents[j];
                     if (!dm || !dm.charId) continue;
                     if (!chatHistories[dm.charId]) chatHistories[dm.charId] = [];
@@ -39897,7 +40142,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 }
 
                 // 若有群成员主动发起语音或视频来电，标记归属当前群聊并响铃呼入
-                if (pendingIncomingCall) {
+                if (!abortCtrl.signal.aborted && pendingIncomingCall) {
                     setTimeout(() => {
                         if (voiceCallState.active || videoCallState.active) return;
                         activeGroupCallOriginId = targetGid;
@@ -39914,10 +40159,13 @@ ${voiceRuleLine}${stickerRuleLine}
             } catch (err) {
                 groupHistories[targetGid] = (groupHistories[targetGid] || []).filter(m => m.id !== typingId);
                 if (currentGroupId === targetGid) renderGroupStream();
+                if (err && err.name === 'AbortError') return;
                 alert(`群聊回话受阻：${err.message}`);
             } finally {
                 window.__storyModeInternalReq = Math.max(0, (window.__storyModeInternalReq || 1) - 1);
                 activeGroupReplySet.delete(targetGid);
+                activeGroupAbortMap.delete(targetGid);
+                if (currentGroupId === targetGid) syncGroupReplyButtonUI(targetGid);
             }
         };
 
@@ -40631,6 +40879,7 @@ ${modeRules}
                 ownKeys.forEach(k => localStorage.removeItem(k));
 
                 alert('全部数据已安全清零，即将重新载入初始工作台。');
+                window.__dossierSuppressSnapshotOnUnload = true;
                 window.location.reload();
             } catch (err) {
                 alert(`清除过程出现异常：${err.message}`);
@@ -43406,6 +43655,8 @@ ${snap.visibleText}
             applyStoryChamberBackground(storyState.activeCharId);
             applyStoryCardThemeToChamber();
             syncStoryGenButtonUI(storyState.activeCharId);
+            const dock = document.querySelector('.bottom-line-dock');
+            if (dock) dock.style.display = 'none';
             document.getElementById('view-story-chamber')?.classList.add('active');
             renderStoryStream();
         };
@@ -43836,7 +44087,7 @@ ${lengthRule}
                 const tTag = ts ? `[${formatCompactBubbleTime(ts)}] ` : '';
                 if (m.type === 'image') return `${tTag}${who}：[图片]`;
                 if (m.type === 'voice') return `${tTag}${who}：[语音] ${m.text || ''}`;
-                if (m.type === 'transfer') return `${tTag}${who}：[转账 ${m.amount || ''} · ${m.note || ''}]`;
+                if (m.type === 'transfer') return `${tTag}${who}：${typeof formatTransferForLlmContext === 'function' ? formatTransferForLlmContext(m) : `[转账 ${m.amount || ''} · ${m.note || ''}]`}`;
                 if (m.type === 'location') return `${tTag}${who}：[定位 ${m.locationName || ''}]`;
                 if (m.type === 'sticker') return `${tTag}${who}：[表情 ${m.desc || ''}]`;
                 if (m.type === 'call') {
@@ -50501,6 +50752,10 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                 qt.data.followedAuthorIds = qt.data.followedAuthorIds.filter(id => id !== charId);
                 changed = true;
             }
+            if (qt.data.authorProfiles && qt.data.authorProfiles[charId]) {
+                await cleanupOrphanedAuthorProfile(charId);
+                changed = true;
+            }
             if (changed) {
                 await saveQingtanData();
                 if (document.getElementById('view-forum')?.classList.contains('active')) {
@@ -55918,6 +56173,7 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
 
         // ================= 4. 草稿防丢留存（重开应用默认回归主页，不再强行跳回单聊） =================
         function saveCurrentSessionSnapshot() {
+            if (window.__dossierSuppressSnapshotOnUnload) return;
             try {
                 const snap = {
                     savedAt: Date.now(),
