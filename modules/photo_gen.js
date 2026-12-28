@@ -1331,7 +1331,8 @@
         const promptBox = document.getElementById('pg-vw-prompt-box');
         if (promptBox) {
             promptBox.style.display = 'none';
-            promptBox.innerText = `FINAL PROMPT:\n${msg.photoFinalPrompt || msg.photoPrompt || '（纯文字描述）'}`;
+            const dbg = msg.photoDebugMeta ? `${msg.photoDebugMeta}\n----------------\n` : '';
+            promptBox.innerText = `${dbg}FINAL PROMPT:\n${msg.photoFinalPrompt || msg.photoPrompt || '（纯文字描述）'}`;
         }
 
         const errTip = document.getElementById('pg-vw-error-tip');
@@ -1417,11 +1418,11 @@
             if (allowRef && userVis.refImage) refImages.push({ role: 'user', url: userVis.refImage });
         } else if (mode === 'couple') {
             if (charVis.appearancePrompt && userVis.appearancePrompt) {
-                posParts.push(`two people together, Person 1 (${charVis.appearancePrompt}), Person 2 (${userVis.appearancePrompt})`);
+                posParts.push(`two distinct people together: Person 1 (${charVis.appearancePrompt}), Person 2 (${userVis.appearancePrompt})`);
             } else if (charVis.appearancePrompt) {
-                posParts.push(`two people together, Person 1 (${charVis.appearancePrompt})`);
+                posParts.push(`two distinct people together: Person 1 (${charVis.appearancePrompt})`);
             } else if (userVis.appearancePrompt) {
-                posParts.push(`two people together, Person 2 (${userVis.appearancePrompt})`);
+                posParts.push(`two distinct people together: Person 2 (${userVis.appearancePrompt})`);
             }
             if (allowRef) {
                 if (charVis.refImage) refImages.push({ role: 'character', url: charVis.refImage });
@@ -1438,7 +1439,15 @@
             prompt: posParts.join(', '),
             negativePrompt: negGlobal,
             refImage: refImages[0]?.url || '',
-            refImages
+            refImages,
+            meta: {
+                allowRef,
+                personaName: userVis.personaName || '未绑定面具',
+                hasCharRef: Boolean(charVis.refImage),
+                hasUserRef: Boolean(userVis.refImage),
+                sentCharRef: refImages.some(r => r.role === 'character'),
+                sentUserRef: refImages.some(r => r.role === 'user')
+            }
         };
     }
 
@@ -1471,6 +1480,88 @@
             return rawUrl;
         }
     }
+    async function fetchWithTimeout(url, options, timeoutMs = 120000) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        try {
+            const reqOpts = controller ? { ...options, signal: controller.signal } : options;
+            return await fetch(url, reqOpts);
+        } catch (err) {
+            if (err && err.name === 'AbortError') {
+                throw new Error(`生图请求超时（${Math.round(timeoutMs / 1000)}秒），请检查接口负载或切换模型`);
+            }
+            throw err;
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
+
+    function loadHtmlImageSafe(src, allowCors = false) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            if (allowCors && !String(src).startsWith('data:')) img.crossOrigin = 'anonymous';
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('参考图加载受阻'));
+            img.src = src;
+        });
+    }
+
+    // 发送前对本地 base64 参考图做轻量瘦身（长边≤768px），显著降低双图上传耗时与超时率
+    async function shrinkRefImageForTransport(src, maxSide = 768) {
+        if (!src || !String(src).startsWith('data:image/')) return src;
+        try {
+            const img = await loadHtmlImageSafe(src, false);
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            if (!w || !h) return src;
+            if (Math.max(w, h) <= maxSide && src.length < 180000) return src;
+            const scale = Math.min(1, maxSide / Math.max(w, h));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(w * scale));
+            canvas.height = Math.max(1, Math.round(h * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            return canvas.toDataURL('image/jpeg', 0.84);
+        } catch (e) {
+            return src;
+        }
+    }
+
+    // 单图协议（OpenAI兼容 / SD WebUI）双人合照时，实时把角色图(左)与主人图(右)合成双人参考底图，绝不丢弃主人参考图
+    async function composeDualRefSideBySide(leftSrc, rightSrc) {
+        try {
+            const [imgL, imgR] = await Promise.all([
+                loadHtmlImageSafe(leftSrc, true),
+                loadHtmlImageSafe(rightSrc, true)
+            ]);
+            const cellW = 448;
+            const cellH = 560;
+            const gap = 8;
+            const canvas = document.createElement('canvas');
+            canvas.width = cellW * 2 + gap;
+            canvas.height = cellH;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const drawCover = (img, dx, dy, dw, dh) => {
+                const iw = img.naturalWidth || img.width;
+                const ih = img.naturalHeight || img.height;
+                const scale = Math.max(dw / iw, dh / ih);
+                const sw = dw / scale;
+                const sh = dh / scale;
+                const sx = (iw - sw) / 2;
+                const sy = Math.max(0, (ih - sh) * 0.28); // 偏上构图，优先完整保住头部与五官
+                ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+            };
+
+            drawCover(imgL, 0, 0, cellW, cellH);
+            drawCover(imgR, cellW + gap, 0, cellW, cellH);
+            return canvas.toDataURL('image/jpeg', 0.86);
+        } catch (e) {
+            return '';
+        }
+    }
 
     async function requestImageFromApi({ prompt, negativePrompt, refImage, refImages, photoMode }) {
         const cfg = state.config;
@@ -1480,21 +1571,39 @@
         const model = String(cfg.model || '').trim();
         const aspect = ASPECT_SIZE_MAP[cfg.aspectRatio] || ASPECT_SIZE_MAP['3:4'];
 
-        const refs = (Array.isArray(refImages) && refImages.length > 0)
+        const rawRefs = (Array.isArray(refImages) && refImages.length > 0)
             ? refImages.filter(r => r && r.url)
             : (refImage ? [{ role: 'character', url: refImage }] : []);
-        const primaryRef = refs[0]?.url || '';
+
+        // 发送前对参考图做轻量瘦身（仅作用于本次传输，不损原图），大幅降低上传超时
+        const refs = await Promise.all(rawRefs.map(async (r) => ({
+            role: r.role,
+            url: await shrinkRefImageForTransport(r.url, 768)
+        })));
 
         if (!base) throw new Error('未填写生图 API 地址');
         if (proto !== 'sdwebui' && !key) throw new Error('未填写生图 API 密钥');
 
+        // 单图协议（OpenAI兼容 / SD WebUI）合照时，自动将双人参考图左右拼合，绝不扔掉主人参考图
+        let singleRefForLegacyProto = refs[0]?.url || '';
+        let effectivePrompt = prompt;
+        if (proto !== 'chat_image' && refs.length >= 2) {
+            const charR = refs.find(r => r.role === 'character') || refs[0];
+            const userR = refs.find(r => r.role === 'user') || refs[1];
+            const merged = await composeDualRefSideBySide(charR.url, userR.url);
+            if (merged) {
+                singleRefForLegacyProto = merged;
+                effectivePrompt = `Reference image shows two distinct people side by side: Person 1 is on the LEFT half, Person 2 is on the RIGHT half. Strictly preserve BOTH faces and identities from the left and right halves respectively. ${prompt}`;
+            }
+        }
+
         // ---- 协议 1：SD WebUI (/sdapi/v1/txt2img & img2img) ----
         if (proto === 'sdwebui') {
-            const useImg2Img = Boolean(primaryRef);
+            const useImg2Img = Boolean(singleRefForLegacyProto);
             const cleanBase = base.replace(/\/sdapi\/v1\/(?:txt2img|img2img)$/i, '');
             const endpoint = `${cleanBase}/sdapi/v1/${useImg2Img ? 'img2img' : 'txt2img'}`;
             const body = {
-                prompt,
+                prompt: effectivePrompt,
                 negative_prompt: negativePrompt || '',
                 width: aspect.w,
                 height: aspect.h,
@@ -1502,13 +1611,13 @@
                 cfg_scale: 7
             };
             if (useImg2Img) {
-                body.init_images = [primaryRef];
+                body.init_images = [singleRefForLegacyProto];
                 body.denoising_strength = Number(cfg.refStrength) || 0.62;
             }
             const headers = { 'Content-Type': 'application/json' };
             if (key) headers['Authorization'] = `Bearer ${key}`;
 
-            const resp = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(body) });
+            const resp = await fetchWithTimeout(endpoint, { method: 'POST', headers, body: JSON.stringify(body) }, 120000);
             if (!resp.ok) throw new Error(`SD WebUI HTTP ${resp.status}`);
             const data = await resp.json();
             const b64 = Array.isArray(data?.images) ? data.images[0] : '';
@@ -1516,31 +1625,65 @@
             return b64.startsWith('data:') ? b64 : `data:image/png;base64,${b64}`;
         }
 
-        // ---- 协议 2：Chat 多模态生图 (/chat/completions · 原生支持单人/双人参考图锁定) ----
+        // ---- 协议 2：Chat 多模态生图 (/chat/completions · 图文交错逐人锚定，双人锁脸最强) ----
         if (proto === 'chat_image') {
             const endpoint = /\/chat\/completions$/i.test(base) ? base : `${base}/chat/completions`;
             const negClause = negativePrompt ? `\nAvoid: ${negativePrompt}` : '';
 
-            let textInstruction = '';
+            let userContent;
             if (refs.length >= 2) {
-                textInstruction = `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio) featuring BOTH people from the two reference images together. Image 1 is Person 1, and Image 2 is Person 2. Strictly preserve each person's exact facial features, hair color, eye color, and identity while placing them naturally together in this scene:\n${prompt}${negClause}\nOutput the generated image directly.`;
+                const charRef = refs.find(r => r.role === 'character') || refs[0];
+                const userRef = refs.find(r => r.role === 'user') || refs[1];
+                userContent = [
+                    {
+                        type: 'text',
+                        text: `You will receive TWO separate identity reference photos for two DIFFERENT people who must BOTH appear together in one generated photograph. You MUST inspect and preserve BOTH faces with equal fidelity.`
+                    },
+                    {
+                        type: 'text',
+                        text: `[Reference Photo 1 = Person 1] Strictly keep this exact person's facial structure, eyes, hair color, hairstyle, and likeness as Person 1:`
+                    },
+                    { type: 'image_url', image_url: { url: charRef.url, detail: 'high' } },
+                    {
+                        type: 'text',
+                        text: `[Reference Photo 2 = Person 2] Strictly keep this exact person's facial structure, eyes, hair color, hairstyle, and likeness as Person 2. DO NOT ignore, alter, genericize, or blend Person 2 with Person 1:`
+                    },
+                    { type: 'image_url', image_url: { url: userRef.url, detail: 'high' } },
+                    {
+                        type: 'text',
+                        text: `Now generate a single natural candid photograph (${aspect.ratioCss} aspect ratio) featuring BOTH Person 1 (from Reference Photo 1) and Person 2 (from Reference Photo 2) together in this scene:\n${prompt}${negClause}\nCritical requirement: Person 1 must look unmistakably like Reference Photo 1, and Person 2 must look unmistakably like Reference Photo 2. Output the generated image directly.`
+                    }
+                ];
             } else if (refs.length === 1 && photoMode === 'couple') {
                 const which = refs[0].role === 'user' ? 'Person 2' : 'Person 1';
-                textInstruction = `Generate a single natural candid two-person photograph (${aspect.ratioCss} aspect ratio). Strictly preserve the exact facial features, hair color, eye color, and identity of the person in the reference image as ${which}, and depict them naturally together with the other person described in this scene:\n${prompt}${negClause}\nOutput the generated image directly.`;
+                userContent = [
+                    {
+                        type: 'text',
+                        text: `[Reference Photo = ${which}] Strictly preserve this exact person's facial features, hair, eyes, and identity as ${which}:`
+                    },
+                    { type: 'image_url', image_url: { url: refs[0].url, detail: 'high' } },
+                    {
+                        type: 'text',
+                        text: `Generate a single natural candid two-person photograph (${aspect.ratioCss} aspect ratio) featuring ${which} (from the reference photo above) together with the other person described in this scene:\n${prompt}${negClause}\nOutput the generated image directly.`
+                    }
+                ];
             } else if (refs.length === 1) {
-                textInstruction = `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio). Strictly preserve the exact facial features, hair color, eye color, and identity of the person in the reference image, while placing them naturally in this new scene:\n${prompt}${negClause}\nOutput the generated image directly.`;
+                userContent = [
+                    {
+                        type: 'text',
+                        text: `[Reference Photo] Strictly preserve this exact person's facial structure, eyes, hair color, hairstyle, and identity:`
+                    },
+                    { type: 'image_url', image_url: { url: refs[0].url, detail: 'high' } },
+                    {
+                        type: 'text',
+                        text: `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio) of the exact person from the reference photo above in this new scene:\n${prompt}${negClause}\nOutput the generated image directly.`
+                    }
+                ];
             } else {
-                textInstruction = `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio) matching this description:\n${prompt}${negClause}\nOutput the generated image directly.`;
+                userContent = `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio) matching this description:\n${prompt}${negClause}\nOutput the generated image directly.`;
             }
 
-            const userContent = refs.length > 0
-                ? [
-                    { type: 'text', text: textInstruction },
-                    ...refs.map(r => ({ type: 'image_url', image_url: { url: r.url, detail: 'high' } }))
-                ]
-                : textInstruction;
-
-            const resp = await fetch(endpoint, {
+            const resp = await fetchWithTimeout(endpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1551,19 +1694,19 @@
                     messages: [{ role: 'user', content: userContent }],
                     modalities: ['image', 'text']
                 })
-            });
+            }, 120000);
 
             let finalResp = resp;
             if (resp.status === 400) {
                 // 部分中转站不接受 modalities 字段，自动剥离重试
-                finalResp = await fetch(endpoint, {
+                finalResp = await fetchWithTimeout(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
                     body: JSON.stringify({
                         model: model || 'gemini-2.5-flash-image-preview',
                         messages: [{ role: 'user', content: userContent }]
                     })
-                });
+                }, 120000);
             }
             if (!finalResp.ok) {
                 const errT = await finalResp.text().catch(() => '');
@@ -1573,12 +1716,10 @@
             if (data?.error) throw new Error(data.error.message || '生图接口返回错误');
 
             const msg = data?.choices?.[0]?.message || {};
-            // 1) message.images 数组
             if (Array.isArray(msg.images) && msg.images[0]) {
                 const u = msg.images[0]?.image_url?.url || msg.images[0]?.url || msg.images[0];
                 if (typeof u === 'string' && u) return u;
             }
-            // 2) content 数组含 image_url / inline_data
             if (Array.isArray(msg.content)) {
                 for (const part of msg.content) {
                     if (part?.image_url?.url) return part.image_url.url;
@@ -1587,7 +1728,6 @@
                     }
                 }
             }
-            // 3) Markdown 图片或直链
             const txt = typeof msg.content === 'string' ? msg.content : '';
             const mdMatch = txt.match(/!\[[^\]]*\]\((data:image\/[^)\s]+|https?:\/\/[^)\s]+)\)/i);
             if (mdMatch && mdMatch[1]) return mdMatch[1];
@@ -1606,24 +1746,23 @@
 
         const payload = {
             model: model || 'Kwai-Kolors/Kolors',
-            prompt,
+            prompt: effectivePrompt,
             n: 1,
             size: aspect.size
         };
         if (negativePrompt) payload.negative_prompt = negativePrompt;
-        if (primaryRef) payload.image = primaryRef; // 硅基流动等支持图生图参考参数
+        if (singleRefForLegacyProto) payload.image = singleRefForLegacyProto;
 
-        const postOpenAI = (b) => fetch(endpoint, {
+        const postOpenAI = (b) => fetchWithTimeout(endpoint, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${key}`
             },
             body: JSON.stringify(b)
-        });
+        }, 120000);
 
         let resp = await postOpenAI(payload);
-        // 若严格端点（如官方 DALL-E / 部分中转）拒收 image 或 negative_prompt，逐级精简重试
         if (resp.status === 400 && (payload.image || payload.negative_prompt)) {
             const slim = { model: payload.model, prompt: payload.prompt, n: 1, size: payload.size };
             if (negativePrompt) slim.negative_prompt = negativePrompt;
@@ -1655,7 +1794,7 @@
         throw new Error('未能解析返回的图片地址');
     }
 
-    async function developPhotoMessageInBackground(photoId, charId) {
+    async function developPhotoMessageInBackground(photoId, charId, isAuto = false) {
         if (!photoId || state.generatingIds.has(photoId)) return;
         autoTriggeredIds.add(photoId);
 
@@ -1694,14 +1833,27 @@
             const composed = composePromptsForPhoto(realCharId, msg.photoMode, msg.photoPrompt, msg.photoDesc);
             msg.photoFinalPrompt = composed.prompt;
 
-            // 65 秒超时保护，防止接口挂起导致无限转圈
-            const timeoutPromise = new Promise((_, reject) =>
-                setTimeout(() => reject(new Error('生图请求超时（65秒），请检查生图接口或更换模型')), 65000)
-            );
-            const rawResult = await Promise.race([
-                requestImageFromApi(composed),
-                timeoutPromise
-            ]);
+            const m = composed.meta || {};
+            const proto = state.config.protocol || 'openai';
+            const dualMergeNote = (proto !== 'chat_image' && m.sentCharRef && m.sentUserRef)
+                ? '（单图协议已左右拼合双人参考图）'
+                : '';
+            msg.photoDebugMeta = [
+                `MODE: ${composed.photoMode} | PROTOCOL: ${proto}`,
+                `REF SENT: 角色参考图 ${m.sentCharRef ? '✓ 已附带' : '✕ 未附带'} | 我的参考图(${m.personaName}) ${m.sentUserRef ? '✓ 已附带' : '✕ 未附带'}${dualMergeNote}`
+            ].join('\n');
+
+            let rawResult = '';
+            try {
+                rawResult = await requestImageFromApi(composed);
+            } catch (firstErr) {
+                // 自动触发若遇瞬时限流或超时，错峰静默重试 1 次
+                const retryable = isAuto && /(?:超时|Failed to fetch|NetworkError|429|502|503|504)/i.test(String(firstErr?.message || ''));
+                if (!retryable) throw firstErr;
+                await new Promise(r => setTimeout(r, 1800));
+                rawResult = await requestImageFromApi(composed);
+            }
+
             const persistedImg = await convertImageUrlToCompressedDataUrl(rawResult);
             if (!persistedImg) throw new Error('图片数据为空');
 
@@ -1777,12 +1929,12 @@
             const isRunning = state.generatingIds.has(msg.photoId);
             const ageMs = msg.timestamp ? (Date.now() - msg.timestamp) : 0;
 
-            // 落地兜底自触发：新发出的拍立得若尚未进入后台生图队列，60ms 内自动补发请求
+            // 落地兜底自触发：错峰 700ms 避开收信瞬间的语音/存档/接口限流撞车
             if (!isRunning && msg.photoId && !autoTriggeredIds.has(msg.photoId) && hasConfiguredImageApi() && ageMs < 60000) {
                 autoTriggeredIds.add(msg.photoId);
                 setTimeout(() => {
-                    developPhotoMessageInBackground(msg.photoId, cid);
-                }, 60);
+                    developPhotoMessageInBackground(msg.photoId, cid, true);
+                }, 700);
             }
 
             const isStuck = !isRunning && !autoTriggeredIds.has(msg.photoId) && ageMs > 15000;
@@ -1875,7 +2027,8 @@
             return `【拍照与发照片能力（像真人聊天一样自然发拍立得照片）】：
 - 你随时可以拿起手机拍照或翻出相册发给对方（自拍、拍对方、你们的合照、眼前的风景、食物、街景或宠物）。
 - 频率把握：${freqHintMap[pref.freq] || freqHintMap.ask}
-- 发送照片时必须单独占一段（与其他文字气泡之间用 ||| 分隔），单轮最多发 1 张，凡涉及对方本人入镜（哪怕只是侧脸、半身或合影）务必严格选用 user 或 couple，切勿误用 scene：
+- 穿插节奏（非常重要）：切勿机械地总把照片放在整轮回复的最后一条！请像真人聊天一样，根据说话语气把照片作为独立气泡（用 ||| 分隔）自然插在最契合的节点——可以先直接甩图再开口解释、也可以聊到一半发图再接着点评、或者说完铺垫顺手递图，单轮最多发 1 张。
+- 凡涉及对方本人入镜（哪怕只是侧脸、半身或合影）务必严格选用 user 或 couple，切勿误用 scene：
   1) 仅【你自己出镜】（自拍、他拍、你的单人照）：
      [PHOTO:self|中文画面详述（30~80字）|${selfPromptRule}|极简题签（4~10字）]
   2) 仅【对方/主人出镜】（你帮对方拍的照片、偷拍对方的单人照、相册里存的对方照片）：
@@ -1884,9 +2037,10 @@
      [PHOTO:couple|中文画面详述（30~80字）|${couplePromptRule}|极简题签（4~10字）]
   4) 【纯风景或静物】（画面中不含你也不含对方，如咖啡、雨夜、街景、宠物、礼物物品）：
      [PHOTO:scene|中文画面详述（30~80字）|英文生图提示词（只写风景或静物本身，切勿出现人物）|极简题签（4~10字）]
-- 示例（拍自己）：[PHOTO:self|靠在落地窗边的暗色沙发上微微偏头看镜头，袖口半挽，窗外暮色冷光落在肩侧，神色淡然带着一点笑意。|leaning on dark sofa by floor-to-ceiling window, slight head tilt looking at camera, rolled-up sleeves, cool dusk light, candid smartphone selfie|窗边暮色]
-- 示例（拍对方）：[PHOTO:user|午后咖啡馆靠窗的木桌旁，你微微低头搅拌冰拿铁，柔和斜阳落在发梢与浅色针织袖口上，神情安静放松。|sitting by cafe window at wooden table, looking down gently stirring iced latte, soft afternoon sunlight on hair and light knit sleeve, candid portrait photography|午后侧影]
-- 示例（双人合照）：[PHOTO:couple|傍晚天台微风吹过，两人肩并肩对着手机镜头轻轻偏头，身后是渐暗的城市天际线与柔白晚霞。|Person 1 holding smartphone taking a candid selfie with Person 2 standing shoulder to shoulder on rooftop at dusk, Person 1 in dark coat smiling subtly, Person 2 tilting head slightly in light knitwear, soft twilight city skyline behind, natural film look|天台暮风]`;
+- 自然穿插示范（请灵活变换位置，不要千篇一律放末尾）：
+  · 示范A（先发图，再自然开口）：[PHOTO:self|靠在落地窗边的暗色沙发上微微偏头看镜头，袖口半挽，窗外暮色冷光落在肩侧，神色淡然带着一点笑意。|leaning on dark sofa by floor-to-ceiling window, slight head tilt looking at camera, rolled-up sleeves, cool dusk light, candid smartphone selfie|窗边暮色] ||| 刚靠下来歇口气 ||| 你那边现在忙完了吗
+  · 示范B（插在对话中间，发完图继续聊）：翻相册刚好划到上次那张 ||| [PHOTO:user|午后咖啡馆靠窗的木桌旁，你微微低头搅拌冰拿铁，柔和斜阳落在发梢与浅色针织袖口上，神情安静放松。|sitting by cafe window at wooden table, looking down gently stirring iced latte, soft afternoon sunlight on hair and light knit sleeve, candid portrait photography|午后侧影] ||| 那天光线落你肩上挺好看的，就顺手留下来了
+  · 示范C（聊到一半递合照再补一句）：对了，那天在天台拍的还在我手机里 ||| [PHOTO:couple|傍晚天台微风吹过，两人肩并肩对着手机镜头轻轻偏头，身后是渐暗的城市天际线与柔白晚霞。|Person 1 holding smartphone taking a candid selfie with Person 2 standing shoulder to shoulder on rooftop at dusk, Person 1 in dark coat smiling subtly, Person 2 tilting head slightly in light knitwear, soft twilight city skyline behind, natural film look|天台暮风] ||| 风把头发都吹乱了，但看着还挺顺眼的`;
         });
 
         // 9.2 标签解析器：高容错解析 self / user / couple / scene
@@ -1919,6 +2073,16 @@
                     else if (/(?:偷拍你|拍下的你|镜头里的你|你靠在|你坐在|你低头)/.test(desc)) mode = 'user';
                     else if (/(?:自拍|镜子里|看镜头|对着镜头|我穿着|露脸|半身照)/.test(desc)) mode = 'self';
                     else mode = 'scene';
+                }
+
+                // 双人/拍你智能纠偏：防止模型把合照误标成 self 漏带主人参考图，同时避免纯风景静物误拉人脸
+                const combinedHint = `${desc} ${prompt}`;
+                const strongCoupleHit = /(?:合照|合影|双人|同框|two people|both people|person 2|selfie together)/i.test(combinedHint);
+                const softCoupleHit = /(?:我们俩|两个人|两人|肩并肩|靠在(?:你|我)肩|搂着(?:你|我)|和你一起|与你一起|couple|side by side|standing together|sitting together)/i.test(combinedHint);
+                if (mode !== 'couple' && (strongCoupleHit || (mode !== 'scene' && softCoupleHit))) {
+                    mode = 'couple';
+                } else if (mode === 'scene' && /(?:偷拍你|拍下的你|镜头里的你|帮(?:你|对方)拍)/i.test(desc)) {
+                    mode = 'user';
                 }
 
                 if (!desc && !prompt) return null;
@@ -1959,8 +2123,8 @@
                 if (burst.photoStatus === 'developing' && hasConfiguredImageApi() && !autoTriggeredIds.has(burst.photoId)) {
                     autoTriggeredIds.add(burst.photoId);
                     setTimeout(() => {
-                        developPhotoMessageInBackground(burst.photoId, resolvedCharId);
-                    }, 180);
+                        developPhotoMessageInBackground(burst.photoId, resolvedCharId, true);
+                    }, 700);
                 }
             }
         });
