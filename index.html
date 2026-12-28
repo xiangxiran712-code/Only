@@ -24589,7 +24589,19 @@
             msg.resolvedAt = Date.now();
             saveChatToStorage();
             closeTransferActionModal();
-            renderChatStream({ preserveScroll: true });
+
+            // 仅原地更新当前转账卡片状态，不清空重建整条聊天流，杜绝画面上弹
+            const rowEl = document.getElementById(`chat-row-${msg.id}`);
+            const cardEl = rowEl ? rowEl.querySelector('.fin-card') : null;
+            if (cardEl) {
+                cardEl.classList.add('is-settled');
+                const tagEl = cardEl.querySelector('.fin-card-tag');
+                if (tagEl) tagEl.textContent = msg.status === 'refunded' ? '已退回' : '已收款';
+                const footRightEl = cardEl.querySelector('.fin-card-foot span:last-child');
+                if (footRightEl) footRightEl.textContent = '查看明细 ↗';
+            } else {
+                renderChatStream({ preserveScroll: true });
+            }
         }
 
         // AI 自主处理我方发出的待确认转账（优先严格匹配标签，其次谨慎口语兜底）
@@ -34783,6 +34795,10 @@ ${blockedNote}${bridgeRuleBlock}
 
             const prevScrollHeight = stream.scrollHeight;
             const prevScrollTop = stream.scrollTop;
+            const wasAtBottom = (prevScrollHeight - prevScrollTop - stream.clientHeight) <= 24;
+            const preserveAnchor = (options && options.preserveScroll && !options.anchorBottom && !wasAtBottom && typeof captureLoadMoreAnchor === 'function')
+                ? captureLoadMoreAnchor(stream, '.chat-bubble-row[id]')
+                : null;
 
             const target = characterList.find(c => c.id === currentChatCharId);
             const activePersona = getEffectivePersonaForChar(currentChatCharId);
@@ -34972,7 +34988,13 @@ ${blockedNote}${bridgeRuleBlock}
                 const delta = stream.scrollHeight - prevScrollHeight;
                 stream.scrollTop = Math.max(0, prevScrollTop + delta);
             } else if (options && options.preserveScroll) {
-                stream.scrollTop = prevScrollTop;
+                if (wasAtBottom) {
+                    window.__pinStreamToBottom(stream);
+                } else if (preserveAnchor && typeof restoreLoadMoreAnchor === 'function') {
+                    restoreLoadMoreAnchor(stream, preserveAnchor);
+                } else {
+                    stream.scrollTop = prevScrollTop;
+                }
             } else {
                 window.__pinStreamToBottom(stream);
             }
