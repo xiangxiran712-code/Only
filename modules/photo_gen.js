@@ -9,6 +9,7 @@
 
     const CFG_DB_KEY = 'dossier_photo_gen_config';
     const CHAR_VISUAL_DB_KEY = 'dossier_photo_char_visuals';
+    const PERSONA_VISUAL_DB_KEY = 'dossier_photo_persona_visuals';
     const CHAR_PREF_DB_KEY = 'dossier_photo_char_prefs';
     const LOCAL_REF_TOKEN = '[已载入锁定参考图]';
 
@@ -35,8 +36,10 @@
         hydrated: false,
         config: { ...DEFAULT_IMG_CONFIG },
         charVisuals: {},            // { [charId]: { appearancePrompt: '', refImage: '' } }
+        personaVisuals: {},         // { [personaId]: { appearancePrompt: '', refImage: '' } }
         charPrefs: {},              // { [charId]: { enabled: true, freq: 'ask' } }
         pendingRefData: '',
+        pendingPersonaRefData: '',
         viewingMsgRef: null,        // { charId, msgId, photoId }
         generatingIds: new Set()
     };
@@ -83,6 +86,71 @@
         return {
             appearancePrompt: raw?.appearancePrompt || '',
             refImage: (raw?.refImage && !String(raw.refImage).startsWith('[DB_REF]:')) ? raw.refImage : ''
+        };
+    }
+
+    function getPersonaVisual(personaId) {
+        const raw = (personaId && state.personaVisuals[personaId]) ? state.personaVisuals[personaId] : null;
+        return {
+            appearancePrompt: raw?.appearancePrompt || '',
+            refImage: (raw?.refImage && !String(raw.refImage).startsWith('[DB_REF]:')) ? raw.refImage : ''
+        };
+    }
+
+    function getEffectivePersonaVisualForChar(charId) {
+        const activePersona = typeof getEffectivePersonaForChar === 'function'
+            ? getEffectivePersonaForChar(charId || null)
+            : null;
+        if (!activePersona || !activePersona.id) {
+            return { personaId: '', personaName: '我', appearancePrompt: '', refImage: '' };
+        }
+        const vis = getPersonaVisual(activePersona.id);
+        return {
+            personaId: activePersona.id,
+            personaName: activePersona.name || '我',
+            appearancePrompt: vis.appearancePrompt,
+            refImage: vis.refImage
+        };
+    }
+
+    function getPhotoModeMeta(mode) {
+        if (mode === 'self') {
+            return {
+                chip: 'SELF',
+                cardLabel: 'PORTRAIT · 拍立得',
+                viewerMeta: 'PORTRAIT // 对方出镜',
+                virtualLabel: 'SELF SNAPSHOT // 自拟个人拍立得',
+                fallbackCaption: '随手留影',
+                textTag: '个人'
+            };
+        }
+        if (mode === 'user') {
+            return {
+                chip: 'YOU',
+                cardLabel: 'FOR YOU · 拍立得',
+                viewerMeta: 'FOR YOU // 镜头里的你',
+                virtualLabel: 'USER SNAPSHOT // 镜头里的你',
+                fallbackCaption: '镜头里的你',
+                textTag: '你的'
+            };
+        }
+        if (mode === 'couple') {
+            return {
+                chip: 'COUPLE',
+                cardLabel: 'TOGETHER · 拍立得',
+                viewerMeta: 'TOGETHER // 双人合照',
+                virtualLabel: 'COUPLE SNAPSHOT // 自拟双人合照',
+                fallbackCaption: '此刻同框',
+                textTag: '双人合照'
+            };
+        }
+        return {
+            chip: 'SCENE',
+            cardLabel: 'SNAPSHOT · 拍立得',
+            viewerMeta: 'SCENERY // 随手取景',
+            virtualLabel: 'SCENE SNAPSHOT // 自拟风物拍立得',
+            fallbackCaption: '眼前一景',
+            textTag: ''
         };
     }
 
@@ -508,6 +576,22 @@
             } catch (e) {}
 
             try {
+                let rawPVis = await DossierDB.get(PERSONA_VISUAL_DB_KEY);
+                if (typeof rawPVis === 'string') { try { rawPVis = JSON.parse(rawPVis); } catch (e) {} }
+                if (rawPVis && typeof rawPVis === 'object') {
+                    state.personaVisuals = rawPVis;
+                    for (const pid of Object.keys(state.personaVisuals)) {
+                        const v = state.personaVisuals[pid];
+                        if (v && v.refImage && String(v.refImage).startsWith('[DB_REF]:')) {
+                            const refKey = v.refImage.replace('[DB_REF]:', '');
+                            const restored = await DossierDB.get(refKey);
+                            v.refImage = restored || '';
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            try {
                 let rawPrefs = await DossierDB.get(CHAR_PREF_DB_KEY);
                 if (typeof rawPrefs === 'string') { try { rawPrefs = JSON.parse(rawPrefs); } catch (e) {} }
                 if (rawPrefs && typeof rawPrefs === 'object') {
@@ -546,6 +630,28 @@
                 safeObj[cid] = copy;
             }
             await DossierDB.save(CHAR_VISUAL_DB_KEY, safeObj);
+        });
+        return saveQueue;
+    }
+
+    function savePersonaVisuals() {
+        saveQueue = saveQueue.then(async () => {
+            const safeObj = {};
+            for (const [pid, v] of Object.entries(state.personaVisuals || {})) {
+                const copy = {
+                    appearancePrompt: String(v?.appearancePrompt || '').trim(),
+                    refImage: String(v?.refImage || '').trim()
+                };
+                const refKey = `photo_persona_ref_${pid}`;
+                if (copy.refImage && copy.refImage.startsWith('data:image')) {
+                    await DossierDB.save(refKey, copy.refImage);
+                    copy.refImage = `[DB_REF]:${refKey}`;
+                } else if (!copy.refImage) {
+                    await DossierDB.delete(refKey);
+                }
+                safeObj[pid] = copy;
+            }
+            await DossierDB.save(PERSONA_VISUAL_DB_KEY, safeObj);
         });
         return saveQueue;
     }
@@ -901,6 +1007,146 @@
         updateCharRefThumbUI(vis.refImage);
     }
 
+    // ================= 4.5 动态挂载 UI：面具谱编辑页（我的外貌提示词 + 参考图锁定） =================
+    function injectPersonaEditorVisualBlock() {
+        const editorCard = document.getElementById('persona-sheet-editor');
+        const footer = editorCard?.querySelector('.editor-footer-actions');
+        if (!editorCard || !footer || document.getElementById('pg-persona-visual-section')) return;
+
+        const block = document.createElement('div');
+        block.className = 'pg-section-divider';
+        block.id = 'pg-persona-visual-section';
+        block.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="setting-section-title">VISUAL IDENTITY // 面具生图形象锁定</span>
+                <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);">拍你或双人合照时生效</span>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">MY APPEARANCE PROMPT / 我的固定外貌提示词（防止跑偏）</label>
+                <textarea class="editor-textarea" id="pg-persona-appearance" style="min-height:66px;" placeholder="建议填入此面具下的性别、发色、发型、瞳色、脸型或常穿风格（中英皆可，英文更稳）。对方拍你或发双人合照时自动启用，拍风景与对方单人照时不会串入。"></textarea>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">MY REFERENCE PHOTO / 我的锁定形象参考图（选填，垫图锁定长相）</label>
+                <div class="pg-ref-row">
+                    <div class="pg-ref-thumb" id="pg-persona-ref-preview" onclick="document.getElementById('pg-persona-ref-file').click()" title="轻触上传我的参考图">
+                        <span>REF<br>未设定</span>
+                    </div>
+                    <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
+                        <input type="text" class="custom-url-field" id="pg-persona-ref-url" placeholder="输入参考图直链或点下方上传..." oninput="DossierPhotoGen.onPersonaRefUrlInput(this.value)">
+                        <div class="input-action-bar">
+                            <button type="button" class="setting-btn" style="flex:1;" onclick="document.getElementById('pg-persona-ref-file').click()">上传参考图</button>
+                            <button type="button" class="setting-btn outline" onclick="DossierPhotoGen.clearPersonaRefInput()">清除</button>
+                            <input type="file" id="pg-persona-ref-file" accept="image/*" style="display:none;" onchange="DossierPhotoGen.handlePersonaRefUpload(event)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        editorCard.insertBefore(block, footer);
+
+        if (typeof window.openPersonaEditorForNew === 'function' && !window.openPersonaEditorForNew.__withPhotoGen) {
+            const _prevNew = window.openPersonaEditorForNew;
+            window.openPersonaEditorForNew = function(...args) {
+                const res = _prevNew.apply(this, args);
+                populatePersonaVisualToEditor(null);
+                return res;
+            };
+            window.openPersonaEditorForNew.__withPhotoGen = true;
+        }
+
+        if (typeof window.openPersonaEditorForEdit === 'function' && !window.openPersonaEditorForEdit.__withPhotoGen) {
+            const _prevEdit = window.openPersonaEditorForEdit;
+            window.openPersonaEditorForEdit = function(personaId) {
+                const res = _prevEdit.call(this, personaId);
+                populatePersonaVisualToEditor(personaId);
+                return res;
+            };
+            window.openPersonaEditorForEdit.__withPhotoGen = true;
+        }
+
+        if (typeof window.commitPersonaSheet === 'function' && !window.commitPersonaSheet.__withPhotoGen) {
+            const _prevCommitP = window.commitPersonaSheet;
+            window.commitPersonaSheet = async function(...args) {
+                const editingIdBefore = (document.getElementById('form-persona-id')?.value || '').trim();
+                const appearancePrompt = (document.getElementById('pg-persona-appearance')?.value || '').trim();
+                const rawRefUrl = (document.getElementById('pg-persona-ref-url')?.value || '').trim();
+                const finalRefImg = rawRefUrl === LOCAL_REF_TOKEN ? state.pendingPersonaRefData : rawRefUrl;
+                const prevIds = new Set((typeof personaList !== 'undefined' && Array.isArray(personaList)) ? personaList.map(p => p.id) : []);
+
+                const res = await _prevCommitP.apply(this, args);
+
+                let resolvedId = editingIdBefore;
+                if (!resolvedId && typeof personaList !== 'undefined' && Array.isArray(personaList)) {
+                    const newlyCreated = personaList.find(p => p && p.id && !prevIds.has(p.id));
+                    if (newlyCreated) resolvedId = newlyCreated.id;
+                }
+                if (resolvedId) {
+                    state.personaVisuals[resolvedId] = {
+                        appearancePrompt,
+                        refImage: finalRefImg
+                    };
+                    await savePersonaVisuals();
+                }
+                return res;
+            };
+            window.commitPersonaSheet.__withPhotoGen = true;
+        }
+
+        if (typeof window.destroyCurrentPersona === 'function' && !window.destroyCurrentPersona.__withPhotoGen) {
+            const _prevDestroyP = window.destroyCurrentPersona;
+            window.destroyCurrentPersona = async function(...args) {
+                const candidateId = (document.getElementById('form-persona-id')?.value || '').trim();
+                const res = await _prevDestroyP.apply(this, args);
+                const stillExists = typeof personaList !== 'undefined' && Array.isArray(personaList) && personaList.some(p => p.id === candidateId);
+                if (candidateId && !stillExists) {
+                    if (state.personaVisuals[candidateId]) {
+                        delete state.personaVisuals[candidateId];
+                        await savePersonaVisuals();
+                    }
+                    await DossierDB.delete(`photo_persona_ref_${candidateId}`);
+                }
+                return res;
+            };
+            window.destroyCurrentPersona.__withPhotoGen = true;
+        }
+    }
+
+    function updatePersonaRefThumbUI(imgSrc) {
+        const box = document.getElementById('pg-persona-ref-preview');
+        if (!box) return;
+        const clean = String(imgSrc || '').trim();
+        if (clean && !clean.startsWith('[DB_REF]:')) {
+            box.innerHTML = `<img src="${clean}" alt="My Ref">`;
+        } else {
+            box.innerHTML = `<span>REF<br>未设定</span>`;
+        }
+    }
+
+    function populatePersonaVisualToEditor(personaId) {
+        const apInp = document.getElementById('pg-persona-appearance');
+        const urlInp = document.getElementById('pg-persona-ref-url');
+        state.pendingPersonaRefData = '';
+
+        if (!personaId) {
+            if (apInp) apInp.value = '';
+            if (urlInp) urlInp.value = '';
+            updatePersonaRefThumbUI('');
+            return;
+        }
+
+        const vis = getPersonaVisual(personaId);
+        if (apInp) apInp.value = vis.appearancePrompt || '';
+        if (vis.refImage && vis.refImage.startsWith('data:')) {
+            state.pendingPersonaRefData = vis.refImage;
+            if (urlInp) urlInp.value = LOCAL_REF_TOKEN;
+        } else {
+            if (urlInp) urlInp.value = vis.refImage || '';
+        }
+        updatePersonaRefThumbUI(vis.refImage);
+    }
+
     // ================= 5. 动态挂载 UI：单聊设置页（拍照开关 + 频率 + 快捷进形象锁定） =================
     function injectChatSettingsPhotoBlock() {
         const stickerSelect = document.getElementById('cfg-sticker-freq');
@@ -972,9 +1218,10 @@
         refreshChatPhotoTipUI();
 
         if (summary) {
-            const pTag = vis.appearancePrompt ? '已填外貌词' : '未填外貌词';
-            const rTag = vis.refImage ? '已锁参考图' : '未传参考图';
-            summary.innerText = `形象锁定：${pTag} · ${rTag}`;
+            const uVis = getEffectivePersonaVisualForChar(charId);
+            const cTag = (vis.appearancePrompt || vis.refImage) ? '已锁' : '未设';
+            const uTag = (uVis.appearancePrompt || uVis.refImage) ? '已锁' : '未设';
+            summary.innerText = `形象锁定：角色${cTag} · 我方${uTag}`;
         }
     }
 
@@ -1069,14 +1316,14 @@
     }
 
     async function renderPolaroidViewerModal(msg) {
-        const isSelfPhoto = msg.photoMode === 'self';
+        const modeMeta = getPhotoModeMeta(msg.photoMode);
         const status = msg.photoStatus || 'virtual';
         const imgSrc = status === 'ready' ? await resolvePhotoImageSrc(msg) : '';
 
         document.getElementById('pg-vw-head-title').innerText =
             status === 'ready' ? '显影实图 // POLAROID' : (status === 'developing' ? '显影中 // DEVELOPING' : '自拟拍立得 // SNAPSHOT');
-        document.getElementById('pg-vw-caption').innerText = msg.photoCaption || '此刻留影';
-        document.getElementById('pg-vw-mode-meta').innerText = isSelfPhoto ? 'PORTRAIT // 本人出镜' : 'SCENERY // 随手取景';
+        document.getElementById('pg-vw-caption').innerText = msg.photoCaption || modeMeta.fallbackCaption;
+        document.getElementById('pg-vw-mode-meta').innerText = modeMeta.viewerMeta;
         document.getElementById('pg-vw-time-meta').innerText = formatPolaroidDate(msg.timestamp);
         document.getElementById('pg-vw-desc').innerText = msg.photoDesc || '照片定格了此刻的光影瞬间。';
 
@@ -1115,7 +1362,7 @@
                         <div class="pg-shutter-ring">
                             <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                         </div>
-                        <span class="pg-virtual-label">${isSelfPhoto ? 'SELF SNAPSHOT // 自拟个人拍立得' : 'SCENE SNAPSHOT // 自拟风物拍立得'}</span>
+                        <span class="pg-virtual-label">${modeMeta.virtualLabel}</span>
                         <span style="font-family:var(--font-typewriter); font-size:7px; opacity:0.65;">下方为定格画面细节</span>
                     </div>`;
             }
@@ -1148,27 +1395,49 @@
         state.viewingMsgRef = null;
     }
 
-    // ================= 7. 生图核心请求引擎（三协议 + 人物形象防跑偏隔离） =================
+    // ================= 7. 生图核心请求引擎（三协议 + 角色/面具/合照三轨精准隔离） =================
     function composePromptsForPhoto(charId, photoMode, rawScenePrompt, rawDesc) {
-        const isSelf = photoMode === 'self';
-        const vis = getCharVisual(charId);
+        const mode = ['self', 'user', 'couple', 'scene'].includes(photoMode) ? photoMode : 'scene';
+        const charVis = getCharVisual(charId);
+        const userVis = getEffectivePersonaVisualForChar(charId);
         const posGlobal = String(state.config.positivePrompt || '').trim();
         const negGlobal = String(state.config.negativePrompt || '').trim();
         const coreSubject = String(rawScenePrompt || rawDesc || 'aesthetic candid photograph').trim();
 
         const posParts = [];
-        // 关键隔离：仅 self 模式才拼入角色固定外貌提示词；scene 模式绝不拼入
-        if (isSelf && vis.appearancePrompt) {
-            posParts.push(vis.appearancePrompt);
+        const refImages = [];
+        const allowRef = state.config.sendRefImage !== false;
+
+        if (mode === 'self') {
+            if (charVis.appearancePrompt) posParts.push(charVis.appearancePrompt);
+            if (allowRef && charVis.refImage) refImages.push({ role: 'character', url: charVis.refImage });
+        } else if (mode === 'user') {
+            if (userVis.appearancePrompt) posParts.push(userVis.appearancePrompt);
+            if (allowRef && userVis.refImage) refImages.push({ role: 'user', url: userVis.refImage });
+        } else if (mode === 'couple') {
+            if (charVis.appearancePrompt && userVis.appearancePrompt) {
+                posParts.push(`two people together, Person 1 (${charVis.appearancePrompt}), Person 2 (${userVis.appearancePrompt})`);
+            } else if (charVis.appearancePrompt) {
+                posParts.push(`two people together, Person 1 (${charVis.appearancePrompt})`);
+            } else if (userVis.appearancePrompt) {
+                posParts.push(`two people together, Person 2 (${userVis.appearancePrompt})`);
+            }
+            if (allowRef) {
+                if (charVis.refImage) refImages.push({ role: 'character', url: charVis.refImage });
+                if (userVis.refImage) refImages.push({ role: 'user', url: userVis.refImage });
+            }
         }
+        // mode === 'scene' 时彻底屏蔽双方外貌词与参考图
+
         posParts.push(coreSubject);
         if (posGlobal) posParts.push(posGlobal);
 
-        const useRefImg = Boolean(isSelf && state.config.sendRefImage && vis.refImage);
         return {
+            photoMode: mode,
             prompt: posParts.join(', '),
             negativePrompt: negGlobal,
-            refImage: useRefImg ? vis.refImage : ''
+            refImage: refImages[0]?.url || '',
+            refImages
         };
     }
 
@@ -1202,7 +1471,7 @@
         }
     }
 
-    async function requestImageFromApi({ prompt, negativePrompt, refImage }) {
+    async function requestImageFromApi({ prompt, negativePrompt, refImage, refImages, photoMode }) {
         const cfg = state.config;
         const proto = cfg.protocol || 'openai';
         const base = String(cfg.baseUrl || '').trim().replace(/\/+$/, '');
@@ -1210,12 +1479,17 @@
         const model = String(cfg.model || '').trim();
         const aspect = ASPECT_SIZE_MAP[cfg.aspectRatio] || ASPECT_SIZE_MAP['3:4'];
 
+        const refs = (Array.isArray(refImages) && refImages.length > 0)
+            ? refImages.filter(r => r && r.url)
+            : (refImage ? [{ role: 'character', url: refImage }] : []);
+        const primaryRef = refs[0]?.url || '';
+
         if (!base) throw new Error('未填写生图 API 地址');
         if (proto !== 'sdwebui' && !key) throw new Error('未填写生图 API 密钥');
 
         // ---- 协议 1：SD WebUI (/sdapi/v1/txt2img & img2img) ----
         if (proto === 'sdwebui') {
-            const useImg2Img = Boolean(refImage);
+            const useImg2Img = Boolean(primaryRef);
             const cleanBase = base.replace(/\/sdapi\/v1\/(?:txt2img|img2img)$/i, '');
             const endpoint = `${cleanBase}/sdapi/v1/${useImg2Img ? 'img2img' : 'txt2img'}`;
             const body = {
@@ -1227,7 +1501,7 @@
                 cfg_scale: 7
             };
             if (useImg2Img) {
-                body.init_images = [refImage];
+                body.init_images = [primaryRef];
                 body.denoising_strength = Number(cfg.refStrength) || 0.62;
             }
             const headers = { 'Content-Type': 'application/json' };
@@ -1241,18 +1515,27 @@
             return b64.startsWith('data:') ? b64 : `data:image/png;base64,${b64}`;
         }
 
-        // ---- 协议 2：Chat 多模态生图 (/chat/completions · 天然支持参考图锁定) ----
+        // ---- 协议 2：Chat 多模态生图 (/chat/completions · 原生支持单人/双人参考图锁定) ----
         if (proto === 'chat_image') {
             const endpoint = /\/chat\/completions$/i.test(base) ? base : `${base}/chat/completions`;
             const negClause = negativePrompt ? `\nAvoid: ${negativePrompt}` : '';
-            const textInstruction = refImage
-                ? `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio). Strictly preserve the exact facial features, hair color, eye color, and identity of the person in the reference image, while placing them naturally in this new scene:\n${prompt}${negClause}\nOutput the generated image directly.`
-                : `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio) matching this description:\n${prompt}${negClause}\nOutput the generated image directly.`;
 
-            const userContent = refImage
+            let textInstruction = '';
+            if (refs.length >= 2) {
+                textInstruction = `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio) featuring BOTH people from the two reference images together. Image 1 is Person 1, and Image 2 is Person 2. Strictly preserve each person's exact facial features, hair color, eye color, and identity while placing them naturally together in this scene:\n${prompt}${negClause}\nOutput the generated image directly.`;
+            } else if (refs.length === 1 && photoMode === 'couple') {
+                const which = refs[0].role === 'user' ? 'Person 2' : 'Person 1';
+                textInstruction = `Generate a single natural candid two-person photograph (${aspect.ratioCss} aspect ratio). Strictly preserve the exact facial features, hair color, eye color, and identity of the person in the reference image as ${which}, and depict them naturally together with the other person described in this scene:\n${prompt}${negClause}\nOutput the generated image directly.`;
+            } else if (refs.length === 1) {
+                textInstruction = `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio). Strictly preserve the exact facial features, hair color, eye color, and identity of the person in the reference image, while placing them naturally in this new scene:\n${prompt}${negClause}\nOutput the generated image directly.`;
+            } else {
+                textInstruction = `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio) matching this description:\n${prompt}${negClause}\nOutput the generated image directly.`;
+            }
+
+            const userContent = refs.length > 0
                 ? [
                     { type: 'text', text: textInstruction },
-                    { type: 'image_url', image_url: { url: refImage, detail: 'high' } }
+                    ...refs.map(r => ({ type: 'image_url', image_url: { url: r.url, detail: 'high' } }))
                 ]
                 : textInstruction;
 
@@ -1327,7 +1610,7 @@
             size: aspect.size
         };
         if (negativePrompt) payload.negative_prompt = negativePrompt;
-        if (refImage) payload.image = refImage; // 硅基流动等支持图生图参考参数
+        if (primaryRef) payload.image = primaryRef; // 硅基流动等支持图生图参考参数
 
         const postOpenAI = (b) => fetch(endpoint, {
             method: 'POST',
@@ -1440,12 +1723,12 @@
         const cid = currentChatCharId || '';
         const safeMid = escHtml(msg.id);
         const safeCid = escHtml(cid);
-        const isSelf = msg.photoMode === 'self';
+        const modeMeta = getPhotoModeMeta(msg.photoMode);
         const status = msg.photoStatus || 'virtual';
         const ratioKey = msg.photoAspect || state.config.aspectRatio || '3:4';
         const ratioClass = ratioKey === '1:1' ? 'ratio-1-1' : (ratioKey === '4:3' ? 'ratio-4-3' : '');
-        const modeTag = isSelf ? 'SELF' : 'SCENE';
-        const caption = msg.photoCaption || (isSelf ? '随手留影' : '眼前一景');
+        const modeTag = modeMeta.chip;
+        const caption = msg.photoCaption || modeMeta.fallbackCaption;
         const dateLabel = formatPolaroidDate(msg.timestamp);
 
         let frameInner = '';
@@ -1494,7 +1777,7 @@
                     <div class="pg-shutter-ring">
                         <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                     </div>
-                    <span class="pg-virtual-label">${isSelf ? 'PORTRAIT · 拍立得' : 'SNAPSHOT · 拍立得'}</span>
+                    <span class="pg-virtual-label">${modeMeta.cardLabel}</span>
                     <div class="pg-virtual-excerpt">${escHtml(msg.photoDesc || '照片定格了此刻画面')}</div>
                     <span class="pg-virtual-tap">轻触展阅画面 ↗</span>
                 </div>`;
@@ -1525,7 +1808,7 @@
     function registerWithDossierBus() {
         if (!window.DossierBus) return;
 
-        // 9.1 提示词注入：让对方自然知道这是“拍照/发照片”，并精准区分本人(self)与风景他物(scene)
+        // 9.1 提示词注入：精准区分 拍自己(self) / 拍对方(user) / 双人合照(couple) / 风景他物(scene)
         window.DossierBus.registerPromptHook(({ targetCharId, isGroup, sysText }) => {
             if (isGroup || !targetCharId) return '';
             // 仅在正式单聊和主动寻访时注入
@@ -1535,11 +1818,22 @@
             const pref = getCharPhotoPref(targetCharId);
             if (!pref.enabled) return '';
 
-            const vis = getCharVisual(targetCharId);
-            const hasVisualLock = Boolean(vis.appearancePrompt || (state.config.sendRefImage && vis.refImage));
-            const selfPromptRule = hasVisualLock
-                ? '英文生图提示词（只写本次动作、表情、服饰、构图与光线，无需重复基础外貌）'
+            const cVis = getCharVisual(targetCharId);
+            const uVis = getEffectivePersonaVisualForChar(targetCharId);
+            const hasCharLock = Boolean(cVis.appearancePrompt || (state.config.sendRefImage && cVis.refImage));
+            const hasUserLock = Boolean(uVis.appearancePrompt || (state.config.sendRefImage && uVis.refImage));
+
+            const selfPromptRule = hasCharLock
+                ? '英文生图提示词（只写本次动作、表情、服饰、构图与光线，无需重复你的基础外貌）'
                 : '英文生图提示词（务必先依据你的人设写清性别、年龄感、发色发型、瞳色与显著五官特征，再写本次动作、表情、服饰、构图与光线）';
+
+            const userPromptRule = hasUserLock
+                ? '英文生图提示词（只写对方此刻的动作、神态、服饰、构图与光线，无需重复对方基础外貌）'
+                : '英文生图提示词（务必先依据对方身份面具写清其性别、年龄感、发色发型与气质，再写动作、神态、服饰、构图与光线）';
+
+            const couplePromptRule = (hasCharLock && hasUserLock)
+                ? '英文生图提示词（明确用 Person 1 指代你自己、Person 2 指代对方，写清两人站位、互动、表情、穿搭、构图与光线）'
+                : '英文生图提示词（用 Person 1 指代你自己、Person 2 指代对方；未锁定外貌的一方请依人设/面具补齐性别、发色、气质，再写清两人站位、互动、穿搭与光线）';
 
             const freqHintMap = {
                 ask: '仅当对方明确向你要照片/让你拍照，或当前氛围非常适合分享眼前景象时，再自然拍一张发送（平时切勿每轮强行发图）。',
@@ -1549,18 +1843,22 @@
             };
 
             return `【拍照与发照片能力（像真人聊天一样自然发拍立得照片）】：
-- 你随时可以拿起手机拍照发给对方（例如自拍、展示穿搭、拍下眼前的风景、食物、桌面、街景、雨夜或宠物）。
+- 你随时可以拿起手机拍照或翻出相册发给对方（自拍、拍对方、你们的合照、眼前的风景、食物、街景或宠物）。
 - 频率把握：${freqHintMap[pref.freq] || freqHintMap.ask}
-- 发送照片时必须单独占一段（与其他文字气泡之间用 ||| 分隔），单轮最多发 1 张，严格遵守以下格式：
-  1) 照片中【包含你自己】（自拍、他拍、露脸、半身/全身出镜）：
-     [PHOTO:self|中文画面详述（30~80字，细腻写清你的表情、动作、穿着、光影和环境氛围）|${selfPromptRule}|极简题签（4~10字）]
-  2) 照片中【不含你自己】（纯风景、咖啡美食、宠物、物品、窗外雨景等）：
-     [PHOTO:scene|中文画面详述（30~80字，细腻写清拍摄主体、构图与光影氛围）|英文生图提示词（只写该风景或静物本身，切勿出现人物）|极简题签（4~10字）]
-- 示例（拍自己）：[PHOTO:self|靠在落地窗边的暗色沙发上微微偏头看镜头，袖口半挽，窗外暮色冷光落在肩侧，神色淡然带着一点笑意。|leaning on dark sofa by floor-to-ceiling window, slight head tilt looking at camera, rolled-up sleeves, cool dusk light, candid smartphone selfie, shallow depth of field|窗边暮色]
-- 示例（拍风景）：[PHOTO:scene|雨后刚放晴的街角咖啡馆外摆，木桌上放着一杯半满的冰美式，玻璃杯壁挂着细密水珠，远处湿润石板路映出浅灰天光。|iced americano coffee on outdoor wooden table after rain, water droplets on glass, quiet street corner, overcast soft daylight, minimal ins photography|雨后冰美式]`;
+- 发送照片时必须单独占一段（与其他文字气泡之间用 ||| 分隔），单轮最多发 1 张，按画面人物归属严格选用以下 4 种格式之一：
+  1) 仅【你自己出镜】（自拍、他拍、你的单人照）：
+     [PHOTO:self|中文画面详述（30~80字）|${selfPromptRule}|极简题签（4~10字）]
+  2) 仅【对方/主人出镜】（你帮对方拍的照片、偷拍对方的单人照、相册里存的对方照片）：
+     [PHOTO:user|中文画面详述（30~80字）|${userPromptRule}|极简题签（4~10字）]
+  3) 【你与对方双人同框】（双人合照、自拍合影、一起出镜）：
+     [PHOTO:couple|中文画面详述（30~80字）|${couplePromptRule}|极简题签（4~10字）]
+  4) 【纯风景或静物】（不含你也不含对方，如咖啡、雨夜、街景、宠物、桌面）：
+     [PHOTO:scene|中文画面详述（30~80字）|英文生图提示词（只写风景或静物本身，切勿出现人物）|极简题签（4~10字）]
+- 示例（拍自己）：[PHOTO:self|靠在落地窗边的暗色沙发上微微偏头看镜头，袖口半挽，窗外暮色冷光落在肩侧，神色淡然带着一点笑意。|leaning on dark sofa by floor-to-ceiling window, slight head tilt looking at camera, rolled-up sleeves, cool dusk light, candid smartphone selfie|窗边暮色]
+- 示例（双人合照）：[PHOTO:couple|傍晚天台微风吹过，两人肩并肩对着手机镜头轻轻偏头，身后是渐暗的城市天际线与柔白晚霞。|two people standing shoulder to shoulder on rooftop at dusk, candid smartphone selfie, soft twilight city skyline behind, gentle wind, natural film look|天台暮风]`;
         });
 
-        // 9.2 标签解析器：高容错解析 [PHOTO:...] / [照片:...] / [拍照:...]
+        // 9.2 标签解析器：高容错解析 self / user / couple / scene
         window.DossierBus.registerReplyTag(['PHOTO', '照片', '拍照', '图片'], {
             onParse(inner) {
                 const rawParts = String(inner || '').split(/[|｜]/).map(s => s.trim());
@@ -1573,10 +1871,12 @@
 
                 const firstLower = (rawParts[0] || '').toLowerCase();
                 const isExplicitSelf = /^(?:self|portrait|me|char|自拍|本人|人像|人物)$/.test(firstLower);
+                const isExplicitUser = /^(?:user|you|partner|拍你|你的照片|偷拍|对方)$/.test(firstLower);
+                const isExplicitCouple = /^(?:couple|both|together|duo|合照|合影|双人|同框)$/.test(firstLower);
                 const isExplicitScene = /^(?:scene|scenery|view|object|food|风景|景物|静物|环境|他物|其他)$/.test(firstLower);
 
-                if (isExplicitSelf || isExplicitScene) {
-                    mode = isExplicitSelf ? 'self' : 'scene';
+                if (isExplicitSelf || isExplicitUser || isExplicitCouple || isExplicitScene) {
+                    mode = isExplicitSelf ? 'self' : (isExplicitUser ? 'user' : (isExplicitCouple ? 'couple' : 'scene'));
                     desc = rawParts[1] || '';
                     prompt = rawParts[2] || '';
                     caption = rawParts[3] || '';
@@ -1584,7 +1884,10 @@
                     desc = rawParts[0] || '';
                     prompt = rawParts[1] || '';
                     caption = rawParts[2] || '';
-                    mode = /(?:自拍|镜子里|看镜头|对着镜头|我穿着|露脸|半身照)/.test(desc) ? 'self' : 'scene';
+                    if (/(?:合照|合影|我们俩|两个人|肩并肩|同框)/.test(desc)) mode = 'couple';
+                    else if (/(?:偷拍你|拍下的你|镜头里的你|你靠在|你坐在|你低头)/.test(desc)) mode = 'user';
+                    else if (/(?:自拍|镜子里|看镜头|对着镜头|我穿着|露脸|半身照)/.test(desc)) mode = 'self';
+                    else mode = 'scene';
                 }
 
                 if (!desc && !prompt) return null;
@@ -1594,6 +1897,7 @@
                     caption = cleanSnippet.slice(0, 10) + (cleanSnippet.length > 10 ? '…' : '');
                 }
 
+                const modeMeta = getPhotoModeMeta(mode);
                 const willUseApi = hasConfiguredImageApi();
                 const photoId = 'pht_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
 
@@ -1608,7 +1912,7 @@
                     photoStatus: willUseApi ? 'developing' : 'virtual',
                     photoImgUrl: '',
                     photoError: '',
-                    text: `[发了一张${mode === 'self' ? '个人' : ''}照片 · ${caption}] ${desc}`
+                    text: `[发了一张${modeMeta.textTag}照片 · ${caption}] ${desc}`
                 };
             },
 
@@ -1718,6 +2022,42 @@
             updateCharRefThumbUI('');
         },
 
+        onPersonaRefUrlInput(val) {
+            const v = String(val || '').trim();
+            if (v === LOCAL_REF_TOKEN) return;
+            state.pendingPersonaRefData = '';
+            updatePersonaRefThumbUI(v);
+        },
+
+        async handlePersonaRefUpload(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+                const dataUrl = typeof compressImageToJpeg === 'function'
+                    ? await compressImageToJpeg(file, 960, 0.86)
+                    : await new Promise((res, rej) => {
+                        const fr = new FileReader();
+                        fr.onload = ev => res(ev.target.result);
+                        fr.onerror = rej;
+                        fr.readAsDataURL(file);
+                    });
+                state.pendingPersonaRefData = dataUrl;
+                const urlInp = document.getElementById('pg-persona-ref-url');
+                if (urlInp) urlInp.value = LOCAL_REF_TOKEN;
+                updatePersonaRefThumbUI(dataUrl);
+            } catch (err) {
+                alert('参考图载入受阻：' + err.message);
+            }
+        },
+
+        clearPersonaRefInput() {
+            state.pendingPersonaRefData = '';
+            const urlInp = document.getElementById('pg-persona-ref-url');
+            if (urlInp) urlInp.value = '';
+            updatePersonaRefThumbUI('');
+        },
+
         toggleViewerPrompt() {
             const box = document.getElementById('pg-vw-prompt-box');
             if (!box) return;
@@ -1796,6 +2136,7 @@
         await hydratePhotoGenStorage();
         injectApiHubImagingTab();
         injectCharacterEditorVisualBlock();
+        injectPersonaEditorVisualBlock();
         injectChatSettingsPhotoBlock();
         mountPolaroidViewerModal();
         registerWithDossierBus();
