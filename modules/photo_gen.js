@@ -11,6 +11,7 @@
     const CHAR_VISUAL_DB_KEY = 'dossier_photo_char_visuals';
     const PERSONA_VISUAL_DB_KEY = 'dossier_photo_persona_visuals';
     const CHAR_PREF_DB_KEY = 'dossier_photo_char_prefs';
+    const PHOTO_INDEX_DB_KEY = 'dossier_photo_img_index';
     const LOCAL_REF_TOKEN = '[已载入锁定参考图]';
 
     const DEFAULT_IMG_CONFIG = {
@@ -41,13 +42,15 @@
         pendingRefData: '',
         pendingPersonaRefData: '',
         viewingMsgRef: null,        // { charId, msgId, photoId }
-        generatingIds: new Set()
+        generatingIds: new Set(),
+        photoImgIndex: {}           // { [photoId]: charId } 底片归属索引，用于清理僵尸图片
     };
 
     const runtimePhotoImgCache = new Map(); // photoId -> dataUrl / url
     const autoTriggeredIds = new Set();     // 防止 onDeliver 与卡片渲染重复触发同张生图
     const SESSION_BOOT_TS = Date.now();     // 会话时间围栏：历史旧图绝不因重开页面自动重绘
     let saveQueue = Promise.resolve();
+    let orphanSweepTimer = null;
 
     function getPhotoCreatedAt(msg) {
         if (!msg) return 0;
@@ -619,6 +622,14 @@
                     state.charPrefs = rawPrefs;
                 }
             } catch (e) {}
+
+            try {
+                let rawIdx = await DossierDB.get(PHOTO_INDEX_DB_KEY);
+                if (typeof rawIdx === 'string') { try { rawIdx = JSON.parse(rawIdx); } catch (e) {} }
+                if (rawIdx && typeof rawIdx === 'object') {
+                    state.photoImgIndex = rawIdx;
+                }
+            } catch (e) {}
         }
         state.hydrated = true;
     }
@@ -682,6 +693,131 @@
             await DossierDB.save(CHAR_PREF_DB_KEY, state.charPrefs);
         });
         return saveQueue;
+    }
+
+    function savePhotoImgIndex() {
+        saveQueue = saveQueue.then(async () => {
+            if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                await DossierDB.save(PHOTO_INDEX_DB_KEY, state.photoImgIndex);
+            }
+        });
+        return saveQueue;
+    }
+
+    function registerPhotoInIndex(photoId, charId) {
+        if (!photoId) return;
+        const cid = String(charId || '');
+        if (state.photoImgIndex[photoId] === cid) return;
+        state.photoImgIndex[photoId] = cid;
+        savePhotoImgIndex();
+    }
+
+    async function deletePhotoAsset(photoId) {
+        if (!photoId) return;
+        runtimePhotoImgCache.delete(photoId);
+        autoTriggeredIds.delete(photoId);
+        delete state.photoImgIndex[photoId];
+        if (typeof DossierDB !== 'undefined' && DossierDB.delete) {
+            try { await DossierDB.delete(`photo_gen_img_${photoId}`); } catch (e) {}
+        }
+    }
+
+    // 兼容扫描历史版本遗留在 IndexedDB 中的 photo_gen_img_* 键，连旧僵尸图一并清理
+    async function listExistingPhotoKeysFromDB() {
+        try {
+            if (typeof DossierDB === 'undefined' || !DossierDB) return [];
+            if (typeof DossierDB.keys === 'function') {
+                const ks = await DossierDB.keys();
+                return Array.isArray(ks) ? ks.filter(k => String(k).startsWith('photo_gen_img_')) : [];
+            }
+            if (typeof DossierDB.getAllKeys === 'function') {
+                const ks = await DossierDB.getAllKeys();
+                return Array.isArray(ks) ? ks.filter(k => String(k).startsWith('photo_gen_img_')) : [];
+            }
+            const rawDb = DossierDB.db || DossierDB._db;
+            if (rawDb && rawDb.objectStoreNames && rawDb.objectStoreNames.length > 0) {
+                const storeName = rawDb.objectStoreNames[0];
+                const ks = await new Promise((resolve) => {
+                    try {
+                        const tx = rawDb.transaction(storeName, 'readonly');
+                        const req = tx.objectStore(storeName).getAllKeys();
+                        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+                        req.onerror = () => resolve([]);
+                    } catch (e) { resolve([]); }
+                });
+                return ks.filter(k => String(k).startsWith('photo_gen_img_'));
+            }
+        } catch (e) {}
+        return [];
+    }
+
+    async function pruneOrphanPhotos() {
+        if (typeof chatHistories !== 'object' || !chatHistories) return 0;
+
+        // 1. 收集当前所有存活聊天记录中的 photoId，并补录旧照片到索引
+        const aliveIds = new Set();
+        let indexDirty = false;
+        for (const [cid, list] of Object.entries(chatHistories)) {
+            if (!Array.isArray(list)) continue;
+            for (const m of list) {
+                if (m && m.photoId) {
+                    aliveIds.add(m.photoId);
+                    if (state.photoImgIndex[m.photoId] !== cid) {
+                        state.photoImgIndex[m.photoId] = cid;
+                        indexDirty = true;
+                    }
+                }
+            }
+        }
+
+        // 2. 汇总所有待核验的 photoId（索引 + 内存缓存 + 本地库扫描）
+        const candidateIds = new Set([
+            ...Object.keys(state.photoImgIndex || {}),
+            ...Array.from(runtimePhotoImgCache.keys())
+        ]);
+        const dbKeys = await listExistingPhotoKeysFromDB();
+        for (const k of dbKeys) {
+            const pid = String(k).replace(/^photo_gen_img_/, '');
+            if (pid) candidateIds.add(pid);
+        }
+
+        // 3. 精准清扫孤立底片（保护正在显影中及 15 秒内刚创建的底片，绝不误删）
+        const now = Date.now();
+        let removedCount = 0;
+        for (const pid of candidateIds) {
+            if (aliveIds.has(pid) || state.generatingIds.has(pid)) continue;
+            const tsMatch = String(pid).match(/^pht_(\d{10,})_/);
+            if (tsMatch && (now - Number(tsMatch[1])) < 15000) continue;
+
+            await deletePhotoAsset(pid);
+            removedCount++;
+            indexDirty = true;
+        }
+
+        if (indexDirty) await savePhotoImgIndex();
+        return removedCount;
+    }
+
+    function scheduleOrphanPhotoSweep() {
+        if (orphanSweepTimer) clearTimeout(orphanSweepTimer);
+        orphanSweepTimer = setTimeout(() => {
+            orphanSweepTimer = null;
+            pruneOrphanPhotos().catch(() => {});
+        }, 1200);
+    }
+
+    function hookChatPersistenceForGC() {
+        ['saveChatToStorage', 'saveChatHistories', 'saveChatData'].forEach((fnName) => {
+            if (typeof window[fnName] === 'function' && !window[fnName].__withPhotoGC) {
+                const _prev = window[fnName];
+                window[fnName] = function(...args) {
+                    const res = _prev.apply(this, args);
+                    scheduleOrphanPhotoSweep();
+                    return res;
+                };
+                window[fnName].__withPhotoGC = true;
+            }
+        });
     }
 
     // ================= 3. 动态挂载 UI：接口枢纽「映象 // IMG」面板 =================
@@ -1982,6 +2118,7 @@
             const dbKey = `photo_gen_img_${photoId}`;
             await DossierDB.save(dbKey, persistedImg);
             runtimePhotoImgCache.set(photoId, persistedImg);
+            registerPhotoInIndex(photoId, realCharId);
 
             msg.photoStatus = 'ready';
             msg.photoImgUrl = `[DB_REF]:${dbKey}`;
@@ -2324,10 +2461,12 @@
             }
         });
 
-        // 9.4 角色删除时自动清理其形象提示词、参考图与拍照偏好
+        // 9.4 角色删除时自动清理其形象提示词、参考图、拍照偏好与名下所有拍立得底片
         window.DossierBus.registerCharCleanup(async (charId) => {
             let changedVis = false;
             let changedPref = false;
+            let changedIdx = false;
+
             if (state.charVisuals[charId]) {
                 delete state.charVisuals[charId];
                 changedVis = true;
@@ -2337,8 +2476,26 @@
                 changedPref = true;
             }
             await DossierDB.delete(`photo_ref_${charId}`);
+
+            // 收集该角色名下全部拍立得 photoId（索引 + 尚未清除的聊天数组双重兜底）
+            const doomedPhotoIds = new Set();
+            for (const [pid, ownerCid] of Object.entries(state.photoImgIndex || {})) {
+                if (ownerCid === charId) doomedPhotoIds.add(pid);
+            }
+            if (typeof chatHistories === 'object' && chatHistories && Array.isArray(chatHistories[charId])) {
+                for (const m of chatHistories[charId]) {
+                    if (m && m.photoId) doomedPhotoIds.add(m.photoId);
+                }
+            }
+            for (const pid of doomedPhotoIds) {
+                await deletePhotoAsset(pid);
+                changedIdx = true;
+            }
+
             if (changedVis) await saveCharVisuals();
             if (changedPref) await saveCharPrefs();
+            if (changedIdx) await savePhotoImgIndex();
+            scheduleOrphanPhotoSweep();
         });
     }
 
@@ -2349,6 +2506,7 @@
         refreshApiStatusPill,
         openViewer: openPolaroidViewer,
         closeViewer,
+        pruneOrphanPhotos,
 
         toggleChatPhotoSwitchUI() {
             document.getElementById('pg-cfg-photo-switch')?.classList.toggle('active');
@@ -2521,5 +2679,6 @@
         injectChatSettingsPhotoBlock();
         mountPolaroidViewerModal();
         registerWithDossierBus();
+        hookChatPersistenceForGC();
     })();
 })();
