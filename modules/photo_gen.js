@@ -1,0 +1,1773 @@
+/* =========================================================================
+   DOSSIER // 映象 (IMAGING) 独立外接生图与拍立得摄影模块
+   - 挂载路径: ./modules/photo_gen.js
+   - 依赖总线: window.DossierBus & window.DossierDB
+   - 视觉规范: 现代极简线条 / ins 冷调拍立得（自动适配白昼冷钛白 & 暗夜黑曜石）
+   ========================================================================= */
+(function installDossierPhotoGenModule() {
+    if (window.DossierPhotoGen) return;
+
+    const CFG_DB_KEY = 'dossier_photo_gen_config';
+    const CHAR_VISUAL_DB_KEY = 'dossier_photo_char_visuals';
+    const CHAR_PREF_DB_KEY = 'dossier_photo_char_prefs';
+    const LOCAL_REF_TOKEN = '[已载入锁定参考图]';
+
+    const DEFAULT_IMG_CONFIG = {
+        mode: 'auto',               // 'auto' 有API即实图否则自拟 | 'virtual_only' 始终自拟拍立得
+        protocol: 'openai',         // 'openai' | 'chat_image' | 'sdwebui'
+        baseUrl: '',
+        apiKey: '',
+        model: 'Kwai-Kolors/Kolors',
+        aspectRatio: '3:4',         // '3:4' | '1:1' | '4:3'
+        positivePrompt: 'masterpiece, best quality, natural lighting, clean composition, cinematic film grain, crisp focus',
+        negativePrompt: 'lowres, bad anatomy, bad hands, blurry, watermark, text, logo, extra fingers, deformed, oversaturated',
+        refStrength: 0.62,          // 图生图重绘幅度 (SD WebUI / 支持参考图端点)
+        sendRefImage: true          // 拍本人(self)且有参考图时自动携带参考图
+    };
+
+    const ASPECT_SIZE_MAP = {
+        '3:4': { w: 768, h: 1024, size: '768x1024', ratioCss: '3 / 4', label: '3:4 竖版拍立得' },
+        '1:1': { w: 1024, h: 1024, size: '1024x1024', ratioCss: '1 / 1', label: '1:1 经典方幅' },
+        '4:3': { w: 1024, h: 768, size: '1024x768', ratioCss: '4 / 3', label: '4:3 横幅纪实' }
+    };
+
+    const state = {
+        hydrated: false,
+        config: { ...DEFAULT_IMG_CONFIG },
+        charVisuals: {},            // { [charId]: { appearancePrompt: '', refImage: '' } }
+        charPrefs: {},              // { [charId]: { enabled: true, freq: 'ask' } }
+        pendingRefData: '',
+        viewingMsgRef: null,        // { charId, msgId, photoId }
+        generatingIds: new Set()
+    };
+
+    const runtimePhotoImgCache = new Map(); // photoId -> dataUrl / url
+    let saveQueue = Promise.resolve();
+
+    function escHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatPolaroidDate(ts) {
+        const d = new Date(ts || Date.now());
+        if (isNaN(d.getTime())) return 'TODAY';
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function hasConfiguredImageApi() {
+        if (state.config.mode === 'virtual_only') return false;
+        const url = String(state.config.baseUrl || '').trim();
+        const key = String(state.config.apiKey || '').trim();
+        if (state.config.protocol === 'sdwebui') {
+            return Boolean(url);
+        }
+        return Boolean(url && key);
+    }
+
+    function getCharPhotoPref(charId) {
+        const raw = (charId && state.charPrefs[charId]) ? state.charPrefs[charId] : null;
+        return {
+            enabled: raw ? raw.enabled !== false : true,
+            freq: (raw && ['ask', 'low', 'medium', 'high'].includes(raw.freq)) ? raw.freq : 'ask'
+        };
+    }
+
+    function getCharVisual(charId) {
+        const raw = (charId && state.charVisuals[charId]) ? state.charVisuals[charId] : null;
+        return {
+            appearancePrompt: raw?.appearancePrompt || '',
+            refImage: (raw?.refImage && !String(raw.refImage).startsWith('[DB_REF]:')) ? raw.refImage : ''
+        };
+    }
+
+    // ================= 1. 样式注入（冷调极简线条 ins 拍立得 · 日夜双模式） =================
+    function mountPhotoGenStyles() {
+        const css = `
+            /* 拍立得卡片本体（极简冷白相纸 + 上窄下宽留白比例） */
+            .pg-polaroid-card {
+                width: min(214px, 60vw);
+                max-width: 100%;
+                background: #f9fbfd;
+                border: 1px solid rgba(18, 21, 27, 0.14);
+                border-radius: 6px;
+                padding: 8px 8px 11px 8px;
+                box-sizing: border-box;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                cursor: pointer;
+                text-align: left;
+                color: #12151b;
+                transition: transform 0.2s ease, border-color 0.2s ease;
+            }
+            .pg-polaroid-card:hover {
+                transform: translateY(-1px);
+                border-color: rgba(18, 21, 27, 0.36);
+            }
+
+            /* 取景画幅容器 */
+            .pg-polaroid-frame {
+                position: relative;
+                width: 100%;
+                aspect-ratio: 4 / 5;
+                border-radius: 3px;
+                overflow: hidden;
+                background: #eef2f7;
+                border: 0.6px solid rgba(18, 21, 27, 0.08);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+            }
+            .pg-polaroid-frame.ratio-1-1 { aspect-ratio: 1 / 1; }
+            .pg-polaroid-frame.ratio-4-3 { aspect-ratio: 4 / 3; }
+
+            .pg-polaroid-img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                display: block;
+                animation: pgPhotoReveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            }
+            @keyframes pgPhotoReveal {
+                0% { opacity: 0.15; filter: blur(6px) grayscale(40%); }
+                100% { opacity: 1; filter: blur(0px) grayscale(0%); }
+            }
+
+            /* 四角极细取景标线（ins 线条风） */
+            .pg-corner {
+                position: absolute;
+                width: 8px;
+                height: 8px;
+                border-color: rgba(18, 21, 27, 0.32);
+                border-style: solid;
+                pointer-events: none;
+                z-index: 3;
+            }
+            .pg-polaroid-frame.has-real-img .pg-corner {
+                border-color: rgba(255, 255, 255, 0.72);
+            }
+            .pg-corner.tl { top: 7px; left: 7px; border-width: 1px 0 0 1px; }
+            .pg-corner.tr { top: 7px; right: 7px; border-width: 1px 1px 0 0; }
+            .pg-corner.bl { bottom: 7px; left: 7px; border-width: 0 0 1px 1px; }
+            .pg-corner.br { bottom: 7px; right: 7px; border-width: 0 1px 1px 0; }
+
+            /* 画面右上微标（肖像 / 风景） */
+            .pg-mode-chip {
+                position: absolute;
+                top: 7px;
+                right: 7px;
+                z-index: 4;
+                padding: 1.5px 6px;
+                border-radius: 3px;
+                font-family: var(--font-typewriter);
+                font-size: 6.5px;
+                letter-spacing: 0.7px;
+                background: rgba(248, 250, 253, 0.84);
+                border: 0.6px solid rgba(18, 21, 27, 0.14);
+                color: #12151b;
+                pointer-events: none;
+            }
+            .pg-polaroid-frame.has-real-img .pg-mode-chip {
+                background: rgba(18, 21, 27, 0.56);
+                border-color: rgba(255, 255, 255, 0.28);
+                color: #f8fafd;
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
+            }
+
+            /* 自拟照片卡片内部视觉（极简线条快门 + 克制氛围文字） */
+            .pg-virtual-stage {
+                position: relative;
+                width: 100%;
+                height: 100%;
+                padding: 18px 14px;
+                box-sizing: border-box;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                text-align: center;
+                background:
+                    linear-gradient(145deg, rgba(255, 255, 255, 0.62) 0%, rgba(220, 225, 232, 0.42) 100%);
+            }
+            .pg-shutter-ring {
+                width: 34px;
+                height: 34px;
+                border-radius: 50%;
+                border: 1px solid rgba(18, 21, 27, 0.22);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: rgba(255, 255, 255, 0.56);
+            }
+            .pg-shutter-ring svg {
+                width: 15px;
+                height: 15px;
+                stroke: #12151b;
+                stroke-width: 1.4;
+                fill: none;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+            .pg-virtual-label {
+                font-family: var(--font-typewriter);
+                font-size: 7px;
+                letter-spacing: 1.2px;
+                color: #5a6270;
+            }
+            .pg-virtual-excerpt {
+                font-family: var(--font-sans);
+                font-size: 9px;
+                line-height: 1.55;
+                color: #2b313c;
+                display: -webkit-box;
+                -webkit-line-clamp: 3;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+            .pg-virtual-tap {
+                font-family: var(--font-typewriter);
+                font-size: 6.8px;
+                color: #5a6270;
+                border-bottom: 0.6px dashed rgba(18, 21, 27, 0.28);
+                padding-bottom: 1px;
+                margin-top: 2px;
+            }
+
+            /* 显影中动效 */
+            .pg-developing-stage {
+                position: relative;
+                width: 100%;
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 9px;
+                padding: 14px;
+                box-sizing: border-box;
+                background: linear-gradient(135deg, #edf1f6 0%, #dce2ea 50%, #edf1f6 100%);
+                background-size: 200% 200%;
+                animation: pgDevelopShimmer 2.4s ease-in-out infinite;
+            }
+            @keyframes pgDevelopShimmer {
+                0% { background-position: 0% 50%; }
+                50% { background-position: 100% 50%; }
+                100% { background-position: 0% 50%; }
+            }
+            .pg-dev-spinner {
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                border: 1.2px solid rgba(18, 21, 27, 0.16);
+                border-top-color: #12151b;
+                animation: pgSpin 1s linear infinite;
+            }
+            @keyframes pgSpin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+            }
+
+            /* 相纸底部题签栏 */
+            .pg-polaroid-foot {
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+                padding: 0 2px;
+            }
+            .pg-polaroid-caption {
+                font-family: var(--font-serif);
+                font-size: 11px;
+                font-weight: 600;
+                color: #12151b;
+                line-height: 1.38;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .pg-polaroid-meta {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                font-family: var(--font-typewriter);
+                font-size: 6.8px;
+                color: #5a6270;
+                letter-spacing: 0.4px;
+            }
+
+            /* 暗夜机能模式适配（冷黑曜石拍立得） */
+            html[data-ui-theme="night"] .pg-polaroid-card {
+                background: #13171f;
+                border-color: rgba(255, 255, 255, 0.22);
+                color: #f1f4f8;
+            }
+            html[data-ui-theme="night"] .pg-polaroid-frame {
+                background: #0b0e14;
+                border-color: rgba(255, 255, 255, 0.12);
+            }
+            html[data-ui-theme="night"] .pg-virtual-stage {
+                background: linear-gradient(145deg, rgba(28, 34, 45, 0.72) 0%, rgba(11, 14, 20, 0.92) 100%);
+            }
+            html[data-ui-theme="night"] .pg-shutter-ring {
+                background: rgba(255, 255, 255, 0.06);
+                border-color: rgba(255, 255, 255, 0.26);
+            }
+            html[data-ui-theme="night"] .pg-shutter-ring svg { stroke: #f1f4f8; }
+            html[data-ui-theme="night"] .pg-corner { border-color: rgba(255, 255, 255, 0.34); }
+            html[data-ui-theme="night"] .pg-virtual-excerpt,
+            html[data-ui-theme="night"] .pg-polaroid-caption { color: #f1f4f8; }
+            html[data-ui-theme="night"] .pg-virtual-label,
+            html[data-ui-theme="night"] .pg-virtual-tap,
+            html[data-ui-theme="night"] .pg-polaroid-meta { color: #8b93a0; border-bottom-color: rgba(255, 255, 255, 0.24); }
+            html[data-ui-theme="night"] .pg-mode-chip {
+                background: rgba(19, 23, 31, 0.86);
+                border-color: rgba(255, 255, 255, 0.22);
+                color: #f1f4f8;
+            }
+            html[data-ui-theme="night"] .pg-developing-stage {
+                background: linear-gradient(135deg, #10141c 0%, #1d2330 50%, #10141c 100%);
+                background-size: 200% 200%;
+            }
+            html[data-ui-theme="night"] .pg-dev-spinner {
+                border-color: rgba(255, 255, 255, 0.16);
+                border-top-color: #f1f4f8;
+            }
+
+            /* 拍立得展阅浮窗 */
+            #pg-polaroid-viewer-modal {
+                z-index: 1460;
+            }
+            .pg-viewer-polaroid-box {
+                background: #f9fbfd;
+                border: 1px solid rgba(18, 21, 27, 0.14);
+                border-radius: 8px;
+                padding: 10px 10px 14px 10px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            html[data-ui-theme="night"] .pg-viewer-polaroid-box {
+                background: #13171f;
+                border-color: rgba(255, 255, 255, 0.20);
+            }
+            .pg-viewer-img-wrap {
+                width: 100%;
+                max-height: 46dvh;
+                border-radius: 4px;
+                overflow: hidden;
+                background: #eef2f7;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                position: relative;
+            }
+            html[data-ui-theme="night"] .pg-viewer-img-wrap {
+                background: #0b0e14;
+            }
+            .pg-viewer-img-wrap img {
+                width: 100%;
+                max-height: 46dvh;
+                object-fit: contain;
+                display: block;
+                cursor: zoom-in;
+            }
+            .pg-viewer-desc-card {
+                padding: 10px 12px;
+                border-radius: 8px;
+                background: rgba(18, 21, 27, 0.035);
+                border: 1px solid rgba(18, 21, 27, 0.08);
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+            }
+            html[data-ui-theme="night"] .pg-viewer-desc-card {
+                background: rgba(255, 255, 255, 0.05);
+                border-color: rgba(255, 255, 255, 0.12);
+            }
+            .pg-viewer-desc-text {
+                font-family: var(--font-sans);
+                font-size: 11px;
+                line-height: 1.72;
+                color: var(--ink);
+                white-space: pre-wrap;
+                word-break: break-word;
+            }
+            .pg-viewer-prompt-fold {
+                font-family: var(--font-typewriter);
+                font-size: 8px;
+                line-height: 1.55;
+                color: var(--ink-muted);
+                padding: 7px 9px;
+                border-radius: 6px;
+                border: 1px dashed rgba(128, 128, 128, 0.28);
+                word-break: break-all;
+            }
+
+            /* 角色形象锁定区 & 参考图微预览 */
+            .pg-section-divider {
+                margin-top: 8px;
+                padding-top: 10px;
+                border-top: 1px dashed rgba(128, 128, 128, 0.24);
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .pg-ref-row {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+            }
+            .pg-ref-thumb {
+                width: 60px;
+                height: 76px;
+                border-radius: 6px;
+                border: 1px dashed rgba(128, 128, 128, 0.34);
+                background: rgba(128, 128, 128, 0.06);
+                overflow: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+                font-family: var(--font-typewriter);
+                font-size: 6.5px;
+                color: var(--ink-muted);
+                text-align: center;
+                cursor: pointer;
+            }
+            .pg-ref-thumb img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                display: block;
+            }
+            .pg-status-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 3px 8px;
+                border-radius: 4px;
+                font-family: var(--font-typewriter);
+                font-size: 7.5px;
+                border: 1px solid rgba(128, 128, 128, 0.25);
+                color: var(--ink-muted);
+            }
+            .pg-status-pill.is-ready {
+                color: var(--ink);
+                border-color: currentColor;
+            }
+        `;
+        if (window.DossierBus && typeof window.DossierBus.mountStyle === 'function') {
+            window.DossierBus.mountStyle('dossier-photo-gen-style', css);
+        } else {
+            const st = document.createElement('style');
+            st.id = 'dossier-photo-gen-style';
+            st.textContent = css;
+            document.head.appendChild(st);
+        }
+    }
+
+    // ================= 2. 持久化水合与落盘（15GB IndexedDB，自动跟随「溯影」备份） =================
+    async function hydratePhotoGenStorage() {
+        if (state.hydrated) return;
+        if (typeof DossierDB !== 'undefined' && DossierDB.init) {
+            await DossierDB.init();
+            try {
+                let rawCfg = await DossierDB.get(CFG_DB_KEY);
+                if (!rawCfg) {
+                    const lsCfg = localStorage.getItem(CFG_DB_KEY);
+                    if (lsCfg) rawCfg = JSON.parse(lsCfg);
+                }
+                if (rawCfg && typeof rawCfg === 'object') {
+                    state.config = { ...DEFAULT_IMG_CONFIG, ...rawCfg };
+                }
+            } catch (e) {}
+
+            try {
+                let rawVis = await DossierDB.get(CHAR_VISUAL_DB_KEY);
+                if (typeof rawVis === 'string') { try { rawVis = JSON.parse(rawVis); } catch (e) {} }
+                if (rawVis && typeof rawVis === 'object') {
+                    state.charVisuals = rawVis;
+                    for (const cid of Object.keys(state.charVisuals)) {
+                        const v = state.charVisuals[cid];
+                        if (v && v.refImage && String(v.refImage).startsWith('[DB_REF]:')) {
+                            const refKey = v.refImage.replace('[DB_REF]:', '');
+                            const restored = await DossierDB.get(refKey);
+                            v.refImage = restored || '';
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            try {
+                let rawPrefs = await DossierDB.get(CHAR_PREF_DB_KEY);
+                if (typeof rawPrefs === 'string') { try { rawPrefs = JSON.parse(rawPrefs); } catch (e) {} }
+                if (rawPrefs && typeof rawPrefs === 'object') {
+                    state.charPrefs = rawPrefs;
+                }
+            } catch (e) {}
+        }
+        state.hydrated = true;
+    }
+
+    function savePhotoConfig() {
+        saveQueue = saveQueue.then(async () => {
+            if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+                await DossierDB.save(CFG_DB_KEY, state.config);
+            }
+            try { localStorage.setItem(CFG_DB_KEY, JSON.stringify(state.config)); } catch (e) {}
+        });
+        return saveQueue;
+    }
+
+    function saveCharVisuals() {
+        saveQueue = saveQueue.then(async () => {
+            const safeObj = {};
+            for (const [cid, v] of Object.entries(state.charVisuals || {})) {
+                const copy = {
+                    appearancePrompt: String(v?.appearancePrompt || '').trim(),
+                    refImage: String(v?.refImage || '').trim()
+                };
+                const refKey = `photo_ref_${cid}`;
+                if (copy.refImage && copy.refImage.startsWith('data:image')) {
+                    await DossierDB.save(refKey, copy.refImage);
+                    copy.refImage = `[DB_REF]:${refKey}`;
+                } else if (!copy.refImage) {
+                    await DossierDB.delete(refKey);
+                }
+                safeObj[cid] = copy;
+            }
+            await DossierDB.save(CHAR_VISUAL_DB_KEY, safeObj);
+        });
+        return saveQueue;
+    }
+
+    function saveCharPrefs() {
+        saveQueue = saveQueue.then(async () => {
+            await DossierDB.save(CHAR_PREF_DB_KEY, state.charPrefs);
+        });
+        return saveQueue;
+    }
+
+    // ================= 3. 动态挂载 UI：接口枢纽「映象 // IMG」面板 =================
+    function injectApiHubImagingTab() {
+        const apiView = document.getElementById('view-subpage-api');
+        if (!apiView || document.getElementById('api-panel-img')) return;
+
+        // 3.1 顶部页签栏加入第四个按钮
+        const navDock = apiView.querySelector('.msg-subnav-dock');
+        if (navDock) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'msg-subnav-btn';
+            btn.id = 'api-tab-btn-img';
+            btn.textContent = '映象 // IMG';
+            btn.onclick = function() {
+                if (typeof switchApiTab === 'function') switchApiTab('img', btn);
+            };
+            navDock.appendChild(btn);
+        }
+
+        // 3.2 在 #api-panel-asr 下方挂载生图配置卡片
+        const asrPanel = document.getElementById('api-panel-asr');
+        if (!asrPanel) return;
+
+        const imgPanel = document.createElement('div');
+        imgPanel.className = 'backdrop-setting-card';
+        imgPanel.id = 'api-panel-img';
+        imgPanel.style.display = 'none';
+        imgPanel.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span class="setting-section-title">IMAGING ENGINE // 角色生图与拍立得</span>
+                <span class="pg-status-pill" id="pg-api-status-pill">未填API · 自拟拍立得</span>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">RENDER MODE / 照片呈现模式</label>
+                <div class="wb-segment-row">
+                    <button type="button" class="wb-seg-btn active" id="pg-mode-auto" onclick="DossierPhotoGen.setApiModeUI('auto')">自动（有API出图 · 无API自拟）</button>
+                    <button type="button" class="wb-seg-btn" id="pg-mode-virtual" onclick="DossierPhotoGen.setApiModeUI('virtual_only')">始终自拟拍立得</button>
+                </div>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">PROTOCOL / 生图接口协议</label>
+                <select class="api-select-box" id="cfg-img-protocol" onchange="DossierPhotoGen.syncProtocolHint()">
+                    <option value="openai">OpenAI 兼容 (/images/generations · 硅基流动/FLUX/DALL-E)</option>
+                    <option value="chat_image">Chat 多模态生图 (/chat/completions · Gemini/GPT出图 · 原生参考图锁定)</option>
+                    <option value="sdwebui">SD WebUI 协议 (/sdapi/v1/txt2img & img2img)</option>
+                </select>
+                <span id="cfg-img-proto-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;">填至 /v1 或完整生图端点即可，留空自动使用自拟拍立得卡片。</span>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">IMAGE API URL / 生图接口地址（留空则自动使用自拟拍立得）</label>
+                <input type="text" class="editor-input" id="cfg-img-url" placeholder="例如: https://api.siliconflow.cn/v1" oninput="DossierPhotoGen.refreshApiStatusPill()">
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">IMAGE API KEY / 生图通信密钥</label>
+                <input type="text" class="editor-input dossier-masked-secret" id="cfg-img-key" autocomplete="off" spellcheck="false" data-lpignore="true" placeholder="sk-..." oninput="DossierPhotoGen.refreshApiStatusPill()">
+            </div>
+
+            <div class="wb-grid-2col">
+                <div class="editor-field">
+                    <label class="editor-label">IMAGE MODEL / 生图模型</label>
+                    <input type="text" class="editor-input" id="cfg-img-model" placeholder="Kwai-Kolors/Kolors">
+                </div>
+                <div class="editor-field">
+                    <label class="editor-label">ASPECT RATIO / 默认画幅</label>
+                    <select class="api-select-box" id="cfg-img-ratio">
+                        <option value="3:4">3:4 竖版拍立得 (768×1024)</option>
+                        <option value="1:1">1:1 经典方幅 (1024×1024)</option>
+                        <option value="4:3">4:3 横幅纪实 (1024×768)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">POSITIVE PROMPT / 全局正面画质提示词（自动叠加至所有生图）</label>
+                <textarea class="editor-textarea" id="cfg-img-pos" style="min-height:62px;" placeholder="如: masterpiece, natural light, clean aesthetic, film photography..."></textarea>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">NEGATIVE PROMPT / 全局负面过滤提示词</label>
+                <textarea class="editor-textarea" id="cfg-img-neg" style="min-height:62px;" placeholder="如: lowres, bad anatomy, bad hands, watermark, blurry, text..."></textarea>
+            </div>
+
+            <div class="editor-field" id="cfg-img-ref-opts">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <div>
+                        <label class="editor-label">REFERENCE LOCK / 本人出镜携带参考图</label>
+                        <div style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:1px;">仅角色发本人照片时启用，拍风景/他物绝不附带</div>
+                    </div>
+                    <div class="minimal-switch active" id="cfg-img-sendref" onclick="this.classList.toggle('active')"></div>
+                </div>
+                <div class="api-range-row" id="cfg-img-strength-row" style="margin-top:4px;">
+                    <label class="editor-label" style="font-size:8.5px;">DENOISING / 参考图重绘幅度 (SD WebUI)</label>
+                    <span class="api-val-badge" id="val-img-strength">0.62</span>
+                </div>
+                <input type="range" class="api-slider" id="cfg-img-strength" min="0.25" max="0.90" step="0.01" value="0.62" oninput="document.getElementById('val-img-strength').innerText=this.value">
+            </div>
+
+            <div style="display:flex; gap:6px; justify-content:flex-end; margin-top:4px;">
+                <button type="button" class="setting-btn outline" id="btn-pg-test-gen" onclick="DossierPhotoGen.testImageGeneration()">⚡ TEST / 测试生图</button>
+            </div>
+        `;
+        asrPanel.parentNode.insertBefore(imgPanel, asrPanel.nextSibling);
+
+        // 3.3 挂钩接口枢纽切换、载入与保存函数
+        if (typeof window.switchApiTab === 'function' && !window.switchApiTab.__withPhotoGen) {
+            const _prevSwitch = window.switchApiTab;
+            window.switchApiTab = function(tabKey, btnEl) {
+                const imgP = document.getElementById('api-panel-img');
+                if (tabKey === 'img') {
+                    document.querySelectorAll('#view-subpage-api .msg-subnav-btn').forEach(b => b.classList.remove('active'));
+                    if (btnEl) btnEl.classList.add('active');
+                    ['api-panel-llm', 'api-panel-tts', 'api-panel-asr'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.style.display = 'none';
+                    });
+                    if (imgP) imgP.style.display = 'flex';
+                    populateImageConfigToForm();
+                    return;
+                }
+                if (imgP) imgP.style.display = 'none';
+                return _prevSwitch.call(this, tabKey, btnEl);
+            };
+            window.switchApiTab.__withPhotoGen = true;
+        }
+
+        if (typeof window.openApiSubpage === 'function' && !window.openApiSubpage.__withPhotoGen) {
+            const _prevOpen = window.openApiSubpage;
+            window.openApiSubpage = function(...args) {
+                const res = _prevOpen.apply(this, args);
+                populateImageConfigToForm();
+                return res;
+            };
+            window.openApiSubpage.__withPhotoGen = true;
+        }
+
+        if (typeof window.commitApiSettings === 'function' && !window.commitApiSettings.__withPhotoGen) {
+            const _prevCommit = window.commitApiSettings;
+            window.commitApiSettings = function(...args) {
+                syncFormToPhotoConfig();
+                savePhotoConfig();
+                return _prevCommit.apply(this, args);
+            };
+            window.commitApiSettings.__withPhotoGen = true;
+        }
+    }
+
+    function populateImageConfigToForm() {
+        const c = state.config;
+        const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        setV('cfg-img-protocol', c.protocol || 'openai');
+        setV('cfg-img-url', c.baseUrl || '');
+        setV('cfg-img-key', c.apiKey || '');
+        setV('cfg-img-model', c.model || '');
+        setV('cfg-img-ratio', c.aspectRatio || '3:4');
+        setV('cfg-img-pos', c.positivePrompt || '');
+        setV('cfg-img-neg', c.negativePrompt || '');
+        setV('cfg-img-strength', c.refStrength ?? 0.62);
+        const stVal = document.getElementById('val-img-strength');
+        if (stVal) stVal.innerText = String(c.refStrength ?? 0.62);
+        document.getElementById('cfg-img-sendref')?.classList.toggle('active', c.sendRefImage !== false);
+        setApiModeUI(c.mode || 'auto', false);
+        syncProtocolHint();
+        refreshApiStatusPill();
+    }
+
+    function syncFormToPhotoConfig() {
+        const getV = (id) => (document.getElementById(id)?.value || '').trim();
+        const isVirtualOnly = document.getElementById('pg-mode-virtual')?.classList.contains('active');
+        state.config = {
+            mode: isVirtualOnly ? 'virtual_only' : 'auto',
+            protocol: document.getElementById('cfg-img-protocol')?.value || 'openai',
+            baseUrl: getV('cfg-img-url').replace(/\/+$/, ''),
+            apiKey: getV('cfg-img-key'),
+            model: getV('cfg-img-model') || 'Kwai-Kolors/Kolors',
+            aspectRatio: document.getElementById('cfg-img-ratio')?.value || '3:4',
+            positivePrompt: (document.getElementById('cfg-img-pos')?.value || '').trim(),
+            negativePrompt: (document.getElementById('cfg-img-neg')?.value || '').trim(),
+            refStrength: parseFloat(document.getElementById('cfg-img-strength')?.value) || 0.62,
+            sendRefImage: Boolean(document.getElementById('cfg-img-sendref')?.classList.contains('active'))
+        };
+    }
+
+    function setApiModeUI(mode, refreshPill = true) {
+        const m = mode === 'virtual_only' ? 'virtual_only' : 'auto';
+        document.getElementById('pg-mode-auto')?.classList.toggle('active', m === 'auto');
+        document.getElementById('pg-mode-virtual')?.classList.toggle('active', m === 'virtual_only');
+        if (refreshPill) refreshApiStatusPill();
+    }
+
+    function syncProtocolHint() {
+        const proto = document.getElementById('cfg-img-protocol')?.value || 'openai';
+        const tip = document.getElementById('cfg-img-proto-tip');
+        const strRow = document.getElementById('cfg-img-strength-row');
+        const strSlider = document.getElementById('cfg-img-strength');
+        const urlInp = document.getElementById('cfg-img-url');
+
+        if (proto === 'chat_image') {
+            if (tip) tip.innerText = '走 /chat/completions 协议，原生支持携带角色参考图锁定外貌（推荐 Gemini Image / GPT-4o 图像中转）。';
+            if (urlInp) urlInp.placeholder = '例如: https://api.openai.com/v1';
+        } else if (proto === 'sdwebui') {
+            if (tip) tip.innerText = '直连 SD WebUI / Forge，拍本人有参考图时自动走 img2img 垫图，拍风景自动走 txt2img。';
+            if (urlInp) urlInp.placeholder = '例如: http://127.0.0.1:7860';
+        } else {
+            if (tip) tip.innerText = '标准 OpenAI 生图协议 (/images/generations)，兼容硅基流动 Kolors/FLUX 及各大中转站。';
+            if (urlInp) urlInp.placeholder = '例如: https://api.siliconflow.cn/v1';
+        }
+        const showStrength = proto === 'sdwebui';
+        if (strRow) strRow.style.display = showStrength ? 'flex' : 'none';
+        if (strSlider) strSlider.style.display = showStrength ? 'block' : 'none';
+        refreshApiStatusPill();
+    }
+
+    function refreshApiStatusPill() {
+        const pill = document.getElementById('pg-api-status-pill');
+        if (!pill) return;
+        const isVirtualOnly = document.getElementById('pg-mode-virtual')?.classList.contains('active');
+        const proto = document.getElementById('cfg-img-protocol')?.value || 'openai';
+        const url = (document.getElementById('cfg-img-url')?.value || '').trim();
+        const key = (document.getElementById('cfg-img-key')?.value || '').trim();
+        const ready = !isVirtualOnly && (proto === 'sdwebui' ? Boolean(url) : Boolean(url && key));
+
+        pill.classList.toggle('is-ready', ready);
+        if (isVirtualOnly) {
+            pill.innerText = '自拟拍立得模式';
+        } else if (ready) {
+            pill.innerText = '● API 已就绪 · 实图显影';
+        } else {
+            pill.innerText = '未填API · 自动自拟拍立得';
+        }
+    }
+
+    // ================= 4. 动态挂载 UI：角色卡修纂页（形象提示词 + 参考图锁定） =================
+    function injectCharacterEditorVisualBlock() {
+        const editorCard = document.querySelector('#view-subpage-char-editor .editor-sheet-card');
+        const footer = editorCard?.querySelector('.editor-footer-actions');
+        if (!editorCard || !footer || document.getElementById('pg-char-visual-section')) return;
+
+        const block = document.createElement('div');
+        block.className = 'pg-section-divider';
+        block.id = 'pg-char-visual-section';
+        block.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="setting-section-title">VISUAL IDENTITY // 角色生图形象锁定</span>
+                <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted);">仅本人出镜时生效</span>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">APPEARANCE PROMPT / 人物固定外貌提示词（防止跑偏）</label>
+                <textarea class="editor-textarea" id="pg-char-appearance" style="min-height:66px;" placeholder="建议填入固定发色、瞳色、脸型、痣、体态或常穿风格（中英皆可，英文更稳）。拍风景/他物时系统会自动屏蔽此栏，绝不影响风景照。"></textarea>
+            </div>
+
+            <div class="editor-field">
+                <label class="editor-label">REFERENCE PHOTO / 锁定形象参考图（选填，垫图锁定长相）</label>
+                <div class="pg-ref-row">
+                    <div class="pg-ref-thumb" id="pg-char-ref-preview" onclick="document.getElementById('pg-char-ref-file').click()" title="轻触上传参考图">
+                        <span>REF<br>未设定</span>
+                    </div>
+                    <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
+                        <input type="text" class="custom-url-field" id="pg-char-ref-url" placeholder="输入参考图直链或点下方上传..." oninput="DossierPhotoGen.onCharRefUrlInput(this.value)">
+                        <div class="input-action-bar">
+                            <button type="button" class="setting-btn" style="flex:1;" onclick="document.getElementById('pg-char-ref-file').click()">上传参考图</button>
+                            <button type="button" class="setting-btn outline" onclick="DossierPhotoGen.clearCharRefInput()">清除</button>
+                            <input type="file" id="pg-char-ref-file" accept="image/*" style="display:none;" onchange="DossierPhotoGen.handleCharRefUpload(event)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        editorCard.insertBefore(block, footer);
+
+        // 挂钩打开编辑页 & 保存角色档案
+        if (typeof window.openCharacterEditor === 'function' && !window.openCharacterEditor.__withPhotoGen) {
+            const _prevOpenEdit = window.openCharacterEditor;
+            window.openCharacterEditor = function(charId = null) {
+                const res = _prevOpenEdit.call(this, charId);
+                populateCharVisualToEditor(charId);
+                return res;
+            };
+            window.openCharacterEditor.__withPhotoGen = true;
+        }
+
+        if (typeof window.saveCharacterDossier === 'function' && !window.saveCharacterDossier.__withPhotoGen) {
+            const _prevSaveChar = window.saveCharacterDossier;
+            window.saveCharacterDossier = async function(...args) {
+                const editingIdBefore = (document.getElementById('form-char-id')?.value || '').trim();
+                const appearancePrompt = (document.getElementById('pg-char-appearance')?.value || '').trim();
+                const rawRefUrl = (document.getElementById('pg-char-ref-url')?.value || '').trim();
+                const finalRefImg = rawRefUrl === LOCAL_REF_TOKEN ? state.pendingRefData : rawRefUrl;
+
+                const res = await _prevSaveChar.apply(this, args);
+
+                // 新建角色时，原逻辑会 unshift 至 characterList[0]
+                const resolvedId = editingIdBefore || (Array.isArray(characterList) && characterList[0] ? characterList[0].id : '');
+                if (resolvedId) {
+                    state.charVisuals[resolvedId] = {
+                        appearancePrompt,
+                        refImage: finalRefImg
+                    };
+                    await saveCharVisuals();
+                }
+                return res;
+            };
+            window.saveCharacterDossier.__withPhotoGen = true;
+        }
+    }
+
+    function updateCharRefThumbUI(imgSrc) {
+        const box = document.getElementById('pg-char-ref-preview');
+        if (!box) return;
+        const clean = String(imgSrc || '').trim();
+        if (clean && !clean.startsWith('[DB_REF]:')) {
+            box.innerHTML = `<img src="${clean}" alt="Ref">`;
+        } else {
+            box.innerHTML = `<span>REF<br>未设定</span>`;
+        }
+    }
+
+    function populateCharVisualToEditor(charId) {
+        const apInp = document.getElementById('pg-char-appearance');
+        const urlInp = document.getElementById('pg-char-ref-url');
+        state.pendingRefData = '';
+
+        if (!charId) {
+            if (apInp) apInp.value = '';
+            if (urlInp) urlInp.value = '';
+            updateCharRefThumbUI('');
+            return;
+        }
+
+        const vis = getCharVisual(charId);
+        if (apInp) apInp.value = vis.appearancePrompt || '';
+        if (vis.refImage && vis.refImage.startsWith('data:')) {
+            state.pendingRefData = vis.refImage;
+            if (urlInp) urlInp.value = LOCAL_REF_TOKEN;
+        } else {
+            if (urlInp) urlInp.value = vis.refImage || '';
+        }
+        updateCharRefThumbUI(vis.refImage);
+    }
+
+    // ================= 5. 动态挂载 UI：单聊设置页（拍照开关 + 频率 + 快捷进形象锁定） =================
+    function injectChatSettingsPhotoBlock() {
+        const stickerSelect = document.getElementById('cfg-sticker-freq');
+        const anchorField = stickerSelect?.closest('.editor-field');
+        if (!anchorField || document.getElementById('pg-chat-cfg-section')) return;
+
+        const block = document.createElement('div');
+        block.className = 'editor-field';
+        block.id = 'pg-chat-cfg-section';
+        block.style.cssText = 'margin-top:8px; padding-top:8px; border-top:1px dashed rgba(128,128,128,0.22); gap:6px;';
+        block.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div>
+                    <label class="editor-label">POLAROID PHOTO / 角色拍照发图开关</label>
+                    <div id="pg-chat-cfg-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px;">已开启 · 未填生图API时自动发自拟拍立得</div>
+                </div>
+                <div class="minimal-switch active" id="pg-cfg-photo-switch" onclick="DossierPhotoGen.toggleChatPhotoSwitchUI()"></div>
+            </div>
+            <div id="pg-cfg-photo-detail" style="display:flex; flex-direction:column; gap:6px;">
+                <select class="api-select-box" id="pg-cfg-photo-freq">
+                    <option value="ask">依情境自然响应（被要照片或特别想分享时拍 · 推荐）</option>
+                    <option value="low">偶尔随手拍（约 15% 概率主动发照）</option>
+                    <option value="medium">乐于分享（约 35% 概率主动发照）</option>
+                    <option value="high">热衷拍照记录（约 60% 概率主动发照）</option>
+                </select>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <span id="pg-cfg-visual-summary" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">形象锁定：未设外貌词 · 未传参考图</span>
+                    <button type="button" class="btn-sub-action" style="padding:2px 8px; font-size:7px; flex-shrink:0;" onclick="DossierPhotoGen.jumpToCharVisualEditor()">编辑形象锁定 ↗</button>
+                </div>
+            </div>
+        `;
+        anchorField.parentNode.insertBefore(block, anchorField.nextSibling);
+
+        if (typeof window.triggerChatSettings === 'function' && !window.triggerChatSettings.__withPhotoGen) {
+            const _prevCfg = window.triggerChatSettings;
+            window.triggerChatSettings = function(...args) {
+                const res = _prevCfg.apply(this, args);
+                populateChatPhotoSettingsUI(currentChatCharId);
+                return res;
+            };
+            window.triggerChatSettings.__withPhotoGen = true;
+        }
+
+        if (typeof window.saveCurrentChatSettings === 'function' && !window.saveCurrentChatSettings.__withPhotoGen) {
+            const _prevSave = window.saveCurrentChatSettings;
+            window.saveCurrentChatSettings = async function(...args) {
+                const cid = currentChatCharId;
+                if (cid) {
+                    const enabled = Boolean(document.getElementById('pg-cfg-photo-switch')?.classList.contains('active'));
+                    const freq = document.getElementById('pg-cfg-photo-freq')?.value || 'ask';
+                    state.charPrefs[cid] = { enabled, freq };
+                    await saveCharPrefs();
+                }
+                return _prevSave.apply(this, args);
+            };
+            window.saveCurrentChatSettings.__withPhotoGen = true;
+        }
+    }
+
+    function populateChatPhotoSettingsUI(charId) {
+        const pref = getCharPhotoPref(charId);
+        const vis = getCharVisual(charId);
+        const sw = document.getElementById('pg-cfg-photo-switch');
+        const freqSel = document.getElementById('pg-cfg-photo-freq');
+        const summary = document.getElementById('pg-cfg-visual-summary');
+
+        if (sw) sw.classList.toggle('active', pref.enabled);
+        if (freqSel) freqSel.value = pref.freq;
+        refreshChatPhotoTipUI();
+
+        if (summary) {
+            const pTag = vis.appearancePrompt ? '已填外貌词' : '未填外貌词';
+            const rTag = vis.refImage ? '已锁参考图' : '未传参考图';
+            summary.innerText = `形象锁定：${pTag} · ${rTag}`;
+        }
+    }
+
+    function refreshChatPhotoTipUI() {
+        const on = Boolean(document.getElementById('pg-cfg-photo-switch')?.classList.contains('active'));
+        const detail = document.getElementById('pg-cfg-photo-detail');
+        const tip = document.getElementById('pg-chat-cfg-tip');
+        if (detail) detail.style.display = on ? 'flex' : 'none';
+        if (tip) {
+            if (!on) {
+                tip.innerText = '已关闭 · 对方不会发送照片或拍立得卡片';
+            } else {
+                tip.innerText = hasConfiguredImageApi()
+                    ? '已开启 · 当前走生图 API 实图显影模式'
+                    : '已开启 · 当前未填生图 API，将发自拟文字拍立得卡片';
+            }
+        }
+    }
+
+    // ================= 6. 拍立得展阅详情弹窗 =================
+    function mountPolaroidViewerModal() {
+        if (document.getElementById('pg-polaroid-viewer-modal')) return;
+        const html = `
+            <div class="memory-modal-overlay" id="pg-polaroid-viewer-modal" onclick="if(event.target===this) DossierPhotoGen.closeViewer()">
+                <div class="memory-modal-sheet">
+                    <div class="memory-modal-head">
+                        <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;" id="pg-vw-head-title">映象拍立得 // POLAROID</span>
+                        <button type="button" class="memory-modal-close" onclick="DossierPhotoGen.closeViewer()">✕</button>
+                    </div>
+
+                    <div class="pg-viewer-polaroid-box">
+                        <div class="pg-viewer-img-wrap" id="pg-vw-visual-host"></div>
+                        <div class="pg-polaroid-foot">
+                            <div class="pg-polaroid-caption" id="pg-vw-caption" style="font-size:12.5px; white-space:normal;">--</div>
+                            <div class="pg-polaroid-meta">
+                                <span id="pg-vw-mode-meta">--</span>
+                                <span id="pg-vw-time-meta">--</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pg-viewer-desc-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span class="editor-label">SCENE DESCRIPTION // 画面详述</span>
+                            <button type="button" class="btn-sub-action" style="padding:2px 7px; font-size:7px;" onclick="DossierPhotoGen.toggleViewerPrompt()">查看生图词</button>
+                        </div>
+                        <div class="pg-viewer-desc-text" id="pg-vw-desc">--</div>
+                        <div class="pg-viewer-prompt-fold" id="pg-vw-prompt-box" style="display:none;"></div>
+                    </div>
+
+                    <div id="pg-vw-error-tip" style="display:none; font-family:var(--font-typewriter); font-size:7.5px; color:#b54a3f; line-height:1.5;"></div>
+
+                    <div style="display:flex; gap:7px; flex-wrap:wrap;" id="pg-vw-actions"></div>
+                </div>
+            </div>
+        `;
+        if (window.DossierBus && typeof window.DossierBus.mountHtml === 'function') {
+            window.DossierBus.mountHtml('pg-polaroid-viewer-modal', html);
+            window.DossierBus.registerOverlay('pg-polaroid-viewer-modal', () => closeViewer());
+        }
+    }
+
+    async function resolvePhotoImageSrc(msg) {
+        if (!msg || !msg.photoId) return '';
+        if (runtimePhotoImgCache.has(msg.photoId)) {
+            return runtimePhotoImgCache.get(msg.photoId);
+        }
+        if (msg.photoImgUrl && !String(msg.photoImgUrl).startsWith('[DB_REF]:')) {
+            runtimePhotoImgCache.set(msg.photoId, msg.photoImgUrl);
+            return msg.photoImgUrl;
+        }
+        const dbKey = `photo_gen_img_${msg.photoId}`;
+        const saved = await DossierDB.get(dbKey);
+        if (typeof saved === 'string' && saved) {
+            runtimePhotoImgCache.set(msg.photoId, saved);
+            return saved;
+        }
+        return '';
+    }
+
+    async function openPolaroidViewer(charId, msgId, e) {
+        if (e) e.stopPropagation();
+        if (typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode) return;
+        const cid = charId || currentChatCharId;
+        if (!cid) return;
+        const msg = (chatHistories[cid] || []).find(m => m && m.id === msgId);
+        if (!msg) return;
+
+        state.viewingMsgRef = { charId: cid, msgId: msg.id, photoId: msg.photoId };
+        await renderPolaroidViewerModal(msg);
+        document.getElementById('pg-polaroid-viewer-modal')?.classList.add('active');
+    }
+
+    async function renderPolaroidViewerModal(msg) {
+        const isSelfPhoto = msg.photoMode === 'self';
+        const status = msg.photoStatus || 'virtual';
+        const imgSrc = status === 'ready' ? await resolvePhotoImageSrc(msg) : '';
+
+        document.getElementById('pg-vw-head-title').innerText =
+            status === 'ready' ? '显影实图 // POLAROID' : (status === 'developing' ? '显影中 // DEVELOPING' : '自拟拍立得 // SNAPSHOT');
+        document.getElementById('pg-vw-caption').innerText = msg.photoCaption || '此刻留影';
+        document.getElementById('pg-vw-mode-meta').innerText = isSelfPhoto ? 'PORTRAIT // 本人出镜' : 'SCENERY // 随手取景';
+        document.getElementById('pg-vw-time-meta').innerText = formatPolaroidDate(msg.timestamp);
+        document.getElementById('pg-vw-desc').innerText = msg.photoDesc || '照片定格了此刻的光影瞬间。';
+
+        const promptBox = document.getElementById('pg-vw-prompt-box');
+        if (promptBox) {
+            promptBox.style.display = 'none';
+            promptBox.innerText = `FINAL PROMPT:\n${msg.photoFinalPrompt || msg.photoPrompt || '（纯文字描述）'}`;
+        }
+
+        const errTip = document.getElementById('pg-vw-error-tip');
+        if (errTip) {
+            if (msg.photoError) {
+                errTip.style.display = 'block';
+                errTip.innerText = `显影提示：${msg.photoError}（已自动保留自拟拍立得描述）`;
+            } else {
+                errTip.style.display = 'none';
+                errTip.innerText = '';
+            }
+        }
+
+        const visHost = document.getElementById('pg-vw-visual-host');
+        if (visHost) {
+            if (status === 'ready' && imgSrc) {
+                visHost.innerHTML = `<img src="${imgSrc}" alt="${escHtml(msg.photoCaption || '')}" onclick="if(typeof openDossierImageLightboxByUrl==='function') openDossierImageLightboxByUrl(this.src)">`;
+            } else if (status === 'developing') {
+                visHost.innerHTML = `
+                    <div class="pg-developing-stage" style="height:220px;">
+                        <div class="pg-dev-spinner"></div>
+                        <span class="pg-virtual-label">DEVELOPING // 正在显影中...</span>
+                    </div>`;
+            } else {
+                visHost.innerHTML = `
+                    <div class="pg-virtual-stage" style="height:190px;">
+                        <span class="pg-corner tl"></span><span class="pg-corner tr"></span>
+                        <span class="pg-corner bl"></span><span class="pg-corner br"></span>
+                        <div class="pg-shutter-ring">
+                            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                        </div>
+                        <span class="pg-virtual-label">${isSelfPhoto ? 'SELF SNAPSHOT // 自拟个人拍立得' : 'SCENE SNAPSHOT // 自拟风物拍立得'}</span>
+                        <span style="font-family:var(--font-typewriter); font-size:7px; opacity:0.65;">下方为定格画面细节</span>
+                    </div>`;
+            }
+        }
+
+        const actHost = document.getElementById('pg-vw-actions');
+        if (actHost) {
+            const apiReady = hasConfiguredImageApi();
+            const isBusy = state.generatingIds.has(msg.photoId);
+            const btns = [];
+
+            if (status === 'ready' && imgSrc) {
+                btns.push(`<button type="button" class="glass-btn" onclick="DossierPhotoGen.downloadCurrentViewerImg()">保存原图</button>`);
+            }
+            if (apiReady) {
+                const regenLabel = isBusy
+                    ? '显影中...'
+                    : (status === 'ready' ? '↻ 重新显影' : '⚡ 显影成实图');
+                btns.push(`<button type="button" class="primary-glass-btn" style="flex:1;" ${isBusy ? 'disabled' : ''} onclick="DossierPhotoGen.retryDevelopViewingPhoto()">${regenLabel}</button>`);
+            } else {
+                btns.push(`<button type="button" class="glass-btn" style="flex:1;" onclick="DossierPhotoGen.openImagingApiConfig()">前往配置生图 API</button>`);
+            }
+            btns.push(`<button type="button" class="glass-btn" onclick="DossierPhotoGen.closeViewer()">合上</button>`);
+            actHost.innerHTML = btns.join('');
+        }
+    }
+
+    function closeViewer() {
+        document.getElementById('pg-polaroid-viewer-modal')?.classList.remove('active');
+        state.viewingMsgRef = null;
+    }
+
+    // ================= 7. 生图核心请求引擎（三协议 + 人物形象防跑偏隔离） =================
+    function composePromptsForPhoto(charId, photoMode, rawScenePrompt, rawDesc) {
+        const isSelf = photoMode === 'self';
+        const vis = getCharVisual(charId);
+        const posGlobal = String(state.config.positivePrompt || '').trim();
+        const negGlobal = String(state.config.negativePrompt || '').trim();
+        const coreSubject = String(rawScenePrompt || rawDesc || 'aesthetic candid photograph').trim();
+
+        const posParts = [];
+        // 关键隔离：仅 self 模式才拼入角色固定外貌提示词；scene 模式绝不拼入
+        if (isSelf && vis.appearancePrompt) {
+            posParts.push(vis.appearancePrompt);
+        }
+        posParts.push(coreSubject);
+        if (posGlobal) posParts.push(posGlobal);
+
+        const useRefImg = Boolean(isSelf && state.config.sendRefImage && vis.refImage);
+        return {
+            prompt: posParts.join(', '),
+            negativePrompt: negGlobal,
+            refImage: useRefImg ? vis.refImage : ''
+        };
+    }
+
+    async function convertImageUrlToCompressedDataUrl(rawUrl) {
+        if (!rawUrl) return '';
+        if (rawUrl.startsWith('data:image/')) {
+            try {
+                const blob = await fetch(rawUrl).then(r => r.blob());
+                if (typeof compressImageToJpeg === 'function') {
+                    return await compressImageToJpeg(blob, 1080, 0.86);
+                }
+            } catch (e) {}
+            return rawUrl;
+        }
+        // 尝试拉取远程临时图并永久转存本地，遇 CORS 则安全回退原始直链
+        try {
+            const resp = await fetch(rawUrl);
+            if (!resp.ok) return rawUrl;
+            const blob = await resp.blob();
+            if (typeof compressImageToJpeg === 'function') {
+                return await compressImageToJpeg(blob, 1080, 0.86);
+            }
+            return await new Promise((resolve) => {
+                const fr = new FileReader();
+                fr.onload = () => resolve(fr.result || rawUrl);
+                fr.onerror = () => resolve(rawUrl);
+                fr.readAsDataURL(blob);
+            });
+        } catch (err) {
+            return rawUrl;
+        }
+    }
+
+    async function requestImageFromApi({ prompt, negativePrompt, refImage }) {
+        const cfg = state.config;
+        const proto = cfg.protocol || 'openai';
+        const base = String(cfg.baseUrl || '').trim().replace(/\/+$/, '');
+        const key = String(cfg.apiKey || '').trim();
+        const model = String(cfg.model || '').trim();
+        const aspect = ASPECT_SIZE_MAP[cfg.aspectRatio] || ASPECT_SIZE_MAP['3:4'];
+
+        if (!base) throw new Error('未填写生图 API 地址');
+        if (proto !== 'sdwebui' && !key) throw new Error('未填写生图 API 密钥');
+
+        // ---- 协议 1：SD WebUI (/sdapi/v1/txt2img & img2img) ----
+        if (proto === 'sdwebui') {
+            const useImg2Img = Boolean(refImage);
+            const cleanBase = base.replace(/\/sdapi\/v1\/(?:txt2img|img2img)$/i, '');
+            const endpoint = `${cleanBase}/sdapi/v1/${useImg2Img ? 'img2img' : 'txt2img'}`;
+            const body = {
+                prompt,
+                negative_prompt: negativePrompt || '',
+                width: aspect.w,
+                height: aspect.h,
+                steps: 24,
+                cfg_scale: 7
+            };
+            if (useImg2Img) {
+                body.init_images = [refImage];
+                body.denoising_strength = Number(cfg.refStrength) || 0.62;
+            }
+            const headers = { 'Content-Type': 'application/json' };
+            if (key) headers['Authorization'] = `Bearer ${key}`;
+
+            const resp = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(body) });
+            if (!resp.ok) throw new Error(`SD WebUI HTTP ${resp.status}`);
+            const data = await resp.json();
+            const b64 = Array.isArray(data?.images) ? data.images[0] : '';
+            if (!b64) throw new Error('SD WebUI 未返回图像数据');
+            return b64.startsWith('data:') ? b64 : `data:image/png;base64,${b64}`;
+        }
+
+        // ---- 协议 2：Chat 多模态生图 (/chat/completions · 天然支持参考图锁定) ----
+        if (proto === 'chat_image') {
+            const endpoint = /\/chat\/completions$/i.test(base) ? base : `${base}/chat/completions`;
+            const negClause = negativePrompt ? `\nAvoid: ${negativePrompt}` : '';
+            const textInstruction = refImage
+                ? `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio). Strictly preserve the exact facial features, hair color, eye color, and identity of the person in the reference image, while placing them naturally in this new scene:\n${prompt}${negClause}\nOutput the generated image directly.`
+                : `Generate a single natural candid photograph (${aspect.ratioCss} aspect ratio) matching this description:\n${prompt}${negClause}\nOutput the generated image directly.`;
+
+            const userContent = refImage
+                ? [
+                    { type: 'text', text: textInstruction },
+                    { type: 'image_url', image_url: { url: refImage, detail: 'high' } }
+                ]
+                : textInstruction;
+
+            const resp = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${key}`
+                },
+                body: JSON.stringify({
+                    model: model || 'gemini-2.5-flash-image-preview',
+                    messages: [{ role: 'user', content: userContent }],
+                    modalities: ['image', 'text']
+                })
+            });
+
+            let finalResp = resp;
+            if (resp.status === 400) {
+                // 部分中转站不接受 modalities 字段，自动剥离重试
+                finalResp = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+                    body: JSON.stringify({
+                        model: model || 'gemini-2.5-flash-image-preview',
+                        messages: [{ role: 'user', content: userContent }]
+                    })
+                });
+            }
+            if (!finalResp.ok) {
+                const errT = await finalResp.text().catch(() => '');
+                throw new Error(`HTTP ${finalResp.status} ${errT.slice(0, 120)}`);
+            }
+            const data = await finalResp.json();
+            if (data?.error) throw new Error(data.error.message || '生图接口返回错误');
+
+            const msg = data?.choices?.[0]?.message || {};
+            // 1) message.images 数组
+            if (Array.isArray(msg.images) && msg.images[0]) {
+                const u = msg.images[0]?.image_url?.url || msg.images[0]?.url || msg.images[0];
+                if (typeof u === 'string' && u) return u;
+            }
+            // 2) content 数组含 image_url / inline_data
+            if (Array.isArray(msg.content)) {
+                for (const part of msg.content) {
+                    if (part?.image_url?.url) return part.image_url.url;
+                    if (part?.inline_data?.data) {
+                        return `data:${part.inline_data.mime_type || 'image/png'};base64,${part.inline_data.data}`;
+                    }
+                }
+            }
+            // 3) Markdown 图片或直链
+            const txt = typeof msg.content === 'string' ? msg.content : '';
+            const mdMatch = txt.match(/!\[[^\]]*\]\((data:image\/[^)\s]+|https?:\/\/[^)\s]+)\)/i);
+            if (mdMatch && mdMatch[1]) return mdMatch[1];
+            const b64Match = txt.match(/(data:image\/[a-zA-Z+]+;base64,[A-Za-z0-9+/=]+)/);
+            if (b64Match && b64Match[1]) return b64Match[1];
+            const urlMatch = txt.match(/(https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|webp)(?:\?[^\s"'<>]*)?)/i);
+            if (urlMatch && urlMatch[1]) return urlMatch[1];
+
+            throw new Error('接口未返回可识别的图片结果');
+        }
+
+        // ---- 协议 3：OpenAI 兼容生图 (/images/generations) ----
+        const endpoint = /\/images\/(?:generations|edits)$/i.test(base)
+            ? base
+            : `${base}/images/generations`;
+
+        const payload = {
+            model: model || 'Kwai-Kolors/Kolors',
+            prompt,
+            n: 1,
+            size: aspect.size
+        };
+        if (negativePrompt) payload.negative_prompt = negativePrompt;
+        if (refImage) payload.image = refImage; // 硅基流动等支持图生图参考参数
+
+        const postOpenAI = (b) => fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${key}`
+            },
+            body: JSON.stringify(b)
+        });
+
+        let resp = await postOpenAI(payload);
+        // 若严格端点（如官方 DALL-E / 部分中转）拒收 image 或 negative_prompt，逐级精简重试
+        if (resp.status === 400 && (payload.image || payload.negative_prompt)) {
+            const slim = { model: payload.model, prompt: payload.prompt, n: 1, size: payload.size };
+            if (negativePrompt) slim.negative_prompt = negativePrompt;
+            resp = await postOpenAI(slim);
+            if (resp.status === 400 && slim.negative_prompt) {
+                delete slim.negative_prompt;
+                resp = await postOpenAI(slim);
+            }
+            if (resp.status === 400 && slim.size !== '1024x1024') {
+                slim.size = '1024x1024';
+                resp = await postOpenAI(slim);
+            }
+        }
+
+        if (!resp.ok) {
+            const errTxt = await resp.text().catch(() => '');
+            throw new Error(`HTTP ${resp.status} ${errTxt.slice(0, 140)}`);
+        }
+        const data = await resp.json();
+        if (data?.error) throw new Error(data.error.message || '生图返回错误');
+
+        const first = (Array.isArray(data?.data) ? data.data[0] : null)
+            || (Array.isArray(data?.images) ? data.images[0] : null);
+        if (!first) throw new Error('生图接口未返回图像数组');
+
+        if (first.b64_json) return `data:image/png;base64,${first.b64_json}`;
+        if (first.url) return first.url;
+        if (typeof first === 'string') return first.startsWith('http') || first.startsWith('data:') ? first : `data:image/png;base64,${first}`;
+        throw new Error('未能解析返回的图片地址');
+    }
+
+    async function developPhotoMessageInBackground(photoId, charId) {
+        if (!photoId || !charId || state.generatingIds.has(photoId)) return;
+        const list = chatHistories[charId] || [];
+        const msg = list.find(m => m && m.photoId === photoId);
+        if (!msg) return;
+
+        state.generatingIds.add(photoId);
+        msg.photoStatus = 'developing';
+        msg.photoError = '';
+        refreshChatAndViewerForPhoto(charId, msg);
+
+        try {
+            const composed = composePromptsForPhoto(charId, msg.photoMode, msg.photoPrompt, msg.photoDesc);
+            msg.photoFinalPrompt = composed.prompt;
+
+            const rawResult = await requestImageFromApi(composed);
+            const persistedImg = await convertImageUrlToCompressedDataUrl(rawResult);
+            if (!persistedImg) throw new Error('图片数据为空');
+
+            const dbKey = `photo_gen_img_${photoId}`;
+            await DossierDB.save(dbKey, persistedImg);
+            runtimePhotoImgCache.set(photoId, persistedImg);
+
+            msg.photoStatus = 'ready';
+            msg.photoImgUrl = `[DB_REF]:${dbKey}`;
+            msg.photoError = '';
+            msg.photoAspect = state.config.aspectRatio || '3:4';
+        } catch (err) {
+            // 生图受阻时优雅降级为自拟拍立得，不丢画面描述
+            msg.photoStatus = 'virtual';
+            msg.photoError = err.message || '生图请求失败';
+        } finally {
+            state.generatingIds.delete(photoId);
+            if (typeof saveChatToStorage === 'function') saveChatToStorage();
+            refreshChatAndViewerForPhoto(charId, msg);
+        }
+    }
+
+    function refreshChatAndViewerForPhoto(charId, msg) {
+        if (currentChatCharId === charId && document.getElementById('view-chat-chamber')?.classList.contains('active')) {
+            if (typeof renderChatStream === 'function') {
+                renderChatStream({ preserveScroll: true });
+            }
+        }
+        if (state.viewingMsgRef && state.viewingMsgRef.photoId === msg.photoId &&
+            document.getElementById('pg-polaroid-viewer-modal')?.classList.contains('active')) {
+            renderPolaroidViewerModal(msg);
+        }
+    }
+
+    // ================= 8. 拍立得消息卡片渲染（接入 DossierBus） =================
+    function buildPolaroidCardHtml(msg) {
+        const cid = currentChatCharId || '';
+        const safeMid = escHtml(msg.id);
+        const safeCid = escHtml(cid);
+        const isSelf = msg.photoMode === 'self';
+        const status = msg.photoStatus || 'virtual';
+        const ratioKey = msg.photoAspect || state.config.aspectRatio || '3:4';
+        const ratioClass = ratioKey === '1:1' ? 'ratio-1-1' : (ratioKey === '4:3' ? 'ratio-4-3' : '');
+        const modeTag = isSelf ? 'SELF' : 'SCENE';
+        const caption = msg.photoCaption || (isSelf ? '随手留影' : '眼前一景');
+        const dateLabel = formatPolaroidDate(msg.timestamp);
+
+        let frameInner = '';
+        let hasRealImgClass = '';
+
+        if (status === 'ready') {
+            const cached = runtimePhotoImgCache.get(msg.photoId);
+            if (cached) {
+                hasRealImgClass = 'has-real-img';
+                frameInner = `<img class="pg-polaroid-img" src="${cached}" alt="${escHtml(caption)}">`;
+            } else {
+                // 异步从 IndexedDB 唤醒原图填入，避免阻塞列表渲染
+                frameInner = `
+                    <div class="pg-developing-stage" id="pg-lazy-${escHtml(msg.photoId)}">
+                        <div class="pg-dev-spinner"></div>
+                        <span class="pg-virtual-label">LOADING // 显影读取</span>
+                    </div>`;
+                resolvePhotoImageSrc(msg).then(src => {
+                    if (!src) return;
+                    const slot = document.getElementById(`pg-lazy-${msg.photoId}`);
+                    if (slot && slot.parentNode) {
+                        slot.parentNode.classList.add('has-real-img');
+                        slot.outerHTML = `<img class="pg-polaroid-img" src="${src}" alt="${escHtml(caption)}">`;
+                    }
+                });
+            }
+        } else if (status === 'developing') {
+            frameInner = `
+                <div class="pg-developing-stage">
+                    <div class="pg-dev-spinner"></div>
+                    <span class="pg-virtual-label">DEVELOPING // 正在显影</span>
+                </div>`;
+        } else {
+            frameInner = `
+                <div class="pg-virtual-stage">
+                    <div class="pg-shutter-ring">
+                        <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    </div>
+                    <span class="pg-virtual-label">${isSelf ? 'PORTRAIT · 拍立得' : 'SNAPSHOT · 拍立得'}</span>
+                    <div class="pg-virtual-excerpt">${escHtml(msg.photoDesc || '照片定格了此刻画面')}</div>
+                    <span class="pg-virtual-tap">轻触展阅画面 ↗</span>
+                </div>`;
+        }
+
+        return `
+            <div class="pg-polaroid-card" onclick="DossierPhotoGen.openViewer('${safeCid}', '${safeMid}', event)">
+                <div class="pg-polaroid-frame ${ratioClass} ${hasRealImgClass}">
+                    <span class="pg-corner tl"></span>
+                    <span class="pg-corner tr"></span>
+                    <span class="pg-corner bl"></span>
+                    <span class="pg-corner br"></span>
+                    <span class="pg-mode-chip">${modeTag}</span>
+                    ${frameInner}
+                </div>
+                <div class="pg-polaroid-foot">
+                    <div class="pg-polaroid-caption">${escHtml(caption)}</div>
+                    <div class="pg-polaroid-meta">
+                        <span>${status === 'ready' ? 'POLAROID' : (status === 'developing' ? 'DEVELOPING' : 'SNAPSHOT')}</span>
+                        <span>${escHtml(dateLabel)}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // ================= 9. 注册进 DossierBus（提示词注入 + 标签解析 + 卡片渲染 + 清理） =================
+    function registerWithDossierBus() {
+        if (!window.DossierBus) return;
+
+        // 9.1 提示词注入：让对方自然知道这是“拍照/发照片”，并精准区分本人(self)与风景他物(scene)
+        window.DossierBus.registerPromptHook(({ targetCharId, isGroup, sysText }) => {
+            if (isGroup || !targetCharId) return '';
+            // 仅在正式单聊和主动寻访时注入
+            if (!sysText.includes('【发信模式与特殊交互指令】') && !sysText.includes('【自主寻访决策任务】')) {
+                return '';
+            }
+            const pref = getCharPhotoPref(targetCharId);
+            if (!pref.enabled) return '';
+
+            const freqHintMap = {
+                ask: '仅当对方明确向你要照片/让你拍照，或当前氛围非常适合分享眼前景象时，再自然拍一张发送（平时切勿每轮强行发图）。',
+                low: '日常聊天中偶尔可以随手拍一张分享（约 15% 概率）；若对方主动要照片则自然响应。',
+                medium: '你比较喜欢用照片分享日常，合适的话题下可以自然发一张拍立得（约 35% 概率）；对方要照片时更会积极拍给对方。',
+                high: '你非常热衷于拍照记录生活并分享给对方（约 60% 概率穿插发照）。'
+            };
+
+            return `【拍照与发照片能力（像真人聊天一样自然发拍立得照片）】：
+- 你随时可以拿起手机拍照发给对方（例如自拍、展示穿搭、拍下眼前的风景、食物、桌面、街景、雨夜或宠物）。
+- 频率把握：${freqHintMap[pref.freq] || freqHintMap.ask}
+- 发送照片时必须单独占一段（与其他文字气泡之间用 ||| 分隔），单轮最多发 1 张，严格遵守以下格式：
+  1) 照片中【包含你自己】（自拍、他拍、露脸、半身/全身出镜）：
+     [PHOTO:self|中文画面详述（30~80字，细腻写清你的表情、动作、穿着、光影和环境氛围）|英文生图提示词（只写本次动作、表情、服饰、构图与光线，无需重复基础外貌）|极简题签（4~10字）]
+  2) 照片中【不含你自己】（纯风景、咖啡美食、宠物、物品、窗外雨景等）：
+     [PHOTO:scene|中文画面详述（30~80字，细腻写清拍摄主体、构图与光影氛围）|英文生图提示词（只写该风景或静物本身，切勿出现人物）|极简题签（4~10字）]
+- 示例（拍自己）：[PHOTO:self|靠在落地窗边的暗色沙发上微微偏头看镜头，袖口半挽，窗外暮色冷光落在肩侧，神色淡然带着一点笑意。|leaning on dark sofa by floor-to-ceiling window, slight head tilt looking at camera, rolled-up sleeves, cool dusk light, candid smartphone selfie, shallow depth of field|窗边暮色]
+- 示例（拍风景）：[PHOTO:scene|雨后刚放晴的街角咖啡馆外摆，木桌上放着一杯半满的冰美式，玻璃杯壁挂着细密水珠，远处湿润石板路映出浅灰天光。|iced americano coffee on outdoor wooden table after rain, water droplets on glass, quiet street corner, overcast soft daylight, minimal ins photography|雨后冰美式]`;
+        });
+
+        // 9.2 标签解析器：高容错解析 [PHOTO:...] / [照片:...] / [拍照:...]
+        window.DossierBus.registerReplyTag(['PHOTO', '照片', '拍照', '图片'], {
+            onParse(inner) {
+                const rawParts = String(inner || '').split(/[|｜]/).map(s => s.trim());
+                if (rawParts.length === 0 || !rawParts.join('')) return null;
+
+                let mode = '';
+                let desc = '';
+                let prompt = '';
+                let caption = '';
+
+                const firstLower = (rawParts[0] || '').toLowerCase();
+                const isExplicitSelf = /^(?:self|portrait|me|char|自拍|本人|人像|人物)$/.test(firstLower);
+                const isExplicitScene = /^(?:scene|scenery|view|object|food|风景|景物|静物|环境|他物|其他)$/.test(firstLower);
+
+                if (isExplicitSelf || isExplicitScene) {
+                    mode = isExplicitSelf ? 'self' : 'scene';
+                    desc = rawParts[1] || '';
+                    prompt = rawParts[2] || '';
+                    caption = rawParts[3] || '';
+                } else {
+                    desc = rawParts[0] || '';
+                    prompt = rawParts[1] || '';
+                    caption = rawParts[2] || '';
+                    mode = /(?:自拍|镜子里|看镜头|对着镜头|我穿着|露脸|半身照)/.test(desc) ? 'self' : 'scene';
+                }
+
+                if (!desc && !prompt) return null;
+                if (!desc) desc = prompt;
+                if (!caption) {
+                    const cleanSnippet = desc.replace(/[，。！？、；：“”"'\s]+/g, ' ').trim();
+                    caption = cleanSnippet.slice(0, 10) + (cleanSnippet.length > 10 ? '…' : '');
+                }
+
+                const willUseApi = hasConfiguredImageApi();
+                const photoId = 'pht_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
+                return {
+                    type: 'photo_card',
+                    photoId,
+                    photoMode: mode,
+                    photoCaption: caption,
+                    photoDesc: desc,
+                    photoPrompt: prompt || desc,
+                    photoAspect: state.config.aspectRatio || '3:4',
+                    photoStatus: willUseApi ? 'developing' : 'virtual',
+                    photoImgUrl: '',
+                    photoError: '',
+                    text: `[发了一张${mode === 'self' ? '个人' : ''}照片 · ${caption}] ${desc}`
+                };
+            },
+
+            async onDeliver(burst, charId) {
+                if (!burst || !burst.photoId || !charId) return;
+                if (burst.photoStatus === 'developing' && hasConfiguredImageApi()) {
+                    // 延迟 180ms 确保消息对象已推入 chatHistories 并渲染“显影中”卡片，再于后台静默出图
+                    setTimeout(() => {
+                        developPhotoMessageInBackground(burst.photoId, charId);
+                    }, 180);
+                }
+            }
+        });
+
+        // 9.3 注册自定义卡片渲染、名录摘要、弹条摘要、长按引用
+        window.DossierBus.registerMessageType('photo_card', {
+            renderCard(msg) {
+                return buildPolaroidCardHtml(msg);
+            },
+            previewText(msg) {
+                return `[照片] ${msg.photoCaption || (msg.photoDesc || '').slice(0, 18)}`;
+            },
+            toastText(msg) {
+                return `发来一张拍立得 · ${msg.photoCaption || (msg.photoDesc || '').slice(0, 18)}`;
+            },
+            quoteText(msg) {
+                return `[照片：${msg.photoCaption || (msg.photoDesc || '').slice(0, 24)}]`;
+            }
+        });
+
+        // 9.4 角色删除时自动清理其形象提示词、参考图与拍照偏好
+        window.DossierBus.registerCharCleanup(async (charId) => {
+            let changedVis = false;
+            let changedPref = false;
+            if (state.charVisuals[charId]) {
+                delete state.charVisuals[charId];
+                changedVis = true;
+            }
+            if (state.charPrefs[charId]) {
+                delete state.charPrefs[charId];
+                changedPref = true;
+            }
+            await DossierDB.delete(`photo_ref_${charId}`);
+            if (changedVis) await saveCharVisuals();
+            if (changedPref) await saveCharPrefs();
+        });
+    }
+
+    // ================= 10. 暴露给按钮的公共交互接口 =================
+    window.DossierPhotoGen = {
+        setApiModeUI,
+        syncProtocolHint,
+        refreshApiStatusPill,
+        openViewer: openPolaroidViewer,
+        closeViewer,
+
+        toggleChatPhotoSwitchUI() {
+            document.getElementById('pg-cfg-photo-switch')?.classList.toggle('active');
+            refreshChatPhotoTipUI();
+        },
+
+        jumpToCharVisualEditor() {
+            const cid = currentChatCharId;
+            if (!cid) return;
+            if (typeof closeChatSettings === 'function') closeChatSettings();
+            if (typeof openCharacterEditor === 'function') {
+                openCharacterEditor(cid);
+                setTimeout(() => {
+                    document.getElementById('pg-char-visual-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 140);
+            }
+        },
+
+        onCharRefUrlInput(val) {
+            const v = String(val || '').trim();
+            if (v === LOCAL_REF_TOKEN) return;
+            state.pendingRefData = '';
+            updateCharRefThumbUI(v);
+        },
+
+        async handleCharRefUpload(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+                const dataUrl = typeof compressImageToJpeg === 'function'
+                    ? await compressImageToJpeg(file, 960, 0.86)
+                    : await new Promise((res, rej) => {
+                        const fr = new FileReader();
+                        fr.onload = ev => res(ev.target.result);
+                        fr.onerror = rej;
+                        fr.readAsDataURL(file);
+                    });
+                state.pendingRefData = dataUrl;
+                const urlInp = document.getElementById('pg-char-ref-url');
+                if (urlInp) urlInp.value = LOCAL_REF_TOKEN;
+                updateCharRefThumbUI(dataUrl);
+            } catch (err) {
+                alert('参考图载入受阻：' + err.message);
+            }
+        },
+
+        clearCharRefInput() {
+            state.pendingRefData = '';
+            const urlInp = document.getElementById('pg-char-ref-url');
+            if (urlInp) urlInp.value = '';
+            updateCharRefThumbUI('');
+        },
+
+        toggleViewerPrompt() {
+            const box = document.getElementById('pg-vw-prompt-box');
+            if (!box) return;
+            box.style.display = box.style.display === 'none' ? 'block' : 'none';
+        },
+
+        async downloadCurrentViewerImg() {
+            if (!state.viewingMsgRef) return;
+            const { charId, msgId } = state.viewingMsgRef;
+            const msg = (chatHistories[charId] || []).find(m => m && m.id === msgId);
+            if (!msg) return;
+            const src = await resolvePhotoImageSrc(msg);
+            if (!src) return;
+            const a = document.createElement('a');
+            a.href = src;
+            a.download = `Dossier_Polaroid_${Date.now()}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        },
+
+        async retryDevelopViewingPhoto() {
+            if (!state.viewingMsgRef) return;
+            const { charId, photoId } = state.viewingMsgRef;
+            if (!hasConfiguredImageApi()) {
+                alert('请先在「个人中心 → 接口枢纽 → 映象」中填写生图 API，并切换到自动模式。');
+                return;
+            }
+            await developPhotoMessageInBackground(photoId, charId);
+        },
+
+        openImagingApiConfig() {
+            closeViewer();
+            if (typeof openApiSubpage === 'function') {
+                openApiSubpage();
+                setTimeout(() => {
+                    const btn = document.getElementById('api-tab-btn-img');
+                    if (btn && typeof switchApiTab === 'function') switchApiTab('img', btn);
+                }, 80);
+            }
+        },
+
+        async testImageGeneration() {
+            syncFormToPhotoConfig();
+            if (!hasConfiguredImageApi()) {
+                alert('请先填写生图接口地址与密钥，并确保未处于「始终自拟拍立得」模式。');
+                return;
+            }
+            const btn = document.getElementById('btn-pg-test-gen');
+            const oldText = btn ? btn.innerText : '';
+            if (btn) { btn.disabled = true; btn.innerText = '正在测试显影...'; }
+            try {
+                const pos = state.config.positivePrompt ? `, ${state.config.positivePrompt}` : '';
+                const imgUrl = await requestImageFromApi({
+                    prompt: `a cup of iced coffee on a minimal white desk by a sunlit window, clean aesthetic photography${pos}`,
+                    negativePrompt: state.config.negativePrompt || '',
+                    refImage: ''
+                });
+                const readyUrl = await convertImageUrlToCompressedDataUrl(imgUrl);
+                if (typeof window.openDossierImageLightboxByUrl === 'function') {
+                    window.openDossierImageLightboxByUrl(readyUrl);
+                } else {
+                    alert('生图测试成功！接口连通无误。');
+                }
+            } catch (err) {
+                alert(`「测试显影受阻」\n${err.message}`);
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = oldText; }
+            }
+        }
+    };
+
+    // ================= 11. 启动初始化 =================
+    (async function bootPhotoGenModule() {
+        mountPhotoGenStyles();
+        await hydratePhotoGenStorage();
+        injectApiHubImagingTab();
+        injectCharacterEditorVisualBlock();
+        injectChatSettingsPhotoBlock();
+        mountPolaroidViewerModal();
+        registerWithDossierBus();
+    })();
+})();
