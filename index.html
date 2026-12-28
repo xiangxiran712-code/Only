@@ -25622,15 +25622,13 @@ ${stickerGuidance}
                         }
                         return msg;
                     });
-                    resp = await sendRawReq({
-                        model: chosenModel,
-                        messages: safeMessages
-                    });
+                    const retryBase = { model: chosenModel, messages: safeMessages };
+                    if (requestBody.max_tokens) retryBase.max_tokens = requestBody.max_tokens;
+                    resp = await sendRawReq(retryBase);
                     if (resp.status === 400) {
-                        resp = await sendRawReq({
-                            model: chosenModel,
-                            messages: textOnlyMsgs
-                        });
+                        const retryTextOnly = { model: chosenModel, messages: textOnlyMsgs };
+                        if (requestBody.max_tokens) retryTextOnly.max_tokens = requestBody.max_tokens;
+                        resp = await sendRawReq(retryTextOnly);
                     }
                 }
 
@@ -28126,7 +28124,9 @@ ${modeRules}
 
             let resp = await sendReq(body);
             if (resp.status === 400) {
-                resp = await sendReq({ model: chosenModel, messages: safeMessages });
+                const retryMin = { model: chosenModel, messages: safeMessages };
+                if (body.max_tokens) retryMin.max_tokens = body.max_tokens;
+                resp = await sendReq(retryMin);
             }
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
@@ -28915,8 +28915,8 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
 
         // 打开聊天流中的通话实录查看浮窗
         function openCallTranscriptModal(msgId, e) {
-            if (e) e.stopPropagation();
             if (isBatchSelectMode) return;
+            if (e) e.stopPropagation();
             const list = chatHistories[currentChatCharId] || [];
             const msg = list.find(m => m.id === msgId);
             if (!msg) return;
@@ -34941,8 +34941,8 @@ ${blockedNote}${bridgeRuleBlock}
         };
 
         window.openChatImageLightbox = function(msgId, e) {
-            if (e) e.stopPropagation();
             if (isBatchSelectMode) return;
+            if (e) e.stopPropagation();
             const list = chatHistories[currentChatCharId] || [];
             const msg = list.find(m => m.id === msgId);
             if (!msg || !msg.imageUrl || msg.imageUrl.startsWith('[DB_REF]:')) return;
@@ -37729,8 +37729,8 @@ ${blockedNote}${bridgeRuleBlock}
         };
 
         window.openGroupImageLightbox = function(msgId, e) {
-            if (e) e.stopPropagation();
             if (isGrpBatchMode || !currentGroupId) return;
+            if (e) e.stopPropagation();
             const msg = (groupHistories[currentGroupId] || []).find(m => m.id === msgId);
             if (!msg || !msg.imageUrl || msg.imageUrl.startsWith('[DB_REF]:')) return;
             if (typeof window.openDossierImageLightboxByUrl === 'function') {
@@ -38422,8 +38422,8 @@ ${blockedNote}${bridgeRuleBlock}
         }
 
         window.openGroupCallTranscriptModal = function(msgId, e) {
-            if (e) e.stopPropagation();
             if (isGrpBatchMode || !currentGroupId) return;
+            if (e) e.stopPropagation();
             const msg = (groupHistories[currentGroupId] || []).find(m => m.id === msgId);
             if (!msg) return;
             const activePersona = getEffectivePersonaForChar(null);
@@ -39630,7 +39630,21 @@ ${voiceRuleLine}${stickerRuleLine}
 
                 let resp = await postReq(reqBody);
                 if (resp.status === 400) {
-                    resp = await postReq({ model: chosenModel, messages: safeMessages });
+                    const retryMin = { model: chosenModel, messages: safeMessages };
+                    if (reqBody.max_tokens) retryMin.max_tokens = reqBody.max_tokens;
+                    resp = await postReq(retryMin);
+                    if (resp.status === 400 && safeMessages.some(m => Array.isArray(m.content))) {
+                        const textOnlyGrpMsgs = safeMessages.map(m => {
+                            if (Array.isArray(m.content)) {
+                                const txt = m.content.filter(p => p && p.type === 'text').map(p => p.text).join(' ');
+                                return { role: m.role, content: txt || '[图片消息]' };
+                            }
+                            return m;
+                        });
+                        const retryTextOnly = { model: chosenModel, messages: textOnlyGrpMsgs };
+                        if (reqBody.max_tokens) retryTextOnly.max_tokens = reqBody.max_tokens;
+                        resp = await postReq(retryTextOnly);
+                    }
                 }
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
@@ -41213,7 +41227,9 @@ ${modeRules}
                 });
                 let resp = await post(body);
                 if (resp.status === 400) {
-                    resp = await post({ model: chosenModel, messages: messagesPayload });
+                    const retryMin = { model: chosenModel, messages: messagesPayload };
+                    if (body.max_tokens) retryMin.max_tokens = body.max_tokens;
+                    resp = await post(retryMin);
                 }
                 if (!resp.ok) {
                     const errTxt = await resp.text().catch(() => '');
@@ -44066,8 +44082,11 @@ ${snap.visibleText}
                     10
                 )
                 : [];
+            const storyNowTimeLine = (onlineBridgeList.length > 0 && Boolean(cfg.timeAwareness))
+                ? `\n【当前现实时间】：${formatRealWorldTime(Date.now())}（供与下方带时间戳的线上单聊对照时间流逝，严禁在剧情正文中生硬报时或输出时间标签）。`
+                : '';
             const onlineBridgeText = onlineBridgeList.length > 0
-                ? '\n【线上线下时间轴互通准则】：下方对话流已按真实发生的先后顺序混排了「线上手机单聊」与「线下当面剧情」。请严格按时间先后承接最新进展（若刚刚在手机上聊过，必须自然接上手机里聊完的事），回复时保持线下长文体裁，严禁输出任何时间轴标签或 ||| 分条。'
+                ? `\n【线上线下时间轴互通准则】：下方对话流已按真实发生的先后顺序混排了「线上手机单聊」与「线下当面剧情」。请严格按时间先后承接最新进展（若刚刚在手机上聊过，必须自然接上手机里聊完的事），回复时保持线下长文体裁，严禁输出任何时间轴标签或 ||| 分条。${storyNowTimeLine}`
                 : '';
 
             const preset = storyState.presetsEnabled ? getActivePresetObj() : null;
@@ -46672,7 +46691,7 @@ ${lengthRule}
         function bringViewToFront(id) {
             const el = document.getElementById(id);
             if (!el) return;
-            if (qt.topZ >= 1340) {
+            if (qt.topZ >= 1130) {
                 const subIds = [
                     'qt-topic-view', 'qt-following-view', 'qt-user-profile-view',
                     'qt-post-detail-view', 'qt-dm-room-view', 'qt-settings-view'
@@ -47416,9 +47435,13 @@ ${lengthRule}
                 });
                 let resp = await post(body);
                 if (resp.status === 400) {
-                    resp = await post({ model: chosenModel, messages });
+                    const retryMin = { model: chosenModel, messages };
+                    if (body.max_tokens) retryMin.max_tokens = body.max_tokens;
+                    resp = await post(retryMin);
                     if (resp.status === 400 && validImgs.length > 0) {
-                        resp = await post({ model: chosenModel, messages: textOnlyMessages });
+                        const retryTextOnly = { model: chosenModel, messages: textOnlyMessages };
+                        if (body.max_tokens) retryTextOnly.max_tokens = body.max_tokens;
+                        resp = await post(retryTextOnly);
                     }
                 }
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -47539,6 +47562,7 @@ ${lengthRule}
         };
 
         window.closeQingtanForum = function() {
+            abortActiveTopicGeneration();
             [
                 'qt-settings-view', 'qt-dm-room-view', 'qt-post-detail-view',
                 'qt-user-profile-view', 'qt-following-view', 'qt-topic-view'
@@ -47754,7 +47778,7 @@ ${lengthRule}
                 : '';
 
             const authorClickAttr = isSelf
-                ? `onclick="event.stopPropagation(); switchQingtanMainTab('profile');"`
+                ? `onclick="event.stopPropagation(); openQingtanAuthorProfile('self');"`
                 : `onclick="event.stopPropagation(); openQingtanAuthorProfile('${safeAuthorId}');"`;
 
             card.innerHTML = `
@@ -50546,7 +50570,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                     charHost.innerHTML = `<div style="text-align:center; padding:18px 0; font-family:var(--font-typewriter); font-size:8px; color:var(--ink-muted);">暂无可分享的角色档案</div>`;
                 } else {
                     chars.forEach(c => {
-                        const cName = getCharNameById(c.id);
+                        const cName = (c.chatConfig && c.chatConfig.alias && c.chatConfig.alias.trim()) ? c.chatConfig.alias.trim() : c.name;
                         const row = document.createElement('div');
                         row.className = 'grp-member-row';
                         row.style.cursor = 'pointer';
@@ -50628,7 +50652,8 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             if (typeof markCharInteraction === 'function') markCharInteraction(charId);
             saveChatToStorage();
 
-            const cName = getCharNameById(charId);
+            const cObj = (characterList || []).find(x => x.id === charId);
+            const cName = (cObj && cObj.chatConfig && cObj.chatConfig.alias && cObj.chatConfig.alias.trim()) ? cObj.chatConfig.alias.trim() : getCharNameById(charId);
             closeQingtanShareModal();
 
             if (confirm(`已将此帖（含全部评论）分享至「${cName}」的单聊。\n是否立即前往单聊窗口？`)) {
@@ -50682,12 +50707,12 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
 
         // 在单聊或群聊中轻触分享卡片，完整展阅帖文与全部评论
         window.openSharedForumPostViewer = function(msgId, e, sourceType = 'single') {
-            if (e) e.stopPropagation();
             if (sourceType === 'group') {
                 if (document.getElementById('view-group-chamber')?.classList.contains('batch-mode')) return;
             } else {
                 if (typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode) return;
             }
+            if (e) e.stopPropagation();
 
             let msg = null;
             if (sourceType === 'group') {
@@ -50730,7 +50755,7 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                     </div>
                     ${s.title ? `<div class="qt-post-title">${escQt(s.title)}</div>` : ''}
                     <div class="qt-post-body">${escQt(s.content || '')}</div>
-                    ${(s.image && !s.image.startsWith('[DB_REF]:')) ? `<img src="${s.image}" class="qt-post-img">` : ''}
+                    ${(s.image && !s.image.startsWith('[DB_REF]:')) ? `<img src="${s.image}" class="qt-post-img" style="cursor:pointer;" onclick="if(typeof openDossierImageLightboxByUrl==='function') openDossierImageLightboxByUrl(this.src)">` : ''}
                     ${(s.tags || []).length > 0 ? `<div class="qt-tag-row">${s.tags.map(t => `<span class="qt-topic-tag">#${escQt(t)}</span>`).join('')}</div>` : ''}
                 </div>
                 <div class="qt-compose-card" style="gap:4px;">
@@ -51836,12 +51861,12 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
 
         // 6. 点击转发卡片展阅完整聊天记录
         window.openForwardedChatViewer = async function(msgId, e, sourceType = 'single') {
-            if (e) e.stopPropagation();
             if (sourceType === 'group') {
                 if (document.getElementById('view-group-chamber')?.classList.contains('batch-mode')) return;
             } else {
                 if (typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode) return;
             }
+            if (e) e.stopPropagation();
 
             let msg = null;
             if (sourceType === 'group') {
@@ -53199,7 +53224,11 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                     body: JSON.stringify(b)
                 });
                 let resp = await post(body);
-                if (resp.status === 400) resp = await post({ model: chosenModel, messages });
+                if (resp.status === 400) {
+                    const retryMin = { model: chosenModel, messages };
+                    if (body.max_tokens) retryMin.max_tokens = body.max_tokens;
+                    resp = await post(retryMin);
+                }
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 let data = await resp.json();
                 let meta = extractLlmResponseMeta(data);
@@ -53916,6 +53945,9 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
 
             // 方式 A：自己付
             if (mk.payMode === 'self') {
+                if (recipientId !== 'self' && typeof isCharBlocked === 'function' && isCharBlocked(recipientId)) {
+                    return alert('您当前已将该角色拉黑，解除拉黑后方可向其寄出礼物。');
+                }
                 if (mk.data.balance < total) {
                     if (confirm(`账户余额不足（当前 ${fmtMoney(mk.data.balance)}，需 ${fmtMoney(total)}）。\n是否前往个人中心充值？`)) {
                         closeMarketCheckoutModal();
@@ -54582,6 +54614,13 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 else if (style === 'minimal-dark') tip.innerText = '当前：曜黑英字 · #07090D 纯黑底 + 居中极简字标与进度条';
                 else tip.innerText = '当前：机甲 3D 实验室（含指纹与密钥门）';
             }
+            const enTip = document.getElementById('cfg-splash-enabled-tip');
+            const isSplashOn = localStorage.getItem(ENABLED_KEY) !== '0';
+            if (enTip && isSplashOn) {
+                if (style === 'minimal-light') enTip.innerText = '已开启 · 进入应用展示简约纯白字标开屏';
+                else if (style === 'minimal-dark') enTip.innerText = '已开启 · 进入应用展示简约曜黑字标开屏';
+                else enTip.innerText = '已开启 · 进入应用展示机甲 3D 实验室与舱门密码';
+            }
         }
 
         window.setSplashStyleMode = async function(styleMode) {
@@ -54690,6 +54729,16 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 return (p && p.name) ? p.name : '我';
             }
             const c = (typeof characterList !== 'undefined' ? characterList : []).find(x => x.id === charId);
+            if (!c) return '角色';
+            return (c.chatConfig && c.chatConfig.alias && c.chatConfig.alias.trim()) ? c.chatConfig.alias.trim() : c.name;
+        }
+
+        function getCharRealName(charId) {
+            if (charId === 'self') {
+                const p = typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(null) : null;
+                return (p && p.name) ? p.name : '我';
+            }
+            const c = (typeof characterList !== 'undefined' ? characterList : []).find(x => x.id === charId);
             return c ? c.name : '角色';
         }
 
@@ -54704,6 +54753,7 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 return c ? { ...c } : null;
             },
             getCharName: getCharDisplayName,
+            getCharRealName: getCharRealName,
             getPersona(charId = null) {
                 return typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(charId) : null;
             },
@@ -54814,7 +54864,11 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                         body: JSON.stringify(b)
                     });
                     let resp = await post(body);
-                    if (resp.status === 400) resp = await post({ model: chosenModel, messages });
+                    if (resp.status === 400) {
+                        const retryMin = { model: chosenModel, messages };
+                        if (body.max_tokens) retryMin.max_tokens = body.max_tokens;
+                        resp = await post(retryMin);
+                    }
                     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                     let data = await resp.json();
                     let meta = extractLlmResponseMeta(data);
@@ -56204,8 +56258,8 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 _prevShowToastWithSound.call(this, charId, msgObj, isBlockedMsg);
             }
             const shouldShowBanner = toastCurrentCharId === charId;
-            if (_origDismissToast) _origDismissToast();
             if (!shouldShowBanner) return;
+            if (_origDismissToast) _origDismissToast();
 
             const target = (typeof characterList !== 'undefined' ? characterList : []).find(c => c.id === charId);
             if (!target) return;
