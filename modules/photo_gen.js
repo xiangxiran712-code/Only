@@ -46,7 +46,27 @@
 
     const runtimePhotoImgCache = new Map(); // photoId -> dataUrl / url
     const autoTriggeredIds = new Set();     // 防止 onDeliver 与卡片渲染重复触发同张生图
+    const SESSION_BOOT_TS = Date.now();     // 会话时间围栏：历史旧图绝不因重开页面自动重绘
     let saveQueue = Promise.resolve();
+
+    function getPhotoCreatedAt(msg) {
+        if (!msg) return 0;
+        if (typeof msg.photoCreatedAt === 'number' && msg.photoCreatedAt > 0) return msg.photoCreatedAt;
+        if (typeof msg.timestamp === 'number' && msg.timestamp > 0) return msg.timestamp;
+        if (typeof msg.timestamp === 'string' && msg.timestamp) {
+            const parsed = Date.parse(msg.timestamp);
+            if (!isNaN(parsed)) return parsed;
+        }
+        const m = String(msg.photoId || '').match(/^pht_(\d{10,})_/);
+        if (m) return Number(m[1]);
+        return 0;
+    }
+
+    function persistChatAfterPhotoChange() {
+        if (typeof saveChatToStorage === 'function') saveChatToStorage();
+        else if (typeof saveChatHistories === 'function') saveChatHistories();
+        else if (typeof saveChatData === 'function') saveChatData();
+    }
 
     function escHtml(str) {
         return String(str ?? '')
@@ -1318,8 +1338,21 @@
 
     async function renderPolaroidViewerModal(msg) {
         const modeMeta = getPhotoModeMeta(msg.photoMode);
-        const status = msg.photoStatus || 'virtual';
-        const imgSrc = status === 'ready' ? await resolvePhotoImageSrc(msg) : '';
+        let status = msg.photoStatus || 'virtual';
+        let imgSrc = status === 'ready' ? await resolvePhotoImageSrc(msg) : '';
+
+        // 若历史卡片状态滞留在 developing，但本地底片库已有原图，直接无损自愈展示
+        if (status === 'developing' && !state.generatingIds.has(msg.photoId)) {
+            const recovered = await resolvePhotoImageSrc(msg);
+            if (recovered) {
+                msg.photoStatus = 'ready';
+                msg.photoImgUrl = `[DB_REF]:photo_gen_img_${msg.photoId}`;
+                msg.photoError = '';
+                status = 'ready';
+                imgSrc = recovered;
+                persistChatAfterPhotoChange();
+            }
+        }
 
         document.getElementById('pg-vw-head-title').innerText =
             status === 'ready' ? '显影实图 // POLAROID' : (status === 'developing' ? '显影中 // DEVELOPING' : '自拟拍立得 // SNAPSHOT');
@@ -1824,6 +1857,19 @@
         }
         if (!msg || !realCharId) return;
 
+        // 自动触发前先核查本地底片库：若原图已存在则直接无损恢复，绝不重复调 API 覆写
+        if (isAuto) {
+            const existingImg = await resolvePhotoImageSrc(msg);
+            if (existingImg) {
+                msg.photoStatus = 'ready';
+                msg.photoImgUrl = `[DB_REF]:photo_gen_img_${photoId}`;
+                msg.photoError = '';
+                persistChatAfterPhotoChange();
+                refreshChatAndViewerForPhoto(realCharId, msg);
+                return;
+            }
+        }
+
         state.generatingIds.add(photoId);
         msg.photoStatus = 'developing';
         msg.photoError = '';
@@ -1871,7 +1917,7 @@
             msg.photoError = err.message || '生图请求失败';
         } finally {
             state.generatingIds.delete(photoId);
-            if (typeof saveChatToStorage === 'function') saveChatToStorage();
+            persistChatAfterPhotoChange();
             refreshChatAndViewerForPhoto(realCharId, msg);
         }
     }
@@ -1927,31 +1973,81 @@
             }
         } else if (status === 'developing') {
             const isRunning = state.generatingIds.has(msg.photoId);
-            const ageMs = msg.timestamp ? (Date.now() - msg.timestamp) : 0;
+            const createdAt = getPhotoCreatedAt(msg);
+            const isCurrentSessionPhoto = createdAt > 0 && createdAt >= (SESSION_BOOT_TS - 5000);
+            const ageMs = createdAt > 0 ? Math.max(0, Date.now() - createdAt) : Infinity;
 
-            // 落地兜底自触发：错峰 700ms 避开收信瞬间的语音/存档/接口限流撞车
-            if (!isRunning && msg.photoId && !autoTriggeredIds.has(msg.photoId) && hasConfiguredImageApi() && ageMs < 60000) {
-                autoTriggeredIds.add(msg.photoId);
-                setTimeout(() => {
-                    developPhotoMessageInBackground(msg.photoId, cid, true);
-                }, 700);
-            }
-
-            const isStuck = !isRunning && !autoTriggeredIds.has(msg.photoId) && ageMs > 15000;
-            frameInner = isStuck
-                ? `
-                    <div class="pg-virtual-stage">
-                        <div class="pg-shutter-ring">
-                            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                        </div>
-                        <span class="pg-virtual-label">INTERRUPTED // 显影中断</span>
-                        <span class="pg-virtual-tap">轻触卡片重新显影 ↗</span>
-                    </div>`
-                : `
+            if (isRunning) {
+                frameInner = `
                     <div class="pg-developing-stage">
                         <div class="pg-dev-spinner"></div>
                         <span class="pg-virtual-label">DEVELOPING // 正在显影</span>
                     </div>`;
+            } else if (!isCurrentSessionPhoto) {
+                // 重开页面遇到的历史 developing 卡片：严禁自动调 API，仅从本地底片库尝试无损找回原图
+                const cached = runtimePhotoImgCache.get(msg.photoId);
+                if (cached) {
+                    msg.photoStatus = 'ready';
+                    msg.photoImgUrl = `[DB_REF]:photo_gen_img_${msg.photoId}`;
+                    hasRealImgClass = 'has-real-img';
+                    frameInner = `<img class="pg-polaroid-img" src="${cached}" alt="${escHtml(caption)}">`;
+                } else {
+                    const slotId = `pg-recover-${escHtml(msg.photoId)}`;
+                    frameInner = `
+                        <div class="pg-developing-stage" id="${slotId}">
+                            <div class="pg-dev-spinner"></div>
+                            <span class="pg-virtual-label">LOADING // 读取底片</span>
+                        </div>`;
+                    resolvePhotoImageSrc(msg).then(src => {
+                        const slot = document.getElementById(slotId);
+                        if (src) {
+                            msg.photoStatus = 'ready';
+                            msg.photoImgUrl = `[DB_REF]:photo_gen_img_${msg.photoId}`;
+                            msg.photoError = '';
+                            persistChatAfterPhotoChange();
+                            if (slot && slot.parentNode) {
+                                slot.parentNode.classList.add('has-real-img');
+                                const metaSpan = slot.closest('.pg-polaroid-card')?.querySelector('.pg-polaroid-meta span:first-child');
+                                if (metaSpan) metaSpan.textContent = 'POLAROID';
+                                slot.outerHTML = `<img class="pg-polaroid-img" src="${src}" alt="${escHtml(caption)}">`;
+                            }
+                        } else if (slot && slot.parentNode) {
+                            slot.outerHTML = `
+                                <div class="pg-virtual-stage">
+                                    <div class="pg-shutter-ring">
+                                        <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                    </div>
+                                    <span class="pg-virtual-label">INTERRUPTED // 显影中断</span>
+                                    <span class="pg-virtual-tap">轻触卡片重新显影 ↗</span>
+                                </div>`;
+                        }
+                    });
+                }
+            } else {
+                // 仅限本次会话刚收到的新拍立得，才允许兜底自动触发一次显影
+                if (msg.photoId && !autoTriggeredIds.has(msg.photoId) && hasConfiguredImageApi() && ageMs < 30000) {
+                    autoTriggeredIds.add(msg.photoId);
+                    setTimeout(() => {
+                        developPhotoMessageInBackground(msg.photoId, cid, true);
+                    }, 700);
+                }
+
+                const isStuck = !autoTriggeredIds.has(msg.photoId) && ageMs > 15000;
+                frameInner = isStuck
+                    ? `
+                        <div class="pg-virtual-stage">
+                            <div class="pg-shutter-ring">
+                                <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                            </div>
+                            <span class="pg-virtual-label">INTERRUPTED // 显影中断</span>
+                            <span class="pg-virtual-tap">轻触卡片重新显影 ↗</span>
+                        </div>`
+                    : `
+                        <div class="pg-developing-stage">
+                            <div class="pg-dev-spinner"></div>
+                            <span class="pg-virtual-label">DEVELOPING // 正在显影</span>
+                        </div>`;
+            }
         } else {
             frameInner = `
                 <div class="pg-virtual-stage">
@@ -2099,6 +2195,7 @@
                 return {
                     type: 'photo_card',
                     photoId,
+                    photoCreatedAt: Date.now(),
                     photoMode: mode,
                     photoCaption: caption,
                     photoDesc: desc,
