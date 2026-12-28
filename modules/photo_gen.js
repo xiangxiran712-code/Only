@@ -1365,7 +1365,8 @@
         if (promptBox) {
             promptBox.style.display = 'none';
             const dbg = msg.photoDebugMeta ? `${msg.photoDebugMeta}\n----------------\n` : '';
-            promptBox.innerText = `${dbg}FINAL PROMPT:\n${msg.photoFinalPrompt || msg.photoPrompt || '（纯文字描述）'}`;
+            const negDisplay = msg.photoFinalNegativePrompt || '（未填写）';
+            promptBox.innerText = `${dbg}POSITIVE PROMPT:\n${msg.photoFinalPrompt || msg.photoPrompt || '（纯文字描述）'}\n\nNEGATIVE PROMPT:\n${negDisplay}`;
         }
 
         const errTip = document.getElementById('pg-vw-error-tip');
@@ -1432,50 +1433,80 @@
 
     // ================= 7. 生图核心请求引擎（三协议 + 角色/面具/合照三轨精准隔离） =================
     function composePromptsForPhoto(charId, photoMode, rawScenePrompt, rawDesc) {
+        const cleanClause = (txt) => String(txt || '')
+            .replace(/[\r\n]+/g, ', ')
+            .replace(/^[,，\s]+|[,，\s]+$/g, '')
+            .trim();
+
         const mode = ['self', 'user', 'couple', 'scene'].includes(photoMode) ? photoMode : 'scene';
         const charVis = getCharVisual(charId);
         const userVis = getEffectivePersonaVisualForChar(charId);
-        const posGlobal = String(state.config.positivePrompt || '').trim();
-        const negGlobal = String(state.config.negativePrompt || '').trim();
-        const coreSubject = String(rawScenePrompt || rawDesc || 'aesthetic candid photograph').trim();
+        const charAppearance = cleanClause(charVis.appearancePrompt);
+        const userAppearance = cleanClause(userVis.appearancePrompt);
+        const posGlobal = cleanClause(state.config.positivePrompt);
+        const negGlobal = cleanClause(state.config.negativePrompt);
+        const coreSubject = cleanClause(rawScenePrompt || rawDesc) || 'aesthetic candid photograph';
 
         const posParts = [];
         const refImages = [];
         const allowRef = state.config.sendRefImage !== false;
+        let usedCharPrompt = false;
+        let usedUserPrompt = false;
 
         if (mode === 'self') {
-            if (charVis.appearancePrompt) posParts.push(charVis.appearancePrompt);
-            if (allowRef && charVis.refImage) refImages.push({ role: 'character', url: charVis.refImage });
+            // 单人角色图：仅引用角色外貌词 + 角色参考图 + API正/负面词
+            if (charAppearance) {
+                posParts.push(charAppearance);
+                usedCharPrompt = true;
+            }
+            if (allowRef && charVis.refImage) {
+                refImages.push({ role: 'character', url: charVis.refImage });
+            }
         } else if (mode === 'user') {
-            if (userVis.appearancePrompt) posParts.push(userVis.appearancePrompt);
-            if (allowRef && userVis.refImage) refImages.push({ role: 'user', url: userVis.refImage });
+            // 单人用户图：仅引用面具外貌词 + 面具参考图 + API正/负面词
+            if (userAppearance) {
+                posParts.push(userAppearance);
+                usedUserPrompt = true;
+            }
+            if (allowRef && userVis.refImage) {
+                refImages.push({ role: 'user', url: userVis.refImage });
+            }
         } else if (mode === 'couple') {
-            if (charVis.appearancePrompt && userVis.appearancePrompt) {
-                posParts.push(`two distinct people together: Person 1 (${charVis.appearancePrompt}), Person 2 (${userVis.appearancePrompt})`);
-            } else if (charVis.appearancePrompt) {
-                posParts.push(`two distinct people together: Person 1 (${charVis.appearancePrompt})`);
-            } else if (userVis.appearancePrompt) {
-                posParts.push(`two distinct people together: Person 2 (${userVis.appearancePrompt})`);
+            // 双人合照：同时引用角色与面具的外貌词和参考图 + API正/负面词
+            if (charAppearance && userAppearance) {
+                posParts.push(`two distinct people together: Person 1 (${charAppearance}), Person 2 (${userAppearance})`);
+                usedCharPrompt = true;
+                usedUserPrompt = true;
+            } else if (charAppearance) {
+                posParts.push(`two distinct people together: Person 1 (${charAppearance})`);
+                usedCharPrompt = true;
+            } else if (userAppearance) {
+                posParts.push(`two distinct people together: Person 2 (${userAppearance})`);
+                usedUserPrompt = true;
             }
             if (allowRef) {
                 if (charVis.refImage) refImages.push({ role: 'character', url: charVis.refImage });
                 if (userVis.refImage) refImages.push({ role: 'user', url: userVis.refImage });
             }
         }
-        // mode === 'scene' 时彻底屏蔽双方外貌词与参考图
+        // mode === 'scene'（风景/物品/其他）：彻底屏蔽双方外貌词与参考图，仅保留场景词与 API 正/负面词
 
         posParts.push(coreSubject);
         if (posGlobal) posParts.push(posGlobal);
 
         return {
             photoMode: mode,
-            prompt: posParts.join(', '),
+            prompt: posParts.filter(Boolean).join(', '),
             negativePrompt: negGlobal,
             refImage: refImages[0]?.url || '',
             refImages,
             meta: {
                 allowRef,
                 personaName: userVis.personaName || '未绑定面具',
+                usedApiPos: Boolean(posGlobal),
+                usedApiNeg: Boolean(negGlobal),
+                usedCharPrompt,
+                usedUserPrompt,
                 hasCharRef: Boolean(charVis.refImage),
                 hasUserRef: Boolean(userVis.refImage),
                 sentCharRef: refImages.some(r => r.role === 'character'),
@@ -1795,18 +1826,60 @@
             body: JSON.stringify(b)
         }, 120000);
 
+        const withInlineNeg = (basePrompt) => negativePrompt
+            ? `${basePrompt}. Strictly avoid: ${negativePrompt}`
+            : basePrompt;
+
         let resp = await postOpenAI(payload);
-        if (resp.status === 400 && (payload.image || payload.negative_prompt)) {
-            const slim = { model: payload.model, prompt: payload.prompt, n: 1, size: payload.size };
-            if (negativePrompt) slim.negative_prompt = negativePrompt;
-            resp = await postOpenAI(slim);
-            if (resp.status === 400 && slim.negative_prompt) {
-                delete slim.negative_prompt;
-                resp = await postOpenAI(slim);
+        if (resp.status === 400) {
+            // 1) 若携带了参考图和独立 negative_prompt，先保留参考图、将负面词并入 prompt 重试（避免误删参考图）
+            if (payload.image && payload.negative_prompt) {
+                const keepImgPayload = {
+                    model: payload.model,
+                    prompt: withInlineNeg(effectivePrompt),
+                    n: 1,
+                    size: payload.size,
+                    image: payload.image
+                };
+                resp = await postOpenAI(keepImgPayload);
             }
-            if (resp.status === 400 && slim.size !== '1024x1024') {
-                slim.size = '1024x1024';
-                resp = await postOpenAI(slim);
+
+            // 2) 若接口不支持 image 字段，降级为纯文生图（还原不含拼图指令的原始 prompt，优先保留独立 negative_prompt）
+            if (resp.status === 400 && payload.image) {
+                const textOnlyPayload = {
+                    model: payload.model,
+                    prompt: prompt,
+                    n: 1,
+                    size: payload.size
+                };
+                if (negativePrompt) textOnlyPayload.negative_prompt = negativePrompt;
+                resp = await postOpenAI(textOnlyPayload);
+
+                // 若仍报 400 且带了 negative_prompt，将负面词改写并入 prompt，确保负面约束绝不丢失
+                if (resp.status === 400 && negativePrompt) {
+                    delete textOnlyPayload.negative_prompt;
+                    textOnlyPayload.prompt = withInlineNeg(prompt);
+                    resp = await postOpenAI(textOnlyPayload);
+                }
+                if (resp.status === 400 && textOnlyPayload.size !== '1024x1024') {
+                    textOnlyPayload.size = '1024x1024';
+                    resp = await postOpenAI(textOnlyPayload);
+                }
+            } else if (resp.status === 400) {
+                // 3) 无参考图场景：不支持 negative_prompt 字段时改写并入 prompt；不支持非方幅时兜底 1024x1024
+                const fallbackPayload = {
+                    model: payload.model,
+                    prompt: withInlineNeg(prompt),
+                    n: 1,
+                    size: payload.size
+                };
+                if (payload.negative_prompt) {
+                    resp = await postOpenAI(fallbackPayload);
+                }
+                if (resp.status === 400 && fallbackPayload.size !== '1024x1024') {
+                    fallbackPayload.size = '1024x1024';
+                    resp = await postOpenAI(fallbackPayload);
+                }
             }
         }
 
@@ -1878,6 +1951,7 @@
         try {
             const composed = composePromptsForPhoto(realCharId, msg.photoMode, msg.photoPrompt, msg.photoDesc);
             msg.photoFinalPrompt = composed.prompt;
+            msg.photoFinalNegativePrompt = composed.negativePrompt || '';
 
             const m = composed.meta || {};
             const proto = state.config.protocol || 'openai';
@@ -1886,7 +1960,9 @@
                 : '';
             msg.photoDebugMeta = [
                 `MODE: ${composed.photoMode} | PROTOCOL: ${proto}`,
-                `REF SENT: 角色参考图 ${m.sentCharRef ? '✓ 已附带' : '✕ 未附带'} | 我的参考图(${m.personaName}) ${m.sentUserRef ? '✓ 已附带' : '✕ 未附带'}${dualMergeNote}`
+                `API PROMPT: 正面 ${m.usedApiPos ? '✓ 已应用' : '－未填'} | 负面 ${m.usedApiNeg ? '✓ 已应用' : '－未填'}`,
+                `APPEARANCE: 角色外貌词 ${m.usedCharPrompt ? '✓ 已应用' : '✕ 未引用'} | 面具外貌词(${m.personaName}) ${m.usedUserPrompt ? '✓ 已应用' : '✕ 未引用'}`,
+                `REF SENT: 角色参考图 ${m.sentCharRef ? '✓ 已附带' : '✕ 未附带'} | 面具参考图(${m.personaName}) ${m.sentUserRef ? '✓ 已附带' : '✕ 未附带'}${dualMergeNote}`
             ].join('\n');
 
             let rawResult = '';
@@ -2152,9 +2228,9 @@
 
                 const firstLower = (rawParts[0] || '').toLowerCase();
                 const isExplicitSelf = /^(?:self|portrait|me|char|自拍|本人|人像|人物)$/.test(firstLower);
-                const isExplicitUser = /^(?:user|you|partner|拍你|你的照片|偷拍|对方)$/.test(firstLower);
+                const isExplicitUser = /^(?:user|you|partner|master|persona|拍你|你的照片|偷拍|对方|主人|面具)$/.test(firstLower);
                 const isExplicitCouple = /^(?:couple|both|together|duo|合照|合影|双人|同框)$/.test(firstLower);
-                const isExplicitScene = /^(?:scene|scenery|view|object|food|风景|景物|静物|环境|他物|其他)$/.test(firstLower);
+                const isExplicitScene = /^(?:scene|scenery|view|object|item|food|pet|still|风景|景物|静物|物品|环境|他物|其他)$/.test(firstLower);
 
                 if (isExplicitSelf || isExplicitUser || isExplicitCouple || isExplicitScene) {
                     mode = isExplicitSelf ? 'self' : (isExplicitUser ? 'user' : (isExplicitCouple ? 'couple' : 'scene'));
@@ -2165,19 +2241,25 @@
                     desc = rawParts[0] || '';
                     prompt = rawParts[1] || '';
                     caption = rawParts[2] || '';
-                    if (/(?:合照|合影|我们俩|两个人|肩并肩|同框)/.test(desc)) mode = 'couple';
+                    if (/(?:合照|合影|我们俩|同框)/.test(desc)) mode = 'couple';
                     else if (/(?:偷拍你|拍下的你|镜头里的你|你靠在|你坐在|你低头)/.test(desc)) mode = 'user';
                     else if (/(?:自拍|镜子里|看镜头|对着镜头|我穿着|露脸|半身照)/.test(desc)) mode = 'self';
                     else mode = 'scene';
                 }
 
-                // 双人/拍你智能纠偏：防止模型把合照误标成 self 漏带主人参考图，同时避免纯风景静物误拉人脸
+                // 智能纠偏：仅在明确指向“你我合照/拍你”时纠偏，严防纯风景/物品因出现路人或“双人套餐”等词被误拉人脸
                 const combinedHint = `${desc} ${prompt}`;
-                const strongCoupleHit = /(?:合照|合影|双人|同框|two people|both people|person 2|selfie together)/i.test(combinedHint);
-                const softCoupleHit = /(?:我们俩|两个人|两人|肩并肩|靠在(?:你|我)肩|搂着(?:你|我)|和你一起|与你一起|couple|side by side|standing together|sitting together)/i.test(combinedHint);
-                if (mode !== 'couple' && (strongCoupleHit || (mode !== 'scene' && softCoupleHit))) {
+                const explicitCoupleHit = /(?:合照|合影|双人照|双人自拍|同框|person 1[\s\S]*person 2|selfie together)/i.test(combinedHint);
+                const softCoupleHit = /(?:我们俩|两个人|两人|肩并肩|靠在(?:你|我)肩|搂着(?:你|我)|和你一起|与你一起|two people|both people|couple|side by side|standing together|sitting together)/i.test(combinedHint);
+                const explicitUserOnlyHit = /(?:偷拍你|拍下的你|镜头里的你|帮(?:你|对方)拍|你的单人照|你独处)/i.test(desc);
+
+                if (mode === 'scene') {
+                    // 明确标为 scene 时，只有强命中“合照/合影/同框”或“拍你”才纠偏，绝不因路人 two people 误判
+                    if (explicitCoupleHit) mode = 'couple';
+                    else if (explicitUserOnlyHit) mode = 'user';
+                } else if (mode !== 'couple' && (explicitCoupleHit || softCoupleHit)) {
                     mode = 'couple';
-                } else if (mode === 'scene' && /(?:偷拍你|拍下的你|镜头里的你|帮(?:你|对方)拍)/i.test(desc)) {
+                } else if (mode === 'self' && explicitUserOnlyHit && !/(?:我|自拍|一起|同框)/.test(desc)) {
                     mode = 'user';
                 }
 
