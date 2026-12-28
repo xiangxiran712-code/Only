@@ -45,6 +45,7 @@
     };
 
     const runtimePhotoImgCache = new Map(); // photoId -> dataUrl / url
+    const autoTriggeredIds = new Set();     // 防止 onDeliver 与卡片渲染重复触发同张生图
     let saveQueue = Promise.resolve();
 
     function escHtml(str) {
@@ -752,8 +753,8 @@
             <div class="editor-field" id="cfg-img-ref-opts">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                     <div>
-                        <label class="editor-label">REFERENCE LOCK / 本人出镜携带参考图</label>
-                        <div style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:1px;">仅角色发本人照片时启用，拍风景/他物绝不附带</div>
+                        <label class="editor-label">REFERENCE LOCK / 人物出镜携带参考图</label>
+                        <div style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:1px;">拍角色、拍你或双人合照时按人锁定，拍纯风景/静物绝不附带</div>
                     </div>
                     <div class="minimal-switch active" id="cfg-img-sendref" onclick="this.classList.toggle('active')"></div>
                 </div>
@@ -1655,25 +1656,42 @@
     }
 
     async function developPhotoMessageInBackground(photoId, charId) {
-        if (!photoId || !charId || state.generatingIds.has(photoId)) return;
+        if (!photoId || state.generatingIds.has(photoId)) return;
+        autoTriggeredIds.add(photoId);
 
-        // 轮询等待消息落入 chatHistories（最长 4 秒），避免多气泡延迟导致静默卡死
+        let realCharId = (typeof charId === 'string' && charId)
+            ? charId
+            : (charId?.charId || (typeof currentChatCharId === 'string' ? currentChatCharId : ''));
+
+        // 轮询等待消息落入 chatHistories（最长 15 秒），并支持全库按 photoId 反查兜底
         let msg = null;
-        for (let i = 0; i < 26; i++) {
-            const list = chatHistories[charId] || [];
-            msg = list.find(m => m && m.photoId === photoId);
+        for (let i = 0; i < 60; i++) {
+            if (realCharId && Array.isArray(chatHistories[realCharId])) {
+                msg = chatHistories[realCharId].find(m => m && m.photoId === photoId);
+            }
+            if (!msg && typeof chatHistories === 'object' && chatHistories) {
+                for (const [cid, list] of Object.entries(chatHistories)) {
+                    if (!Array.isArray(list)) continue;
+                    const hit = list.find(m => m && m.photoId === photoId);
+                    if (hit) {
+                        msg = hit;
+                        realCharId = cid;
+                        break;
+                    }
+                }
+            }
             if (msg) break;
-            await new Promise(r => setTimeout(r, 150));
+            await new Promise(r => setTimeout(r, 250));
         }
-        if (!msg) return;
+        if (!msg || !realCharId) return;
 
         state.generatingIds.add(photoId);
         msg.photoStatus = 'developing';
         msg.photoError = '';
-        refreshChatAndViewerForPhoto(charId, msg);
+        refreshChatAndViewerForPhoto(realCharId, msg);
 
         try {
-            const composed = composePromptsForPhoto(charId, msg.photoMode, msg.photoPrompt, msg.photoDesc);
+            const composed = composePromptsForPhoto(realCharId, msg.photoMode, msg.photoPrompt, msg.photoDesc);
             msg.photoFinalPrompt = composed.prompt;
 
             // 65 秒超时保护，防止接口挂起导致无限转圈
@@ -1702,7 +1720,7 @@
         } finally {
             state.generatingIds.delete(photoId);
             if (typeof saveChatToStorage === 'function') saveChatToStorage();
-            refreshChatAndViewerForPhoto(charId, msg);
+            refreshChatAndViewerForPhoto(realCharId, msg);
         }
     }
 
@@ -1756,7 +1774,18 @@
                 });
             }
         } else if (status === 'developing') {
-            const isStuck = !state.generatingIds.has(msg.photoId) && msg.timestamp && (Date.now() - msg.timestamp > 15000);
+            const isRunning = state.generatingIds.has(msg.photoId);
+            const ageMs = msg.timestamp ? (Date.now() - msg.timestamp) : 0;
+
+            // 落地兜底自触发：新发出的拍立得若尚未进入后台生图队列，60ms 内自动补发请求
+            if (!isRunning && msg.photoId && !autoTriggeredIds.has(msg.photoId) && hasConfiguredImageApi() && ageMs < 60000) {
+                autoTriggeredIds.add(msg.photoId);
+                setTimeout(() => {
+                    developPhotoMessageInBackground(msg.photoId, cid);
+                }, 60);
+            }
+
+            const isStuck = !isRunning && !autoTriggeredIds.has(msg.photoId) && ageMs > 15000;
             frameInner = isStuck
                 ? `
                     <div class="pg-virtual-stage">
@@ -1820,8 +1849,9 @@
 
             const cVis = getCharVisual(targetCharId);
             const uVis = getEffectivePersonaVisualForChar(targetCharId);
-            const hasCharLock = Boolean(cVis.appearancePrompt || (state.config.sendRefImage && cVis.refImage));
-            const hasUserLock = Boolean(uVis.appearancePrompt || (state.config.sendRefImage && uVis.refImage));
+            const isMultiRefProto = state.config.protocol === 'chat_image';
+            const hasCharLock = Boolean(cVis.appearancePrompt || (isMultiRefProto && state.config.sendRefImage && cVis.refImage));
+            const hasUserLock = Boolean(uVis.appearancePrompt || (isMultiRefProto && state.config.sendRefImage && uVis.refImage));
 
             const selfPromptRule = hasCharLock
                 ? '英文生图提示词（只写本次动作、表情、服饰、构图与光线，无需重复你的基础外貌）'
@@ -1832,8 +1862,8 @@
                 : '英文生图提示词（务必先依据对方身份面具写清其性别、年龄感、发色发型与气质，再写动作、神态、服饰、构图与光线）';
 
             const couplePromptRule = (hasCharLock && hasUserLock)
-                ? '英文生图提示词（明确用 Person 1 指代你自己、Person 2 指代对方，写清两人站位、互动、表情、穿搭、构图与光线）'
-                : '英文生图提示词（用 Person 1 指代你自己、Person 2 指代对方；未锁定外貌的一方请依人设/面具补齐性别、发色、气质，再写清两人站位、互动、穿搭与光线）';
+                ? '英文生图提示词（必须明确用 Person 1 指代你自己、Person 2 指代对方，分别写清两人的站位、互动、表情与穿搭，再写构图与光线）'
+                : '英文生图提示词（必须用 Person 1 指代你自己、Person 2 指代对方；未锁定外貌的一方请依人设/面具补齐性别、发色与气质，分别写清两人站位、互动、穿搭与光线）';
 
             const freqHintMap = {
                 ask: '仅当对方明确向你要照片/让你拍照，或当前氛围非常适合分享眼前景象时，再自然拍一张发送（平时切勿每轮强行发图）。',
@@ -1845,17 +1875,18 @@
             return `【拍照与发照片能力（像真人聊天一样自然发拍立得照片）】：
 - 你随时可以拿起手机拍照或翻出相册发给对方（自拍、拍对方、你们的合照、眼前的风景、食物、街景或宠物）。
 - 频率把握：${freqHintMap[pref.freq] || freqHintMap.ask}
-- 发送照片时必须单独占一段（与其他文字气泡之间用 ||| 分隔），单轮最多发 1 张，按画面人物归属严格选用以下 4 种格式之一：
+- 发送照片时必须单独占一段（与其他文字气泡之间用 ||| 分隔），单轮最多发 1 张，凡涉及对方本人入镜（哪怕只是侧脸、半身或合影）务必严格选用 user 或 couple，切勿误用 scene：
   1) 仅【你自己出镜】（自拍、他拍、你的单人照）：
      [PHOTO:self|中文画面详述（30~80字）|${selfPromptRule}|极简题签（4~10字）]
   2) 仅【对方/主人出镜】（你帮对方拍的照片、偷拍对方的单人照、相册里存的对方照片）：
      [PHOTO:user|中文画面详述（30~80字）|${userPromptRule}|极简题签（4~10字）]
   3) 【你与对方双人同框】（双人合照、自拍合影、一起出镜）：
      [PHOTO:couple|中文画面详述（30~80字）|${couplePromptRule}|极简题签（4~10字）]
-  4) 【纯风景或静物】（不含你也不含对方，如咖啡、雨夜、街景、宠物、桌面）：
+  4) 【纯风景或静物】（画面中不含你也不含对方，如咖啡、雨夜、街景、宠物、礼物物品）：
      [PHOTO:scene|中文画面详述（30~80字）|英文生图提示词（只写风景或静物本身，切勿出现人物）|极简题签（4~10字）]
 - 示例（拍自己）：[PHOTO:self|靠在落地窗边的暗色沙发上微微偏头看镜头，袖口半挽，窗外暮色冷光落在肩侧，神色淡然带着一点笑意。|leaning on dark sofa by floor-to-ceiling window, slight head tilt looking at camera, rolled-up sleeves, cool dusk light, candid smartphone selfie|窗边暮色]
-- 示例（双人合照）：[PHOTO:couple|傍晚天台微风吹过，两人肩并肩对着手机镜头轻轻偏头，身后是渐暗的城市天际线与柔白晚霞。|two people standing shoulder to shoulder on rooftop at dusk, candid smartphone selfie, soft twilight city skyline behind, gentle wind, natural film look|天台暮风]`;
+- 示例（拍对方）：[PHOTO:user|午后咖啡馆靠窗的木桌旁，你微微低头搅拌冰拿铁，柔和斜阳落在发梢与浅色针织袖口上，神情安静放松。|sitting by cafe window at wooden table, looking down gently stirring iced latte, soft afternoon sunlight on hair and light knit sleeve, candid portrait photography|午后侧影]
+- 示例（双人合照）：[PHOTO:couple|傍晚天台微风吹过，两人肩并肩对着手机镜头轻轻偏头，身后是渐暗的城市天际线与柔白晚霞。|Person 1 holding smartphone taking a candid selfie with Person 2 standing shoulder to shoulder on rooftop at dusk, Person 1 in dark coat smiling subtly, Person 2 tilting head slightly in light knitwear, soft twilight city skyline behind, natural film look|天台暮风]`;
         });
 
         // 9.2 标签解析器：高容错解析 self / user / couple / scene
@@ -1916,12 +1947,19 @@
                 };
             },
 
-            async onDeliver(burst, charId) {
-                if (!burst || !burst.photoId || !charId) return;
-                if (burst.photoStatus === 'developing' && hasConfiguredImageApi()) {
-                    // 延迟 180ms 确保消息对象已推入 chatHistories 并渲染“显影中”卡片，再于后台静默出图
+            async onDeliver(arg1, arg2) {
+                const burst = (arg1 && typeof arg1 === 'object' && arg1.photoId)
+                    ? arg1
+                    : (arg1?.burst || arg1?.msg || (arg2 && typeof arg2 === 'object' && arg2.photoId ? arg2 : null));
+                const resolvedCharId = (typeof arg2 === 'string' && arg2)
+                    ? arg2
+                    : (arg2?.charId || arg1?.charId || (typeof arg1 === 'string' ? arg1 : '') || (typeof currentChatCharId === 'string' ? currentChatCharId : ''));
+
+                if (!burst || !burst.photoId) return;
+                if (burst.photoStatus === 'developing' && hasConfiguredImageApi() && !autoTriggeredIds.has(burst.photoId)) {
+                    autoTriggeredIds.add(burst.photoId);
                     setTimeout(() => {
-                        developPhotoMessageInBackground(burst.photoId, charId);
+                        developPhotoMessageInBackground(burst.photoId, resolvedCharId);
                     }, 180);
                 }
             }
