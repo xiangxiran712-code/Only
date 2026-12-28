@@ -5088,7 +5088,7 @@
             position: fixed;
             top: 66px;
             right: 12px;
-            z-index: 1030;
+            z-index: 1150;
             width: 52px;
             height: 52px;
             padding: 0;
@@ -17613,7 +17613,7 @@
             <div class="backdrop-setting-card">
                 <!-- ① 角色昵称 -->
                 <div class="editor-field">
-                    <label class="editor-label">CHARACTER ALIAS / 专属称谓 (聊天界面左侧展露)</label>
+                    <label class="editor-label">CHARACTER ALIAS / 专属昵称 (仅界面显示给您看，不被 AI 读取)</label>
                     <input type="text" class="editor-input" id="cfg-char-alias" placeholder="留空则沿用特工本名...">
                 </div>
 
@@ -21424,8 +21424,9 @@
                 pill.className = `wb-folder-pill ${currentWbFolder === folderName ? 'active' : ''}`;
                 pill.onclick = () => switchWorldbookFolder(folderName);
 
+                const encodedFolder = encodeURIComponent(folderName).replace(/'/g, '%27');
                 const delBtnHtml = folderName !== DEFAULT_WORLD_FOLDER
-                    ? `<span class="wb-folder-del" title="删除目录" onclick="deleteWorldFolder('${escapeWbHtml(folderName).replace(/'/g, "\\'")}', event)">×</span>`
+                    ? `<span class="wb-folder-del" title="删除目录" onclick="deleteWorldFolder(decodeURIComponent('${encodedFolder}'), event)">×</span>`
                     : '';
 
                 pill.innerHTML = `<span>${escapeWbHtml(folderName)}</span><span class="wb-folder-count">${count}</span>${delBtnHtml}`;
@@ -22641,7 +22642,7 @@
                     `).join('');
                 }
 
-                const encodedSector = encodeURIComponent(sectorName);
+                const encodedSector = encodeURIComponent(sectorName).replace(/'/g, '%27');
                 card.innerHTML = `
                     <div class="sector-card-top">
                         <div class="sector-name-badge">${escapeWbHtml(sectorName)} <span style="font-family:var(--font-typewriter); font-size:8px; opacity:0.6;">(${members.length})</span></div>
@@ -23622,30 +23623,40 @@
             });
         }
 
-        // 唤醒长按浮条
+        // 唤醒长按浮条（动态测宽 + 靠顶自动翻至气泡下方，窄屏绝不裁切）
         function showMsgActionBubble(msgId, x, y) {
             activeLongPressMsgId = msgId;
             const bubble = document.getElementById('msg-action-bubble');
             if (!bubble) return;
 
-            // 获取该消息气泡在屏幕中的真实位置，直接悬浮在气泡正上方
             const rowEl = document.getElementById(`chat-row-${msgId}`);
             let targetX = x;
             let targetY = y;
+            let rowBottom = y + 36;
 
             if (rowEl) {
                 const rect = rowEl.getBoundingClientRect();
                 targetX = rect.left + rect.width / 2;
                 targetY = rect.top;
+                rowBottom = rect.bottom;
             }
 
-            // 限制悬浮条处于屏幕可视范围之内
-            const safeX = Math.max(90, Math.min(window.innerWidth - 90, targetX));
-            const safeY = Math.max(50, targetY);
+            bubble.style.visibility = 'hidden';
+            bubble.style.display = 'flex';
+            const halfW = Math.ceil((bubble.offsetWidth || 230) / 2) + 10;
+            const menuH = Math.ceil(bubble.offsetHeight || 36);
+
+            const safeX = halfW * 2 >= window.innerWidth
+                ? Math.round(window.innerWidth / 2)
+                : Math.max(halfW, Math.min(window.innerWidth - halfW, targetX));
+            const minTopY = menuH + 64;
+            const safeY = targetY < minTopY
+                ? Math.min(window.innerHeight - 16, rowBottom + menuH + 14)
+                : Math.min(window.innerHeight - 16, targetY);
 
             bubble.style.left = `${safeX}px`;
             bubble.style.top = `${safeY}px`;
-            bubble.style.display = 'flex';
+            bubble.style.visibility = 'visible';
 
             isBubbleJustOpened = true;
             setTimeout(() => {
@@ -23933,6 +23944,7 @@
 
         // 语音条转文字开关
         function toggleVoiceAsr(msgId) {
+            if (isBatchSelectMode) return;
             const list = chatHistories[currentChatCharId];
             if (!list) return;
             const targetMsg = list.find(m => m.id === msgId);
@@ -25333,7 +25345,7 @@ ${stickerGuidance}
             const historyWindow = sliceByUnlimitedCount(cleanOnlineHistory, cfg.contextCount, 15);
 
             const selfLabel = activePersona ? activePersona.name : '用户';
-            const charLabel = target.chatConfig?.alias || target.name;
+            const charLabel = target.name;
 
             // 构建统一时间轴：将线上单聊、开启互通的线下剧情与勾选的群聊按真实时间戳混排
             const timelineItems = historyWindow.map((m, idx) => ({
@@ -25683,7 +25695,9 @@ ${stickerGuidance}
                 }
             } catch (err) {
                 // ================= 取消或异常，精准抹去该角色的“正在输入”气泡 =================
-                chatHistories[targetCharId] = (chatHistories[targetCharId] || []).filter(m => m.id !== typingMsgId);
+                if (chatHistories[targetCharId]) {
+                    chatHistories[targetCharId] = chatHistories[targetCharId].filter(m => m.id !== typingMsgId);
+                }
                 if (currentChatCharId === targetCharId) renderChatStream();
                 // =========================================================================
                 if (err && err.name === 'AbortError') return;
@@ -27770,7 +27784,7 @@ ${stickerGuidance}
 
             const activePersona = getEffectivePersonaForChar(currentChatCharId);
             const selfName = activePersona ? activePersona.name : '用户';
-            const targetName = target ? (target.chatConfig?.alias || target.name) : '角色';
+            const targetName = target ? target.name : '角色';
 
             const sliced = validList.slice(startIdx - 1, endIdx);
             const transcript = sliced
@@ -27935,7 +27949,7 @@ ${stickerGuidance}
             const cfg = target.chatConfig || {};
             const activePersona = getEffectivePersonaForChar(target.id);
             const selfName = activePersona?.name || '用户';
-            const charName = cfg.alias || target.name;
+            const charName = target.name;
             const historyWindow = sliceByUnlimitedCount(
                 (chatHistories[target.id] || []).filter(m => m.type !== 'typing'),
                 cfg.contextCount,
@@ -28207,7 +28221,7 @@ ${modeRules}
                 const activePersona = getEffectivePersonaForChar(originGid ? null : target.id);
                 const isTimeAware = originGid ? Boolean(originGrp?.timeAwareness) : Boolean(cfg.timeAwareness);
                 const selfLabel = activePersona?.name || '用户';
-                const charLabel = cfg.alias || target.name;
+                const charLabel = target.name;
                 const recentMsgs = originGid
                     ? (window.__DossierGroupBridge.getGroupMessagesById(originGid) || [])
                         .slice(-8)
@@ -28753,6 +28767,7 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                     transcript: status === 'completed' ? transcriptCopy : [],
                     timestamp: Date.now()
                 });
+                if (typeof markCharInteraction === 'function') markCharInteraction(charId);
                 saveChatToStorage();
                 if (currentChatCharId === charId) {
                     renderChatStream();
@@ -29255,7 +29270,7 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                 const activePersona = getEffectivePersonaForChar(originGid ? null : target.id);
                 const isTimeAware = originGid ? Boolean(originGrp?.timeAwareness) : Boolean(cfg.timeAwareness);
                 const selfLabel = activePersona?.name || '用户';
-                const charLabel = cfg.alias || target.name;
+                const charLabel = target.name;
                 const recentMsgs = originGid
                     ? (window.__DossierGroupBridge.getGroupMessagesById(originGid) || [])
                         .slice(-8)
@@ -29895,6 +29910,7 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                     transcript: status === 'completed' ? transcriptCopy : [],
                     timestamp: Date.now()
                 });
+                if (typeof markCharInteraction === 'function') markCharInteraction(charId);
                 saveChatToStorage();
                 if (currentChatCharId === charId) {
                     renderChatStream();
@@ -32229,7 +32245,8 @@ ${fullLyricDigest}
             const chosenModel = (cfg.model && cfg.model.trim()) ? cfg.model.trim() : (appApiConfig.llm.model || 'gpt-4o');
             const activePersona = getEffectivePersonaForChar(charId);
             const selfName = activePersona ? activePersona.name : '用户';
-            const charName = cfg.alias || target.name;
+            const charName = target.name;
+            const charDisplayName = cfg.alias || target.name;
 
             // 真实静默时长：单聊上一条真实消息时刻
             const lastMsgTs = getCharLastInteractionTs(charId);
@@ -32449,7 +32466,7 @@ ${blockedNote}${bridgeRuleBlock}
                 const cleaned = String(rawReply || '').trim();
                 if (!cleaned || /^\[SILENT\]/i.test(cleaned)) {
                     if (isManualTest) {
-                        alert(`「${charName}」斟酌片刻后，决定此刻暂不打扰您。`);
+                        alert(`「${charDisplayName}」斟酌片刻后，决定此刻暂不打扰您。`);
                     }
                     return;
                 }
@@ -33335,6 +33352,7 @@ ${blockedNote}${bridgeRuleBlock}
         };
 
         playMessageVoice = function(msgId) {
+            if (isBatchSelectMode) return;
             const list = chatHistories[currentChatCharId];
             if (!list) return;
             const msg = list.find(m => m.id === msgId);
@@ -35329,6 +35347,8 @@ ${blockedNote}${bridgeRuleBlock}
                 return;
             }
 
+            const singleAbort = activeReplyAbortMap.get(currentChatCharId);
+            if (singleAbort) singleAbort.abort();
             stopCurrentVoicePlay();
             await cleanupMessageDbAssets(list);
             chatHistories[currentChatCharId] = [];
@@ -35346,6 +35366,9 @@ ${blockedNote}${bridgeRuleBlock}
             if (!id) return;
             if (!confirm('确认彻底销毁该特工档案？此指令执行后将不可挽回。')) return;
 
+            const singleAbort = activeReplyAbortMap.get(id);
+            if (singleAbort) singleAbort.abort();
+            stopCurrentVoicePlay();
             const removedMsgs = chatHistories[id] || [];
             delete chatHistories[id];
             await cleanupMessageDbAssets(removedMsgs);
@@ -36589,6 +36612,15 @@ ${blockedNote}${bridgeRuleBlock}
                 : c.name;
         }
 
+        function getCharRealName(charId) {
+            if (charId === 'self') {
+                const p = getEffectivePersonaForChar(null);
+                return p ? p.name : '我';
+            }
+            const c = characterList.find(x => x.id === charId);
+            return c ? c.name : '已退席成员';
+        }
+
         function getCharVoiceIdWithFallback(charId) {
             const c = characterList.find(x => x.id === charId);
             const charVoice = c && c.chatConfig && c.chatConfig.voiceId ? c.chatConfig.voiceId.trim() : '';
@@ -37098,7 +37130,7 @@ ${blockedNote}${bridgeRuleBlock}
 
                 const senderId = isSelf ? 'self' : (msg.senderId || '');
                 const senderChar = !isSelf ? characterList.find(c => c.id === senderId) : null;
-                const senderName = isSelf ? (activePersona?.name || '我') : (msg.senderName || getCharDisplayName(senderId));
+                const senderName = isSelf ? (activePersona?.name || '我') : (senderChar ? getCharDisplayName(senderId) : (msg.senderName || getCharDisplayName(senderId)));
                 const isOwner = grp.ownerId === senderId;
                 const ownerBadge = isOwner ? `<span class="grp-owner-badge">群主</span>` : '';
 
@@ -37224,9 +37256,11 @@ ${blockedNote}${bridgeRuleBlock}
 
                 if (!isSelf) {
                     const hasAv = senderChar && senderChar.avatar && senderChar.avatar.trim() !== '';
-                    const avHtml = hasAv
-                        ? `<img src="${senderChar.avatar}" alt="${escGrpHtml(senderName)}">`
-                        : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`;
+                    const avHtml = msg.type === 'typing'
+                        ? `<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`
+                        : (hasAv
+                            ? `<img src="${senderChar.avatar}" alt="${escGrpHtml(senderName)}">`
+                            : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`);
                     row.innerHTML = `
                         ${checkboxHtml}
                         <div class="chat-bubble-avatar" style="align-self:flex-start; margin-top:2px;">${avHtml}</div>
@@ -37317,15 +37351,29 @@ ${blockedNote}${bridgeRuleBlock}
             const bubble = document.getElementById('grp-msg-action-bubble');
             if (!bubble) return;
             const rowEl = document.getElementById(`grp-row-${msgId}`);
-            let tx = x, ty = y;
+            let tx = x, ty = y, rowBottom = y + 36;
             if (rowEl) {
                 const rect = rowEl.getBoundingClientRect();
                 tx = rect.left + rect.width / 2;
                 ty = rect.top;
+                rowBottom = rect.bottom;
             }
-            bubble.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, tx))}px`;
-            bubble.style.top = `${Math.max(50, ty)}px`;
+            bubble.style.visibility = 'hidden';
             bubble.style.display = 'flex';
+            const halfW = Math.ceil((bubble.offsetWidth || 230) / 2) + 10;
+            const menuH = Math.ceil(bubble.offsetHeight || 36);
+
+            const safeX = halfW * 2 >= window.innerWidth
+                ? Math.round(window.innerWidth / 2)
+                : Math.max(halfW, Math.min(window.innerWidth - halfW, tx));
+            const minTopY = menuH + 64;
+            const safeY = ty < minTopY
+                ? Math.min(window.innerHeight - 16, rowBottom + menuH + 14)
+                : Math.min(window.innerHeight - 16, ty);
+
+            bubble.style.left = `${safeX}px`;
+            bubble.style.top = `${safeY}px`;
+            bubble.style.visibility = 'visible';
             grpBubbleJustOpened = true;
             setTimeout(() => { grpBubbleJustOpened = false; }, 300);
         }
@@ -37856,6 +37904,7 @@ ${blockedNote}${bridgeRuleBlock}
         };
 
         window.toggleGroupVoiceAsr = function(msgId) {
+            if (isGrpBatchMode) return;
             const msg = (groupHistories[currentGroupId] || []).find(m => m.id === msgId);
             if (!msg) return;
             msg.showAsr = !msg.showAsr;
@@ -37866,6 +37915,7 @@ ${blockedNote}${bridgeRuleBlock}
         let grpVoicePlayToken = 0;
 
         window.playGroupMessageVoice = function(msgId) {
+            if (isGrpBatchMode) return;
             const msg = (groupHistories[currentGroupId] || []).find(m => m.id === msgId);
             if (!msg) return;
 
@@ -38742,6 +38792,8 @@ ${blockedNote}${bridgeRuleBlock}
             const grp = getCurrentGroup();
             if (!grp) return;
             if (!confirm(`确认清空「${grp.name}」内的全部聊天记录？`)) return;
+            const grpAbort = activeGroupAbortMap.get(grp.id);
+            if (grpAbort) grpAbort.abort();
             await cleanupGroupMessagesAssets(groupHistories[grp.id] || []);
             groupHistories[grp.id] = [];
             groupVisibleCount = GRP_PAGE_SIZE;
@@ -38756,6 +38808,8 @@ ${blockedNote}${bridgeRuleBlock}
             if (!confirm(`确认彻底解散群聊「${grp.name}」？\n解散后群聊及群内全部记录将被永久清除。`)) return;
 
             const gid = grp.id;
+            const grpAbort = activeGroupAbortMap.get(gid);
+            if (grpAbort) grpAbort.abort();
             await cleanupGroupMessagesAssets(groupHistories[gid] || []);
             groupList = groupList.filter(g => g.id !== gid);
             delete groupHistories[gid];
@@ -38800,9 +38854,8 @@ ${blockedNote}${bridgeRuleBlock}
             const others = [];
             eligibleIds.forEach(cid => {
                 const ch = characterList.find(c => c.id === cid);
-                const alias = ch?.chatConfig?.alias?.trim();
                 const shortName = (ch?.name || '').split('//')[0].trim();
-                const hit = (alias && lastText.includes(alias)) || (shortName && lastText.includes(shortName));
+                const hit = Boolean((ch?.name && lastText.includes(ch.name)) || (shortName && lastText.includes(shortName)));
                 if (hit) mentioned.push(cid);
                 else others.push(cid);
             });
@@ -38828,11 +38881,10 @@ ${blockedNote}${bridgeRuleBlock}
             if (!clean) return null;
             for (const cid of speakerIds) {
                 const ch = characterList.find(c => c.id === cid);
-                const alias = ch?.chatConfig?.alias?.trim() || '';
                 const name = ch?.name || '';
                 const shortName = name.split('//')[0].trim();
-                if (cid === clean || alias === clean || name === clean || shortName === clean) return cid;
-                if (alias && (clean.includes(alias) || alias.includes(clean))) return cid;
+                if (cid === clean || name === clean || shortName === clean) return cid;
+                if (name && (clean.includes(name) || name.includes(clean))) return cid;
                 if (shortName && (clean.includes(shortName) || shortName.includes(clean))) return cid;
             }
             return null;
@@ -39038,7 +39090,7 @@ ${blockedNote}${bridgeRuleBlock}
             const boundDepthMap = new Map();
 
             (memberIds || []).forEach(cid => {
-                const cName = getCharDisplayName(cid);
+                const cName = getCharRealName(cid);
                 const res = evaluateWorldbookForChat(cid, validHistory);
 
                 (res.beforeChar || '').split('\n\n').filter(Boolean).forEach(blk => {
@@ -39155,7 +39207,7 @@ ${blockedNote}${bridgeRuleBlock}
 
             const activePersona = getEffectivePersonaForChar(null);
             const selfName = activePersona ? activePersona.name : '我';
-            const ownerName = grp.ownerId === 'self' ? selfName : getCharDisplayName(grp.ownerId);
+            const ownerName = grp.ownerId === 'self' ? selfName : getCharRealName(grp.ownerId);
 
             // 先确定本轮候选发言人，确保抢到红包的成员与发言成员自然对齐
             const speakerMode = grp.speakerMode === 'random' ? 'random' : 'ai';
@@ -39181,14 +39233,14 @@ ${blockedNote}${bridgeRuleBlock}
             recentOpenRps.forEach(rp => {
                 const sName = rp.role === 'self'
                     ? (rp.senderName || selfName)
-                    : (rp.senderName || getCharDisplayName(rp.senderId));
+                    : (rp.senderId ? getCharRealName(rp.senderId) : (rp.senderName || '成员'));
                 openRpSenderCounter.set(sName, (openRpSenderCounter.get(sName) || 0) + 1);
             });
 
             const openRpBriefs = recentOpenRps.map(rp => {
                 const senderTxt = rp.role === 'self'
                     ? (rp.senderName || selfName)
-                    : (rp.senderName || getCharDisplayName(rp.senderId));
+                    : (rp.senderId ? getCharRealName(rp.senderId) : (rp.senderName || '成员'));
                 const claimedNames = (rp.claims || []).map(c => c.claimerName).filter(Boolean);
                 const claimedPart = claimedNames.length > 0 ? `，已领：${claimedNames.join('、')}` : '，暂无人领取';
                 const dupSender = (openRpSenderCounter.get(senderTxt) || 0) > 1;
@@ -39261,7 +39313,7 @@ ${blockedNote}${bridgeRuleBlock}
                     if (rec.ownerIds.length >= 2) {
                         const scopeTag = rec.ownerIds.length === activeCandidateIds.length
                             ? '全员知情'
-                            : `仅 ${rec.ownerIds.map(getCharDisplayName).join('、')} 知情`;
+                            : `仅 ${rec.ownerIds.map(getCharRealName).join('、')} 知情`;
                         sharedMemLines.push(`- [${rec.cat} · ${rec.title}（${scopeTag}）]: ${rec.content}`);
                     }
                 });
@@ -39274,7 +39326,7 @@ ${blockedNote}${bridgeRuleBlock}
                         .filter(rec => rec && rec.ownerIds.length === 1)
                         .map(rec => `- [${rec.cat} · ${rec.title}]: ${rec.content}`);
                     const uniqueMemTxt = uniqueLines.join('\n');
-                    return `【候选成员：${getCharDisplayName(cid)}${isOwnerTag}】\n- 人设：${ch?.desc || '保持自然鲜明的个人性格与说话方式。'}${uniqueMemTxt ? '\n- 专属记忆：\n' + uniqueMemTxt : ''}`;
+                    return `【候选成员：${getCharRealName(cid)}${isOwnerTag}】\n- 人设：${ch?.desc || '保持自然鲜明的个人性格与说话方式。'}${uniqueMemTxt ? '\n- 专属记忆：\n' + uniqueMemTxt : ''}`;
                 });
 
                 allCandidateProfiles = profileBlocks.join('\n\n')
@@ -39287,7 +39339,7 @@ ${blockedNote}${bridgeRuleBlock}
 
             const mutedNames = [...mutedSet]
                 .filter(id => id === 'self' || validMembers.includes(id))
-                .map(id => id === 'self' ? `${selfName}` : getCharDisplayName(id));
+                .map(id => id === 'self' ? `${selfName}` : getCharRealName(id));
             const wbResult = evaluateWorldbookForGroupMembers(activeCandidateIds, validHistory);
             const bridgedSingleTimeline = [];
             if (grp.bridgeSingleEnabled && Array.isArray(grp.bridgeSingleCharIds) && grp.bridgeSingleCharIds.length > 0) {
@@ -39299,7 +39351,7 @@ ${blockedNote}${bridgeRuleBlock}
                         10
                     );
                     if (sHist.length === 0) return;
-                    const cName = getCharDisplayName(cid);
+                    const cName = getCharRealName(cid);
                     sHist.forEach((sm, mIdx) => {
                         bridgedSingleTimeline.push({
                             channel: 'single',
@@ -39316,8 +39368,8 @@ ${blockedNote}${bridgeRuleBlock}
                 ? '\n【单群时间轴互通与知情边界准则】：下方对话流已按真实发生的先后顺序混排了「群聊消息」与部分成员的「私下单聊片段」。请严格分辨先后时间与知情边界：只有该私聊对应的角色本人与主人知晓那段私聊内容（其他群员对此完全不知情）；若私聊刚刚发生在群聊之后，知情成员在群里发言时应自然承接私聊后的最新情绪或约定，严禁替不知情的成员剧透，也严禁输出任何时间轴标签。'
                 : '';
 
-            const voiceAllowedNames = activeCandidateIds.filter(isGroupCharVoiceAllowed).map(getCharDisplayName);
-            const stickerAllowedNames = activeCandidateIds.filter(isGroupCharStickerAllowed).map(getCharDisplayName);
+            const voiceAllowedNames = activeCandidateIds.filter(isGroupCharVoiceAllowed).map(getCharRealName);
+            const stickerAllowedNames = activeCandidateIds.filter(isGroupCharStickerAllowed).map(getCharRealName);
 
             const voiceRuleLine = voiceAllowedNames.length > 0
                 ? `4. 【语音权限】：仅允许（${voiceAllowedNames.join('、')}）偶尔发语音条，格式：角色称谓:::[VOICE:要说的口语内容]；其余未列出成员严禁发送语音。`
@@ -39330,7 +39382,7 @@ ${blockedNote}${bridgeRuleBlock}
             }
 
             const aiOwnerActive = Boolean(grp.ownerId && grp.ownerId !== 'self' && eligibleIds.includes(grp.ownerId));
-            const aiOwnerName = aiOwnerActive ? getCharDisplayName(grp.ownerId) : '';
+            const aiOwnerName = aiOwnerActive ? getCharRealName(grp.ownerId) : '';
             const ownerAuthorityBlock = aiOwnerActive
                 ? `\n10. 【群主实权 · 仅限现任群主「${aiOwnerName}」行使】：\n    作为本群群主，「${aiOwnerName}」拥有真实的禁言、解禁与移出群聊权限，可根据自身性格、情绪起伏或群内秩序自主决定是否动用（请自然克制，非群主成员严禁使用）：\n    - 禁言某人（可对任意群成员或「${selfName}」生效）：${aiOwnerName}:::[MUTE:目标称谓]\n    - 解除禁言：${aiOwnerName}:::[UNMUTE:目标称谓]\n    - 移出群聊（踢群）：${aiOwnerName}:::[KICK:目标称谓]\n    示例：${aiOwnerName}:::太吵了，先安静一会儿。[MUTE:某成员称谓]（也可单独占一行；执行后系统会立即生效并弹出群动态）。`
                 : '';
@@ -39367,8 +39419,8 @@ ${rpContextTip}
 ${speakerCountRule}
 2. 每一条消息必须独占一行，且严格以「角色称谓:::消息内容」开头（使用三个英文冒号 ::: 分隔）。
    示例：
-   ${getCharDisplayName(eligibleIds[0])}:::刚才那句话可算说到点子上了。
-   ${eligibleIds[1] ? getCharDisplayName(eligibleIds[1]) + ':::我刚点开就晚了一步。' : ''}
+   ${getCharRealName(eligibleIds[0])}:::刚才那句话可算说到点子上了。
+   ${eligibleIds[1] ? getCharRealName(eligibleIds[1]) + ':::我刚点开就晚了一步。' : ''}
 3. 角色名必须严格使用上面给出的准确称谓；禁止输出任何旁白解释、序号或系统前缀。
 ${voiceRuleLine}${stickerRuleLine}
 5. 【拼手气红包与自主拆包（24小时有效 · 精准对号入座 · 允许自抢）】：
@@ -39419,7 +39471,7 @@ ${voiceRuleLine}${stickerRuleLine}
                     messagesPayload.push({ role: 'user', content: `${timePrefix}[群室动态] ${m.text}` });
                     return;
                 }
-                const who = m.role === 'self' ? selfName : (m.senderName || getCharDisplayName(m.senderId));
+                const who = m.role === 'self' ? selfName : (m.senderId ? getCharRealName(m.senderId) : (m.senderName || '群成员'));
                 if (m.type === 'image' && m.imageUrl && !m.imageUrl.startsWith('[DB_REF]:')) {
                     messagesPayload.push({
                         role: 'user',
@@ -39536,7 +39588,7 @@ ${voiceRuleLine}${stickerRuleLine}
             groupHistories[targetGid].push({
                 id: typingId,
                 role: 'target',
-                senderId: eligibleIds[0],
+                senderId: '',
                 senderName: '群成员正在输入',
                 type: 'typing'
             });
@@ -39608,10 +39660,9 @@ ${voiceRuleLine}${stickerRuleLine}
                 eligibleIds.forEach(cid => {
                     const ch = characterList.find(c => c.id === cid);
                     if (!ch) return;
-                    const alias = ch.chatConfig?.alias?.trim();
                     const full = ch.name?.trim();
                     const shortN = (full || '').split('//')[0].trim();
-                    [alias, full, shortN].forEach(n => {
+                    [full, shortN].forEach(n => {
                         if (n && n.length >= 1) knownNames.push(n);
                     });
                 });
@@ -39909,10 +39960,8 @@ ${voiceRuleLine}${stickerRuleLine}
                     if (rp.senderId === q) return true;
                     const ch = characterList.find(c => c.id === rp.senderId);
                     const candidates = [
-                        rp.senderName,
-                        getCharDisplayName(rp.senderId),
+                        getCharRealName(rp.senderId),
                         ch?.name,
-                        ch?.chatConfig?.alias,
                         (ch?.name || '').split('//')[0].trim()
                     ].map(x => String(x || '').trim()).filter(Boolean);
 
@@ -40157,7 +40206,9 @@ ${voiceRuleLine}${stickerRuleLine}
 
                 renderGroupConclavesList();
             } catch (err) {
-                groupHistories[targetGid] = (groupHistories[targetGid] || []).filter(m => m.id !== typingId);
+                if (groupHistories[targetGid]) {
+                    groupHistories[targetGid] = groupHistories[targetGid].filter(m => m.id !== typingId);
+                }
                 if (currentGroupId === targetGid) renderGroupStream();
                 if (err && err.name === 'AbortError') return;
                 alert(`群聊回话受阻：${err.message}`);
@@ -40271,13 +40322,20 @@ ${voiceRuleLine}${stickerRuleLine}
                     }
                     if (g.ownerId === charId) {
                         g.ownerId = 'self';
+                        g.selfKicked = false;
+                        if (Array.isArray(g.mutedIds)) {
+                            g.mutedIds = g.mutedIds.filter(id => id !== 'self');
+                        }
                         changed = true;
                     }
                 });
                 if (changed) {
                     await saveGroupsToStorage();
                     renderGroupConclavesList();
-                    if (currentGroupId) refreshGroupHeaderBar();
+                    if (currentGroupId) {
+                        refreshGroupHeaderBar();
+                        syncGroupSelfRestrictionUI();
+                    }
                 }
             }
         };
@@ -40298,7 +40356,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 return { line, tokens: estimateTextTokens(line) + 6 };
             }
             const effectiveTarget = (window.__DossierSummaryMode === 'group' && msg.role !== 'self')
-                ? (msg.senderName || getCharDisplayName(msg.senderId))
+                ? (msg.senderId ? getCharRealName(msg.senderId) : (msg.senderName || '群成员'))
                 : targetName;
             return _baseFormatMsgForSummary(msg, selfName, effectiveTarget);
         };
@@ -40748,7 +40806,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 const cfg = target.chatConfig || {};
                 const activePersona = getEffectivePersonaForChar(null);
                 const selfName = activePersona?.name || '用户';
-                const charName = cfg.alias || target.name;
+                const charName = target.name;
                 const historyWindow = sliceByUnlimitedCount(grpMsgs, grp?.contextCount, 20);
 
                 const scanCombined = [
@@ -42694,7 +42752,7 @@ ${snap.visibleText}
 
                 const activeP = getEffectivePersonaForChar(charId);
                 const selfName = activeP ? activeP.name : '用户';
-                const charName = cfg.alias || target.name;
+                const charName = target.name;
 
                 const lines = storyList.map((m, idx) => {
                     const who = m.role === 'self' ? selfName : charName;
@@ -43727,7 +43785,8 @@ ${snap.visibleText}
             const prevScrollHeight = host.scrollHeight;
             const prevTop = host.scrollTop;
             const target = characterList.find(c => c.id === cid);
-            const charName = target ? (target.chatConfig?.alias || target.name) : '角色';
+            const charDisplayName = target ? (target.chatConfig?.alias || target.name) : '角色';
+            const charName = target ? target.name : '角色';
             const activePersona = getEffectivePersonaForChar(cid);
             const selfName = activePersona ? activePersona.name : '我';
             const list = storyState.histories[cid] || [];
@@ -43738,7 +43797,7 @@ ${snap.visibleText}
                 host.innerHTML = `
                     <div style="text-align:center; padding:64px 16px; font-family:var(--font-typewriter); font-size:8.5px; color:var(--ink-muted); line-height:1.9;">
                         // 临境帷幕已启，尚未落笔 //<br>
-                        写下一段开场场景与动作，或直接轻触右下角播放键由「${escStoryHtml(charName)}」先行入戏
+                        写下一段开场场景与动作，或直接轻触右下角播放键由「${escStoryHtml(charDisplayName)}」先行入戏
                     </div>`;
                 return;
             }
@@ -43769,7 +43828,7 @@ ${snap.visibleText}
                 card.className = `story-card ${isSelf ? 'is-self' : 'is-target'}`;
                 card.id = `story-card-${msg.id}`;
 
-                const displayName = isSelf ? selfName : charName;
+                const displayName = isSelf ? selfName : charDisplayName;
                 const avatarSrc = isSelf ? (activePersona?.avatar || '') : (target?.avatar || '');
                 const avHtml = avatarSrc && avatarSrc.trim()
                     ? `<img src="${avatarSrc}" alt="${escStoryHtml(displayName)}">`
@@ -43986,7 +44045,7 @@ ${snap.visibleText}
             const useStream = appApiConfig?.llm?.stream !== false;
 
             const activePersona = getEffectivePersonaForChar(targetCharId);
-            const charName = cfg.alias || target.name;
+            const charName = target.name;
             const userName = activePersona ? activePersona.name : '用户';
             const validHist = (storyState.histories[targetCharId] || []).filter(m => m && m.type !== 'typing' && m.type !== 'streaming');
 
@@ -44401,17 +44460,19 @@ ${lengthRule}
                 }
             } catch (err) {
                 if (err.name === 'AbortError') {
-                    if (liveMsg.text && liveMsg.text.trim()) {
+                    if (!abortCtrl.__discard && liveMsg.text && liveMsg.text.trim()) {
                         liveMsg.text = liveMsg.text.trim();
                         liveMsg.type = 'text';
                         delete liveMsg.statusHint;
                         await saveStoryHistories();
-                    } else {
-                        storyState.histories[targetCharId] = (storyState.histories[targetCharId] || []).filter(m => m.id !== streamMsgId);
+                    } else if (storyState.histories[targetCharId]) {
+                        storyState.histories[targetCharId] = storyState.histories[targetCharId].filter(m => m.id !== streamMsgId);
                     }
                     if (storyState.activeCharId === targetCharId) renderStoryStream();
                 } else {
-                    storyState.histories[targetCharId] = (storyState.histories[targetCharId] || []).filter(m => m.id !== streamMsgId);
+                    if (storyState.histories[targetCharId]) {
+                        storyState.histories[targetCharId] = storyState.histories[targetCharId].filter(m => m.id !== streamMsgId);
+                    }
                     if (storyState.activeCharId === targetCharId) renderStoryStream();
                     alert(`线下剧情生成受阻：${err.message}`);
                 }
@@ -45081,6 +45142,11 @@ ${lengthRule}
         };
         window.__StoryCleanupChar = async function(charId) {
             if (!charId) return;
+            const runningCtrl = storyState.abortControllers.get(charId);
+            if (runningCtrl) {
+                runningCtrl.__discard = true;
+                runningCtrl.abort();
+            }
             if (!storyState.hydrated) await hydrateStoryData();
             let histChanged = false;
             let visChanged = false;
@@ -45164,9 +45230,15 @@ ${lengthRule}
         window.clearCurrentCharStoryHistory = async function() {
             const cid = storyState.activeCharId;
             if (!cid) return;
+            const isGenerating = storyState.generatingChars.has(cid);
             const count = (storyState.histories[cid] || []).filter(m => m && m.type !== 'typing' && m.type !== 'streaming').length;
-            if (count === 0) return alert('当前角色尚无线下剧情记录。');
+            if (count === 0 && !isGenerating) return alert('当前角色尚无线下剧情记录。');
             if (!confirm(`确认清空当前角色的全部 ${count} 楼线下剧情记录？（不影响线上单聊、记忆库与尺素存档）`)) return;
+            const runningCtrl = storyState.abortControllers.get(cid);
+            if (runningCtrl) {
+                runningCtrl.__discard = true;
+                runningCtrl.abort();
+            }
             storyState.histories[cid] = [];
             await saveStoryHistories();
             renderStoryStream();
@@ -45212,7 +45284,7 @@ ${lengthRule}
                 if (window.__DossierSummaryMode === 'story') {
                     const cid = storyState.activeCharId || currentChatCharId;
                     const target = characterList.find(c => c.id === cid);
-                    const charName = target ? (target.chatConfig?.alias || target.name) : targetName;
+                    const charName = target ? target.name : targetName;
                     const cleaned = applyStoryRegexRules(msg?.text || '', 'prompt', msg?.role || 'target', charName, selfName, cid);
                     const speaker = msg?.role === 'self' ? selfName : charName;
                     const line = `${speaker}：${cleaned}`;
@@ -45301,7 +45373,7 @@ ${lengthRule}
                 const chosenModel = (cfg.model && cfg.model.trim()) ? cfg.model.trim() : (appApiConfig.llm.model || 'gpt-4o');
                 const activePersona = getEffectivePersonaForChar(cid);
                 const selfName = activePersona ? activePersona.name : '用户';
-                const targetName = target ? (cfg.alias || target.name) : '角色';
+                const targetName = target ? target.name : '角色';
 
                 const sliced = validList.slice(startIdx - 1, endIdx);
                 const transcript = sliced
@@ -46707,7 +46779,7 @@ ${lengthRule}
         function getCharNameById(cid) {
             const c = (characterList || []).find(x => x.id === cid);
             if (!c) return '神秘访客';
-            return (c.chatConfig && c.chatConfig.alias && c.chatConfig.alias.trim()) ? c.chatConfig.alias.trim() : c.name;
+            return c.name;
         }
 
         function isFamiliarForumFriend(authorId) {
@@ -47574,10 +47646,10 @@ ${lengthRule}
             if (tagBar) {
                 const favs = qt.data.favTags || [];
                 tagBar.innerHTML = favs.map(t => {
-                    const safeT = escQt(t).replace(/'/g, "\\'");
-                    return `<button type="button" class="qt-chip is-custom-tag ${qt.activeFavTag === t ? 'active' : ''}" onclick="selectQingtanFavTag('${safeT}')">
+                    const encT = encodeURIComponent(t).replace(/'/g, '%27');
+                    return `<button type="button" class="qt-chip is-custom-tag ${qt.activeFavTag === t ? 'active' : ''}" onclick="selectQingtanFavTag(decodeURIComponent('${encT}'))">
                         <span>#${escQt(t)}</span>
-                        <span class="qt-chip-del" onclick="removeQingtanFavTag('${safeT}', event)">×</span>
+                        <span class="qt-chip-del" onclick="removeQingtanFavTag(decodeURIComponent('${encT}'), event)">×</span>
                     </button>`;
                 }).join('') + `<button type="button" class="qt-chip-add" onclick="promptAddQingtanFavTag()">+ 喜欢的话题</button>`;
             }
@@ -48850,7 +48922,7 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
                 const name = isSelf ? qt.data.profile.name : getAuthorProfileRecord(c.authorId, { name: c.authorName, isChar: c.isChar }).name;
                 const avUrl = getAuthorLiveAvatar(c.authorId, '', c.isChar);
                 const safeCid = escQt(c.id);
-                const safeNameAttr = escQt(name).replace(/'/g, "\\'");
+                const encNameAttr = encodeURIComponent(name).replace(/'/g, '%27');
                 const safeAuthId = escQt(c.authorId);
 
                 const repliesHtml = c.replies.length > 0
@@ -48858,7 +48930,7 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
                         const rSelf = r.authorId === 'self';
                         const rName = rSelf ? qt.data.profile.name : getAuthorProfileRecord(r.authorId, { name: r.authorName, isChar: r.isChar }).name;
                         const rAv = getAuthorLiveAvatar(r.authorId, '', r.isChar);
-                        const safeRName = escQt(rName).replace(/'/g, "\\'");
+                        const encRName = encodeURIComponent(rName).replace(/'/g, '%27');
                         const safeRAuth = escQt(r.authorId);
                         const replyTargetSpan = r.replyToName
                             ? `<span class="qt-reply-target-tag">回复 @${escQt(r.replyToName)}</span>`
@@ -48876,7 +48948,7 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
                                 </div>
                                 <div class="qt-comment-text" style="font-size:10px;">${escQt(r.text || '')}</div>
                                 <div class="qt-comment-ops" style="margin-top:1px;">
-                                    <button type="button" class="qt-cmt-op-btn" onclick="setQingtanReplyTarget('${safeCid}', '${safeRName}')">回复</button>
+                                    <button type="button" class="qt-cmt-op-btn" onclick="setQingtanReplyTarget('${safeCid}', decodeURIComponent('${encRName}'))">回复</button>
                                     <button type="button" class="qt-cmt-op-btn danger" onclick="deleteQingtanComment('${safeCid}', '${escQt(r.id)}')">删</button>
                                 </div>
                             </div>
@@ -48898,7 +48970,7 @@ ${recentPosts ? `【近期发帖】：\n${recentPosts}` : ''}
                         </div>
                         <div class="qt-comment-text">${escQt(c.text || '')}</div>
                         <div class="qt-comment-ops">
-                            <button type="button" class="qt-cmt-op-btn" onclick="setQingtanReplyTarget('${safeCid}', '${safeNameAttr}')">回复</button>
+                            <button type="button" class="qt-cmt-op-btn" onclick="setQingtanReplyTarget('${safeCid}', decodeURIComponent('${encNameAttr}'))">回复</button>
                             <button type="button" class="qt-cmt-op-btn" id="qt-subgen-${safeCid}" onclick="generateRepliesForComment('${safeCid}')">✦ 续评</button>
                             <button type="button" class="qt-cmt-op-btn ${c.liked ? 'liked' : ''}" onclick="toggleLikeQingtanComment('${safeCid}')">赞${c.likes ? ' ' + formatQtCount(c.likes) : ''}</button>
                             <button type="button" class="qt-cmt-op-btn danger" onclick="deleteQingtanComment('${safeCid}')">删</button>
@@ -49384,8 +49456,8 @@ ${existingDesc ? `【已有评论列表】：\n${existingDesc}` : ''}
             const bar = document.getElementById('qt-compose-fav-tags');
             if (!bar) return;
             bar.innerHTML = (qt.data.favTags || []).map(t => {
-                const safeT = escQt(t).replace(/'/g, "\\'");
-                return `<button type="button" class="qt-chip is-custom-tag" onclick="appendTagToCompose('${safeT}')">+ #${escQt(t)}</button>`;
+                const encT = encodeURIComponent(t).replace(/'/g, '%27');
+                return `<button type="button" class="qt-chip is-custom-tag" onclick="appendTagToCompose(decodeURIComponent('${encT}'))">+ #${escQt(t)}</button>`;
             }).join('');
         }
 
@@ -51324,11 +51396,21 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             return m.text || '';
         }
 
+        function getCharRealNameForFwd(cid) {
+            const c = (characterList || []).find(x => x.id === cid);
+            return c ? c.name : '角色';
+        }
+
         async function buildForwardSnapshotAndDigest(ctx, forwardId, forwardNote) {
             const { sourceType, sourceId, sourceTitle, messages } = ctx;
             const selfName = getSelfLabel(sourceType, sourceId);
             const fallbackTargetName = sourceType === 'single' ? getCharLabel(sourceId) : '群成员';
+            const fallbackTargetRealName = sourceType === 'single' ? getCharRealNameForFwd(sourceId) : '群成员';
+            const llmSourceTitle = sourceType === 'group'
+                ? sourceTitle
+                : `与「${fallbackTargetRealName}」的聊天记录`;
             const items = [];
+            const llmLines = [];
 
             for (let i = 0; i < messages.length; i++) {
                 const m = messages[i];
@@ -51341,11 +51423,21 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
                     : (isSelf
                         ? selfName
                         : (sourceType === 'group'
-                            ? (m.senderName || getCharLabel(m.senderId))
+                            ? (m.senderId ? getCharLabel(m.senderId) : (m.senderName || '群成员'))
                             : fallbackTargetName));
+                const senderRealName = isSys
+                    ? '系统动态'
+                    : (isSelf
+                        ? selfName
+                        : (sourceType === 'group'
+                            ? (m.senderId ? getCharRealNameForFwd(m.senderId) : (m.senderName || '群成员'))
+                            : fallbackTargetRealName));
 
                 const ts = m.timestamp || (typeof getMessageTimestamp === 'function' ? getMessageTimestamp(m) : Date.now());
                 const readableText = summarizeSingleMsgForForward(m, selfName, senderName);
+                const llmReadableText = summarizeSingleMsgForForward(m, selfName, senderRealName);
+                const qPart = m.quote ? `（引用：${m.quote}）` : '';
+                llmLines.push(isSys ? `${llmLines.length + 1}. ${llmReadableText}` : `${llmLines.length + 1}. ${senderRealName}${qPart}：${llmReadableText}`);
 
                 let imageDbKey = '';
                 if (m.type === 'image' && m.imageUrl) {
@@ -51392,15 +51484,8 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
 
             const digestLines = [];
             if (forwardNote) digestLines.push(forwardNote);
-            digestLines.push(`[转发了一段聊天记录 · ${sourceTitle}（共 ${items.length} 条）]`);
-            items.forEach((it, idx) => {
-                const qPart = it.quote ? `（引用：${it.quote}）` : '';
-                if (it.role === 'system') {
-                    digestLines.push(`${idx + 1}. ${it.text}`);
-                } else {
-                    digestLines.push(`${idx + 1}. ${it.senderName}${qPart}：${it.text}`);
-                }
-            });
+            digestLines.push(`[转发了一段聊天记录 · ${llmSourceTitle}（共 ${items.length} 条）]`);
+            llmLines.forEach(line => digestLines.push(line));
 
             return {
                 snapshot: {
@@ -53889,14 +53974,16 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = '等待对方回应...'; }
 
             const payerName = getCharName(payerId);
+            const payerRealName = payerChar.name;
+            const recipientChar = recipientId !== 'self' ? (characterList || []).find(c => c.id === recipientId) : null;
             const activePersona = typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(payerId) : null;
             const selfName = activePersona ? activePersona.name : '对方';
             const recLabel = recipientId === 'self'
                 ? `${selfName} 自己用`
-                : (recipientId === payerId ? `买来送给你（${payerName}）` : `买来送给另一个人「${getCharName(recipientId)}」`);
+                : (recipientId === payerId ? `买来送给你（${payerRealName}）` : `买来送给另一个人「${recipientChar ? recipientChar.name : getCharName(recipientId)}」`);
 
             const recentHist = (chatHistories[payerId] || []).filter(m => m && m.type !== 'typing').slice(-8)
-                .map(m => `${m.role === 'self' ? selfName : payerName}：${m.text || '[非文本]'}`).join('\n');
+                .map(m => `${m.role === 'self' ? selfName : payerRealName}：${m.text || '[非文本]'}`).join('\n');
 
             const sys = `[你正在扮演角色：${payerChar.name}]
 【角色设定】：${payerChar.desc || payerChar.brief || '保持自身性格。'}
@@ -54182,10 +54269,11 @@ ${isRealName ? '- 用户已开启全站「实名认证」，所有来信者都�
             }
 
             const cName = getCharName(charId);
+            const cRealName = ch.name;
             const activePersona = typeof getEffectivePersonaForChar === 'function' ? getEffectivePersonaForChar(charId) : null;
             const selfName = activePersona ? activePersona.name : '你';
             const recentChat = (chatHistories[charId] || []).filter(m => m && m.type !== 'typing').slice(-10)
-                .map(m => `${m.role === 'self' ? selfName : cName}：${m.text || ''}`).join('\n');
+                .map(m => `${m.role === 'self' ? selfName : cRealName}：${m.text || ''}`).join('\n');
             const memBlock = typeof buildActiveMemoryPrompt === 'function' ? buildActiveMemoryPrompt(charId, []) : '';
 
             const sys = `[你正在扮演角色：${ch.name}]
@@ -54602,8 +54690,7 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 return (p && p.name) ? p.name : '我';
             }
             const c = (typeof characterList !== 'undefined' ? characterList : []).find(x => x.id === charId);
-            if (!c) return '角色';
-            return (c.chatConfig && c.chatConfig.alias && c.chatConfig.alias.trim()) ? c.chatConfig.alias.trim() : c.name;
+            return c ? c.name : '角色';
         }
 
         const core = {
