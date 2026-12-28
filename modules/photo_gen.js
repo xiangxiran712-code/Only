@@ -1373,8 +1373,15 @@
 
     async function developPhotoMessageInBackground(photoId, charId) {
         if (!photoId || !charId || state.generatingIds.has(photoId)) return;
-        const list = chatHistories[charId] || [];
-        const msg = list.find(m => m && m.photoId === photoId);
+
+        // 轮询等待消息落入 chatHistories（最长 4 秒），避免多气泡延迟导致静默卡死
+        let msg = null;
+        for (let i = 0; i < 26; i++) {
+            const list = chatHistories[charId] || [];
+            msg = list.find(m => m && m.photoId === photoId);
+            if (msg) break;
+            await new Promise(r => setTimeout(r, 150));
+        }
         if (!msg) return;
 
         state.generatingIds.add(photoId);
@@ -1386,7 +1393,14 @@
             const composed = composePromptsForPhoto(charId, msg.photoMode, msg.photoPrompt, msg.photoDesc);
             msg.photoFinalPrompt = composed.prompt;
 
-            const rawResult = await requestImageFromApi(composed);
+            // 65 秒超时保护，防止接口挂起导致无限转圈
+            const timeoutPromise = new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('生图请求超时（65秒），请检查生图接口或更换模型')), 65000)
+            );
+            const rawResult = await Promise.race([
+                requestImageFromApi(composed),
+                timeoutPromise
+            ]);
             const persistedImg = await convertImageUrlToCompressedDataUrl(rawResult);
             if (!persistedImg) throw new Error('图片数据为空');
 
@@ -1459,11 +1473,21 @@
                 });
             }
         } else if (status === 'developing') {
-            frameInner = `
-                <div class="pg-developing-stage">
-                    <div class="pg-dev-spinner"></div>
-                    <span class="pg-virtual-label">DEVELOPING // 正在显影</span>
-                </div>`;
+            const isStuck = !state.generatingIds.has(msg.photoId) && msg.timestamp && (Date.now() - msg.timestamp > 15000);
+            frameInner = isStuck
+                ? `
+                    <div class="pg-virtual-stage">
+                        <div class="pg-shutter-ring">
+                            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                        </div>
+                        <span class="pg-virtual-label">INTERRUPTED // 显影中断</span>
+                        <span class="pg-virtual-tap">轻触卡片重新显影 ↗</span>
+                    </div>`
+                : `
+                    <div class="pg-developing-stage">
+                        <div class="pg-dev-spinner"></div>
+                        <span class="pg-virtual-label">DEVELOPING // 正在显影</span>
+                    </div>`;
         } else {
             frameInner = `
                 <div class="pg-virtual-stage">
@@ -1511,6 +1535,12 @@
             const pref = getCharPhotoPref(targetCharId);
             if (!pref.enabled) return '';
 
+            const vis = getCharVisual(targetCharId);
+            const hasVisualLock = Boolean(vis.appearancePrompt || (state.config.sendRefImage && vis.refImage));
+            const selfPromptRule = hasVisualLock
+                ? '英文生图提示词（只写本次动作、表情、服饰、构图与光线，无需重复基础外貌）'
+                : '英文生图提示词（务必先依据你的人设写清性别、年龄感、发色发型、瞳色与显著五官特征，再写本次动作、表情、服饰、构图与光线）';
+
             const freqHintMap = {
                 ask: '仅当对方明确向你要照片/让你拍照，或当前氛围非常适合分享眼前景象时，再自然拍一张发送（平时切勿每轮强行发图）。',
                 low: '日常聊天中偶尔可以随手拍一张分享（约 15% 概率）；若对方主动要照片则自然响应。',
@@ -1523,7 +1553,7 @@
 - 频率把握：${freqHintMap[pref.freq] || freqHintMap.ask}
 - 发送照片时必须单独占一段（与其他文字气泡之间用 ||| 分隔），单轮最多发 1 张，严格遵守以下格式：
   1) 照片中【包含你自己】（自拍、他拍、露脸、半身/全身出镜）：
-     [PHOTO:self|中文画面详述（30~80字，细腻写清你的表情、动作、穿着、光影和环境氛围）|英文生图提示词（只写本次动作、表情、服饰、构图与光线，无需重复基础外貌）|极简题签（4~10字）]
+     [PHOTO:self|中文画面详述（30~80字，细腻写清你的表情、动作、穿着、光影和环境氛围）|${selfPromptRule}|极简题签（4~10字）]
   2) 照片中【不含你自己】（纯风景、咖啡美食、宠物、物品、窗外雨景等）：
      [PHOTO:scene|中文画面详述（30~80字，细腻写清拍摄主体、构图与光影氛围）|英文生图提示词（只写该风景或静物本身，切勿出现人物）|极简题签（4~10字）]
 - 示例（拍自己）：[PHOTO:self|靠在落地窗边的暗色沙发上微微偏头看镜头，袖口半挽，窗外暮色冷光落在肩侧，神色淡然带着一点笑意。|leaning on dark sofa by floor-to-ceiling window, slight head tilt looking at camera, rolled-up sleeves, cool dusk light, candid smartphone selfie, shallow depth of field|窗边暮色]
