@@ -54572,22 +54572,59 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             triggerQuoteMessage.__withDossierBus = true;
         }
 
-        // ---- 挂钩 3：AI 主动回复标签解析与落地 ----
+        // ---- 挂钩 3：AI 主动回复标签解析与落地（原位占位符还原，保留自然穿插顺序） ----
         if (typeof parseSingleChatBursts === 'function' && !parseSingleChatBursts.__withDossierBus) {
             const _prev = parseSingleChatBursts;
             parseSingleChatBursts = function(rawReply, options = {}) {
                 let text = String(rawReply || '');
-                const pendingBursts = [];
+                const pendingMap = new Map();
+                let tagSeq = 0;
+
                 replyTags.forEach(rule => {
                     if (!rule.regex) return;
                     text = text.replace(rule.regex, (_, inner) => {
                         const parsed = typeof rule.onParse === 'function' ? rule.onParse(String(inner || '').trim()) : null;
-                        if (parsed) pendingBursts.push({ ...parsed, __busTagRule: rule });
-                        return '';
+                        if (!parsed) return '';
+                        const token = `__DOSSIER_BUS_TAG_${tagSeq++}__`;
+                        pendingMap.set(token, { ...parsed, __busTagRule: rule });
+                        return ` ||| ${token} ||| `;
                     });
                 });
+
                 const res = _prev(text, options);
-                pendingBursts.forEach(b => res.parsedBursts.push(b));
+                if (pendingMap.size > 0 && Array.isArray(res.parsedBursts)) {
+                    const placedTokens = new Set();
+                    const tokenRe = /(__DOSSIER_BUS_TAG_\d+__)/g;
+                    const rebuilt = [];
+
+                    res.parsedBursts.forEach(b => {
+                        if (b && b.type === 'text' && typeof b.text === 'string' && b.text.includes('__DOSSIER_BUS_TAG_')) {
+                            const parts = b.text.split(tokenRe);
+                            let quoteUsed = false;
+                            parts.forEach(seg => {
+                                const trimmed = seg.trim();
+                                if (!trimmed) return;
+                                if (pendingMap.has(trimmed)) {
+                                    rebuilt.push(pendingMap.get(trimmed));
+                                    placedTokens.add(trimmed);
+                                } else {
+                                    const txtBurst = { ...b, text: trimmed };
+                                    if (quoteUsed) delete txtBurst.quote;
+                                    quoteUsed = true;
+                                    rebuilt.push(txtBurst);
+                                }
+                            });
+                        } else {
+                            rebuilt.push(b);
+                        }
+                    });
+
+                    // 兜底：若极少数情况占位符被意外洗掉，仍确保卡片不丢失
+                    pendingMap.forEach((burstObj, token) => {
+                        if (!placedTokens.has(token)) rebuilt.push(burstObj);
+                    });
+                    res.parsedBursts = rebuilt;
+                }
                 return res;
             };
             parseSingleChatBursts.__withDossierBus = true;
