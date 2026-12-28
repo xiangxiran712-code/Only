@@ -55817,21 +55817,11 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             jumpToNotificationTarget(snap.kind, snap.targetId);
         };
 
-        // ================= 4. 现场快照秒续（被系统后台强杀重载后 30 分钟内自动回位 + 保留草稿） =================
+        // ================= 4. 草稿防丢留存（重开应用默认回归主页，不再强行跳回单聊） =================
         function saveCurrentSessionSnapshot() {
             try {
-                let activeRoom = null;
-                if (document.getElementById('view-story-chamber')?.classList.contains('active') && currentChatCharId) {
-                    activeRoom = { type: 'story', id: currentChatCharId };
-                } else if (document.getElementById('view-chat-chamber')?.classList.contains('active') && currentChatCharId) {
-                    activeRoom = { type: 'single', id: currentChatCharId };
-                } else if (document.getElementById('view-group-chamber')?.classList.contains('active')) {
-                    const gInfo = window.__DossierGroupBridge?.getCurrentGroupInfo?.();
-                    if (gInfo && gInfo.id) activeRoom = { type: 'group', id: gInfo.id };
-                }
                 const snap = {
                     savedAt: Date.now(),
-                    room: activeRoom,
                     singleDraft: document.getElementById('chat-input-field')?.value || '',
                     groupDraft: document.getElementById('grp-input-field')?.value || '',
                     storyDraft: document.getElementById('story-input-field')?.value || ''
@@ -55845,7 +55835,10 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 const raw = localStorage.getItem(SNAP_LS_KEY);
                 if (!raw) return;
                 const snap = JSON.parse(raw);
-                if (!snap || !snap.savedAt || (Date.now() - snap.savedAt > 30 * 60 * 1000)) return;
+                if (!snap || !snap.savedAt || (Date.now() - snap.savedAt > 30 * 60 * 1000)) {
+                    localStorage.removeItem(SNAP_LS_KEY);
+                    return;
+                }
                 if (snap.singleDraft) {
                     const el = document.getElementById('chat-input-field');
                     if (el && !el.value) el.value = snap.singleDraft;
@@ -55857,16 +55850,6 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
                 if (snap.storyDraft) {
                     const el = document.getElementById('story-input-field');
                     if (el && !el.value) el.value = snap.storyDraft;
-                }
-                if (keepAliveEnabled && snap.room && snap.room.id) {
-                    if (snap.room.type === 'single' && typeof openChatChamber === 'function') {
-                        openChatChamber(snap.room.id);
-                    } else if (snap.room.type === 'group' && typeof openGroupChamber === 'function') {
-                        openGroupChamber(snap.room.id);
-                    } else if (snap.room.type === 'story' && typeof openChatChamber === 'function') {
-                        openChatChamber(snap.room.id);
-                        if (typeof openOfflineStoryChamber === 'function') openOfflineStoryChamber();
-                    }
                 }
             } catch (e) {}
         }
@@ -55894,7 +55877,7 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
         syncKeepAliveSwitchUI();
         syncSysNotifySwitchUI();
         if (keepAliveEnabled) startKeepAliveEngine();
-        setTimeout(tryRestoreSessionSnapshot, 950);
+        tryRestoreSessionSnapshot();
     })();
     </script>
 
