@@ -24537,6 +24537,7 @@
         function openTransferActionModal(msgId, e) {
             if (typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode) return;
             if (typeof isBubbleJustOpened !== 'undefined' && isBubbleJustOpened) return;
+            if (document.getElementById('msg-action-bubble')?.style.display === 'flex') return;
             if (e) e.stopPropagation();
             if (!currentChatCharId) return;
             const msg = (chatHistories[currentChatCharId] || []).find(m => m && m.id === msgId);
@@ -30116,7 +30117,10 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
             const anyFullOverlayOpen = Boolean(document.querySelector(
                 '#view-chat-chamber.active, #view-group-chamber.active, #view-story-chamber.active, ' +
                 '#view-reading.active, #yw-reader-view.active, #view-forum.active, #view-market.active, ' +
-                '#view-worldbook.active, [id^="view-subpage-"].active, [id^="qt-"].active, #view-lianli.active'
+                '#view-worldbook.active, [id^="view-subpage-"].active, ' +
+                '#qt-topic-view.active, #qt-following-view.active, #qt-user-profile-view.active, ' +
+                '#qt-post-detail-view.active, #qt-dm-room-view.active, #qt-settings-view.active, ' +
+                '#view-lianli.active'
             ));
             if (dock && !anyFullOverlayOpen) dock.style.display = 'flex';
             // 退出音乐厅时，默认以小小音符形态静立于屏幕边角，绝不遮挡画面
@@ -36826,6 +36830,10 @@ ${blockedNote}${bridgeRuleBlock}
 
             const prevScrollHeight = stream.scrollHeight;
             const prevScrollTop = stream.scrollTop;
+            const wasAtBottom = (prevScrollHeight - prevScrollTop - stream.clientHeight) <= 24;
+            const preserveAnchor = (options && options.preserveScroll && !options.anchorBottom && !wasAtBottom && typeof captureLoadMoreAnchor === 'function')
+                ? captureLoadMoreAnchor(stream, '.chat-bubble-row[id]')
+                : null;
 
             const activePersona = getEffectivePersonaForChar(null);
             const list = groupHistories[currentGroupId] || [];
@@ -37039,7 +37047,14 @@ ${blockedNote}${bridgeRuleBlock}
                 const delta = stream.scrollHeight - prevScrollHeight;
                 stream.scrollTop = Math.max(0, prevScrollTop + delta);
             } else if (options && options.preserveScroll) {
-                stream.scrollTop = prevScrollTop;
+                if (wasAtBottom) {
+                    if (typeof window.__pinStreamToBottom === 'function') window.__pinStreamToBottom(stream);
+                    else stream.scrollTop = stream.scrollHeight;
+                } else if (preserveAnchor && typeof restoreLoadMoreAnchor === 'function') {
+                    restoreLoadMoreAnchor(stream, preserveAnchor);
+                } else {
+                    stream.scrollTop = prevScrollTop;
+                }
             } else if (typeof window.__pinStreamToBottom === 'function') {
                 window.__pinStreamToBottom(stream);
             } else {
@@ -37850,6 +37865,7 @@ ${blockedNote}${bridgeRuleBlock}
 
         window.openGroupRedPacketDetail = function(msgId, e) {
             if (isGrpBatchMode || grpBubbleJustOpened || !currentGroupId) return;
+            if (document.getElementById('grp-msg-action-bubble')?.style.display === 'flex') return;
             if (e) e.stopPropagation();
             const msg = (groupHistories[currentGroupId] || []).find(m => m.id === msgId);
             if (!msg || msg.type !== 'redpacket') return;
@@ -43413,6 +43429,16 @@ ${snap.visibleText}
         window.closeOfflineStoryChamber = function() {
             document.getElementById('view-story-chamber')?.classList.remove('active');
             storyState.activeCharId = null;
+            const anyFullOverlayOpen = Boolean(document.querySelector(
+                '#view-chat-chamber.active, #view-group-chamber.active, #view-acoustics.active, ' +
+                '#view-reading.active, #yw-reader-view.active, #view-forum.active, #view-market.active, ' +
+                '#view-worldbook.active, [id^="view-subpage-"].active, ' +
+                '#qt-topic-view.active, #qt-following-view.active, #qt-user-profile-view.active, ' +
+                '#qt-post-detail-view.active, #qt-dm-room-view.active, #qt-settings-view.active, ' +
+                '#view-lianli.active'
+            ));
+            const dock = document.querySelector('.bottom-line-dock');
+            if (dock && !anyFullOverlayOpen) dock.style.display = 'flex';
         };
 
         function refreshStoryHeaderInfo() {
@@ -54762,6 +54788,14 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             },
             registerOverlay(id, closeFn) {
                 overlayClosers.push({ id, close: closeFn });
+            },
+            closeAllOverlays() {
+                overlayClosers.forEach(item => {
+                    try {
+                        if (typeof item.close === 'function') item.close();
+                        else if (item.id) document.getElementById(item.id)?.classList.remove('active');
+                    } catch (e) {}
+                });
             }
         };
     })();
@@ -55733,6 +55767,12 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             if (typeof closeQingtanForum === 'function' && document.getElementById('view-forum')?.classList.contains('active')) {
                 closeQingtanForum();
             }
+            document.getElementById('transcript-save-modal')?.classList.remove('active');
+            document.getElementById('transcript-restore-modal')?.classList.remove('active');
+            if (window.DossierBus && typeof window.DossierBus.closeAllOverlays === 'function') {
+                window.DossierBus.closeAllOverlays();
+            }
+            document.getElementById('view-lianli')?.classList.remove('active');
 
             if (kind === 'group') {
                 document.getElementById('view-chat-chamber')?.classList.remove('active');
