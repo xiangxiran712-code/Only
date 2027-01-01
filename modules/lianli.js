@@ -151,6 +151,7 @@
         drawEraser: false,
         drawLoading: false,
         drawStrokes: 0,
+        drawSnapshot: '',
         drawLastResult: null,
         aiRiddle: null,
 
@@ -825,7 +826,7 @@
         .ll-gomoku-wrap { width: 100%; max-width: 352px; margin: 0 auto; aspect-ratio: 1 / 1; border: 0.8px solid var(--ll-line-strong); border-radius: 8px; background: var(--ll-surface); padding: 6px; }
         #ll-gomoku-canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; cursor: pointer; }
         .ll-draw-board-wrap { width: 100%; height: 290px; border: 0.8px solid var(--ll-line-strong); border-radius: 8px; background: #FFFFFF; overflow: hidden; position: relative; }
-        html[data-ui-theme="night"] .ll-draw-board-wrap { background: #1B1D22; }
+        html[data-ui-theme="night"] .ll-draw-board-wrap { background: #FFFFFF; }
         #ll-draw-canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
 
         /* 底部设置弹窗 & 轻提示 */
@@ -2245,27 +2246,49 @@
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
+        // 恢复已保存的画作，防止重绘或猜画后画布变白
+        if (ui.drawSnapshot) {
+            const img = new Image();
+            img.onload = () => {
+                ctx.save();
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.drawImage(img, 0, 0, rect.width, rect.height);
+                ctx.restore();
+            };
+            img.src = ui.drawSnapshot;
+        }
+
         let drawing = false;
         const getPt = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
         canvas.onpointerdown = (e) => {
-            drawing = true; ui.drawStrokes += 1;
+            drawing = true;
+            ui.drawStrokes += 1;
             canvas.setPointerCapture(e.pointerId);
             const pt = getPt(e);
-            ctx.beginPath(); ctx.moveTo(pt.x, pt.y);
+            ctx.beginPath();
+            ctx.moveTo(pt.x, pt.y);
+            ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
             ctx.globalCompositeOperation = ui.drawEraser ? 'destination-out' : 'source-over';
             ctx.strokeStyle = ui.drawColor;
             ctx.lineWidth = ui.drawEraser ? 16 : ui.drawWidth;
+            ctx.stroke();
         };
         canvas.onpointermove = (e) => { if (!drawing) return; const pt = getPt(e); ctx.lineTo(pt.x, pt.y); ctx.stroke(); };
-        canvas.onpointerup = () => { drawing = false; };
-        canvas.onpointercancel = () => { drawing = false; };
+        const endDrawStroke = () => {
+            if (!drawing) return;
+            drawing = false;
+            ui.drawSnapshot = canvas.toDataURL('image/png');
+        };
+        canvas.onpointerup = endDrawStroke;
+        canvas.onpointercancel = endDrawStroke;
     }
 
     async function handleSubmitDrawing() {
         const partner = getPartnerInfo();
         const canvas = document.getElementById('ll-draw-canvas');
         if (!partner || !canvas || ui.drawLoading) return;
-        if (ui.drawStrokes === 0) { showMiniToast('先在画板上画几笔吧'); return; }
+        if (ui.drawStrokes === 0 && !ui.drawSnapshot) { showMiniToast('先在画板上画几笔吧'); return; }
+        ui.drawSnapshot = canvas.toDataURL('image/png');
         const tmp = document.createElement('canvas');
         tmp.width = canvas.width; tmp.height = canvas.height;
         const tctx = tmp.getContext('2d');
@@ -3035,8 +3058,23 @@
             return;
         }
         const doodleCol = t.closest('[data-ll-doodle-col]');
-        if (doodleCol) { ui.doodleColor = doodleCol.getAttribute('data-ll-doodle-col'); ui.doodleEraser = false; renderAll(); return; }
-        if (t.closest('#ll-doodle-eraser')) { ui.doodleEraser = !ui.doodleEraser; renderAll(); return; }
+        if (doodleCol) {
+            ui.doodleColor = doodleCol.getAttribute('data-ll-doodle-col');
+            ui.doodleEraser = false;
+            overlayEl.querySelectorAll('[data-ll-doodle-col]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-ll-doodle-col') === ui.doodleColor);
+            });
+            document.getElementById('ll-doodle-eraser')?.classList.remove('ll-btn-primary');
+            return;
+        }
+        if (t.closest('#ll-doodle-eraser')) {
+            ui.doodleEraser = !ui.doodleEraser;
+            document.getElementById('ll-doodle-eraser')?.classList.toggle('ll-btn-primary', ui.doodleEraser);
+            overlayEl.querySelectorAll('[data-ll-doodle-col]').forEach(btn => {
+                btn.classList.toggle('active', !ui.doodleEraser && btn.getAttribute('data-ll-doodle-col') === ui.doodleColor);
+            });
+            return;
+        }
         if (t.closest('#ll-doodle-clear')) {
             const page = state.diaries[ui.pageIndex];
             if (page) { page.doodle = ''; await saveState(); renderAll(); }
@@ -3130,7 +3168,7 @@
             if (ui.gameMode === 'gomoku' && ui.gomokuMoves.length === 0) {
                 resetGomoku(true);
             }
-            if (ui.gameMode === 'draw') { ui.drawStrokes = 0; ui.drawLastResult = null; }
+            if (ui.gameMode === 'draw') { ui.drawStrokes = 0; ui.drawSnapshot = ''; ui.drawLastResult = null; }
             renderAll(); return;
         }
         if (t.closest('#ll-game-back-menu')) { ui.gameMode = 'menu'; ui.gomokuResultOpen = false; renderAll(); return; }
@@ -3167,21 +3205,36 @@
 
         // 你画我猜
         const dSub = t.closest('[data-ll-draw-sub]');
-        if (dSub) { ui.drawSubMode = dSub.getAttribute('data-ll-draw-sub'); ui.drawStrokes = 0; renderAll(); return; }
+        if (dSub) { ui.drawSubMode = dSub.getAttribute('data-ll-draw-sub'); ui.drawStrokes = 0; ui.drawSnapshot = ''; renderAll(); return; }
         if (t.closest('#ll-draw-next-word')) {
             const pool = DRAW_WORDS.filter(x => x.word !== ui.drawTarget.word);
             ui.drawTarget = pool[Math.floor(Math.random() * pool.length)] || DRAW_WORDS[0];
-            ui.drawStrokes = 0; ui.drawLastResult = null; renderAll(); return;
+            ui.drawStrokes = 0; ui.drawSnapshot = ''; ui.drawLastResult = null; renderAll(); return;
         }
         if (t.closest('#ll-draw-custom-word')) {
             const w = window.prompt('输入你想画的题目：', ui.drawTarget.word);
-            if (w && w.trim()) { ui.drawTarget = { word: w.trim(), hint: '一个日常可见的事物' }; ui.drawStrokes = 0; ui.drawLastResult = null; renderAll(); }
+            if (w && w.trim()) { ui.drawTarget = { word: w.trim(), hint: '一个日常可见的事物' }; ui.drawStrokes = 0; ui.drawSnapshot = ''; ui.drawLastResult = null; renderAll(); }
             return;
         }
         const dCol = t.closest('[data-ll-draw-col]');
-        if (dCol) { ui.drawColor = dCol.getAttribute('data-ll-draw-col'); ui.drawEraser = false; renderAll(); return; }
-        if (t.closest('#ll-draw-eraser')) { ui.drawEraser = !ui.drawEraser; renderAll(); return; }
-        if (t.closest('#ll-draw-clear')) { ui.drawStrokes = 0; ui.drawLastResult = null; renderAll(); return; }
+        if (dCol) {
+            ui.drawColor = dCol.getAttribute('data-ll-draw-col');
+            ui.drawEraser = false;
+            overlayEl.querySelectorAll('[data-ll-draw-col]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-ll-draw-col') === ui.drawColor);
+            });
+            document.getElementById('ll-draw-eraser')?.classList.remove('ll-btn-primary');
+            return;
+        }
+        if (t.closest('#ll-draw-eraser')) {
+            ui.drawEraser = !ui.drawEraser;
+            document.getElementById('ll-draw-eraser')?.classList.toggle('ll-btn-primary', ui.drawEraser);
+            overlayEl.querySelectorAll('[data-ll-draw-col]').forEach(btn => {
+                btn.classList.toggle('active', !ui.drawEraser && btn.getAttribute('data-ll-draw-col') === ui.drawColor);
+            });
+            return;
+        }
+        if (t.closest('#ll-draw-clear')) { ui.drawStrokes = 0; ui.drawSnapshot = ''; ui.drawLastResult = null; renderAll(); return; }
         if (t.closest('#ll-draw-submit')) { await handleSubmitDrawing(); return; }
         if (t.closest('#ll-riddle-start')) { await handleStartAiRiddle(); return; }
         if (t.closest('#ll-riddle-check') && ui.aiRiddle) {
@@ -3270,7 +3323,7 @@
     function renderLianliChatCard(badge, msg) {
         const d = msg.lianliData || {};
         return `
-            <div class="ll-chat-card" onclick="window.openLianliSpace && window.openLianliSpace()">
+            <div class="ll-chat-card" onclick="if(document.getElementById('view-chat-chamber')?.classList.contains('batch-mode')) return; event.stopPropagation(); window.openLianliSpace && window.openLianliSpace()">
                 <div class="ll-chat-card-top"><span>连理 // ${escHtml(badge)}</span><span>${escHtml(d.date || '')}</span></div>
                 <div class="ll-chat-card-title">${escHtml(d.title || badge)}</div>
                 ${d.doodleImg ? `<img class="ll-chat-board-img" src="${escHtml(d.doodleImg)}" alt="活页涂鸦" />` : ''}
@@ -3310,9 +3363,11 @@
         quoteText: (msg) => `[五子棋棋盘] ${(msg.lianliData?.title || '')} ${(msg.lianliData?.body || '')}`
     });
 
-    // 当月生理期 + 所有纪念日 + 最新活页 自动植入绑定角色的记忆上下文
-    BUS.registerPromptHook(({ targetCharId, isGroup }) => {
+    // 当月生理期 + 所有纪念日 + 最新活页 自动植入绑定角色的记忆上下文（仅限正式角色对话，严禁串入总结等工具请求）
+    BUS.registerPromptHook(({ targetCharId, isGroup, sysText }) => {
         if (isGroup || !state.partnerId || targetCharId !== state.partnerId) return '';
+        const sys = String(sysText || '');
+        if (!sys.includes('[你正在扮演角色:') && !sys.includes('[线下剧情扮演角色：')) return '';
         return buildLianliMemoryInjection();
     });
 
@@ -3435,23 +3490,54 @@
         closeStickerModal();
         closeVoiceModal();
         closeDeletePageModal();
-        CORE.setDockVisible(true);
+
+        // 若是从单聊/群聊等全屏页面进入，关闭连理时不把主底栏露出来挡住输入框
+        const hasOtherFullView = Boolean(document.querySelector(
+            '#view-chat-chamber.active, #view-group-chamber.active, #view-story-chamber.active, ' +
+            '#view-acoustics.active, #view-reading.active, #yw-reader-view.active, ' +
+            '#view-forum.active, #view-market.active, #view-worldbook.active, [id^="view-subpage-"].active'
+        ));
+        if (!hasOtherFullView) {
+            CORE.setDockVisible(true);
+        }
     }
 
     window.openLianliSpace = openLianliSpace;
     window.closeLianliSpace = closeLianliSpace;
 
+    // 直接接管 2D 功能页的「连理」入口，不再弹出占位提示
+    if (typeof window.open2DFeatureApp === 'function' && !window.open2DFeatureApp.__withLianli) {
+        const _origOpen2DFeatureApp = window.open2DFeatureApp;
+        window.open2DFeatureApp = function(type) {
+            if (type === 'space') {
+                openLianliSpace();
+                return;
+            }
+            return _origOpen2DFeatureApp.apply(this, arguments);
+        };
+        window.open2DFeatureApp.__withLianli = true;
+    }
+
     new MutationObserver(() => {
         if (overlayEl.classList.contains('active')) renderAll();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ui-theme'] });
 
+    // 仅响应明确标记的入口或功能页（#view-features）内入口，绝不误劫持日志、记忆库、世界书等按钮
     document.addEventListener('click', (e) => {
         if (e.target.closest(`#${OVERLAY_ID}`)) return;
-        if (e.target.closest('#view-chat-chamber, #view-group-chamber')) return;
-        const trigger = e.target.closest('button, [onclick], .hub-card, .app-card, .chamber-nav-item, .room-action-btn, [data-lianli-open]');
+        const explicitTrigger = e.target.closest('[data-lianli-open]');
+        if (explicitTrigger) {
+            e.preventDefault();
+            e.stopPropagation();
+            openLianliSpace();
+            return;
+        }
+        const inFeaturesView = e.target.closest('#view-features');
+        if (!inFeaturesView) return;
+        const trigger = e.target.closest('.app-tile, .hub-card, .app-card, .chamber-nav-item, .room-action-btn, button, [onclick]');
         if (!trigger) return;
         const txt = (trigger.innerText || trigger.textContent || '').trim();
-        if (trigger.hasAttribute('data-lianli-open') || (txt.length <= 28 && /连理/.test(txt))) {
+        if (txt.length <= 20 && /连理/.test(txt)) {
             e.preventDefault();
             e.stopPropagation();
             openLianliSpace();
