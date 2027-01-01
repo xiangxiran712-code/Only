@@ -23341,9 +23341,13 @@
             }
 
             const systemPrompt = `
-${wbResult.beforeChar ? '【世界书 · 前置法则】:\n' + wbResult.beforeChar + '\n\n' : ''}[你正在扮演角色: ${target.name}]
+${wbResult.beforeChar ? '【世界书 · 前置法则】:\n' + wbResult.beforeChar + '\n\n' : ''}<character name="${String(target.name || '').replace(/"/g, "'")}">
+[你正在扮演角色: ${target.name}]
 【角色深层设定准则】:
+<persona>
 ${target.desc || '保持冷峻、优雅而克制的语调。'}
+</persona>
+</character>
 ${wbResult.afterChar ? '\n【世界书 · 设定补充】:\n' + wbResult.afterChar : ''}
 ${memoryInject ? '\n【识海拾遗 · 你与对方的专属记忆（请自然铭记并在对话中贴合运用）】:\n' + memoryInject : ''}${timeAwarenessBlock}${blockedGuidance}
 
@@ -36306,16 +36310,19 @@ ${blockedNote}${bridgeRuleBlock}
 
                 const profileBlocks = activeCandidateIds.map(cid => {
                     const ch = characterList.find(c => c.id === cid);
+                    const realName = getCharRealName(cid);
+                    const safeNameAttr = String(realName || '').replace(/"/g, "'");
                     const isOwnerTag = grp.ownerId === cid ? '（本群群主）' : '';
                     const uniqueLines = (perCharMemKeys.get(cid) || [])
                         .map(k => memRegistry.get(k))
                         .filter(rec => rec && rec.ownerIds.length === 1)
                         .map(rec => `- [${rec.cat} · ${rec.title}]: ${rec.content}`);
                     const uniqueMemTxt = uniqueLines.join('\n');
-                    return `【候选成员：${getCharRealName(cid)}${isOwnerTag}】\n- 人设：${ch?.desc || '保持自然鲜明的个人性格与说话方式。'}${uniqueMemTxt ? '\n- 专属记忆：\n' + uniqueMemTxt : ''}`;
+                    return `<character name="${safeNameAttr}" role="${grp.ownerId === cid ? '群主' : '群成员'}">\n【候选成员：${realName}${isOwnerTag}】\n<persona>\n${ch?.desc || '保持自然鲜明的个人性格与说话方式。'}\n</persona>${uniqueMemTxt ? '\n<private_memory>\n' + uniqueMemTxt + '\n</private_memory>' : ''}\n</character>`;
                 });
 
-                allCandidateProfiles = profileBlocks.join('\n\n')
+                allCandidateProfiles = '（角色边界隔离准则：以下每个 <character name="...">...</character> 标签内的全部节点与内容均完整归属于该单个角色，严禁跨角色混淆或串用设定。）\n'
+                    + profileBlocks.join('\n\n')
                     + (sharedMemLines.length > 0
                         ? `\n\n【本群共同记忆（多名成员共享，已自动去重，仅标注知情者记得）】：\n${sharedMemLines.join('\n')}`
                         : '');
@@ -41106,9 +41113,13 @@ ${snap.visibleText}
             }
 
             const systemPrompt = `
-${presetRelativeParts.length > 0 ? presetRelativeParts.join('\n\n') + '\n\n' : ''}${wbResult.beforeChar ? '【世界书 · 前置法则】:\n' + wbResult.beforeChar + '\n\n' : ''}[线下剧情扮演角色：${target.name}（称谓：${charName}）]
+${presetRelativeParts.length > 0 ? presetRelativeParts.join('\n\n') + '\n\n' : ''}${wbResult.beforeChar ? '【世界书 · 前置法则】:\n' + wbResult.beforeChar + '\n\n' : ''}<character name="${String(target.name || '').replace(/"/g, "'")}">
+[线下剧情扮演角色：${target.name}（称谓：${charName}）]
 【角色深层设定】：
+<persona>
 ${target.desc || '保持贴合人物性格的细腻演绎。'}
+</persona>
+</character>
 ${wbResult.afterChar ? '\n【世界书 · 设定补充】:\n' + wbResult.afterChar : ''}
 ${memoryInject ? '\n【识海拾遗 · 专属记忆】:\n' + memoryInject : ''}${onlineBridgeText}
 
