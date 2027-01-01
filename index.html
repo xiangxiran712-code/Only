@@ -32510,10 +32510,12 @@ ${blockedNote}${bridgeRuleBlock}
         const _origExecuteSummary = executeConversationSummary;
         executeConversationSummary = async function(...args) {
             suppressListenTogetherCount++;
+            window.__storyModeInternalReq = (window.__storyModeInternalReq || 0) + 1;
             try {
                 return await _origExecuteSummary.apply(this, args);
             } finally {
                 suppressListenTogetherCount = Math.max(0, suppressListenTogetherCount - 1);
+                window.__storyModeInternalReq = Math.max(0, (window.__storyModeInternalReq || 1) - 1);
             }
         };
 
