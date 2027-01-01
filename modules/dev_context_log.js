@@ -765,7 +765,7 @@
         return { text: '', imgCount: 0 };
     }
 
-    const TIMELINE_BLOCK_RE = /(\[时间轴(?:衔接|插叙)[^\n]*\][\s\S]*?\[以上(?:线上手机聊天|手机聊天|线下剧情|群聊消息|群聊片段|私聊|私聊片段)[^\]]*\])/g;
+    const TIMELINE_BLOCK_RE = /(\[时间轴(?:衔接|插叙)[^\n]*\][\s\S]*?\[以上(?:线上手机聊天|线上单聊|手机聊天|线下剧情|线下|群聊消息|群聊片段|群聊|私下单聊|私聊片段|私聊|单聊片段|单聊|跨室)[^\]]*\])/g;
 
     function countBridgeBlockLines(blockText) {
         const lines = String(blockText || '').split('\n').map(l => l.trim()).filter(Boolean);
@@ -837,9 +837,29 @@
         const pushTimelineBlock = (role, blkText) => {
             flushHistoryBucket();
             const lineCnt = countBridgeBlockLines(blkText);
-            const baseTag = blkText.includes('线下') ? '跨室·线下剧情'
-                : (blkText.includes('群聊') ? '跨室·群聊' : '跨室·线上单聊');
-            const label = lineCnt > 0 ? `${baseTag}（${lineCnt}条）` : baseTag;
+            const allLines = String(blkText || '').split('\n').map(l => l.trim()).filter(Boolean);
+            const firstLine = allLines[0] || '';
+            const lastLine = allLines[allLines.length - 1] || '';
+            const endTag = (lastLine.match(/以上[^，。,\]]*/) || [''])[0];
+            const metaText = `${firstLine} ${endTag}`;
+
+            let baseTag = '跨室记录';
+            if (/私聊|单聊|私下/.test(metaText)) baseTag = '跨室·单聊';
+            else if (/线下|临境|剧情/.test(metaText)) baseTag = '跨室·线下剧情';
+            else if (/群聊/.test(metaText)) baseTag = '跨室·群聊';
+            else if (/线上|手机/.test(metaText)) baseTag = '跨室·线上单聊';
+
+            let targetName = '';
+            const bracketMatch = firstLine.match(/[「『]([^」』]{1,20})[」』]/);
+            if (bracketMatch && bracketMatch[1]) {
+                targetName = bracketMatch[1].trim();
+            } else {
+                const withMatch = firstLine.match(/与([^\s的（(，,：:\[\]]{1,16})的(?:私下|单聊|私聊)/);
+                if (withMatch && withMatch[1]) targetName = withMatch[1].trim();
+            }
+
+            const titleBase = targetName ? `${baseTag}·${targetName}` : baseTag;
+            const label = lineCnt > 0 ? `${titleBase}（${lineCnt}条）` : titleBase;
             sections.push({
                 name: label,
                 shortName: label,
@@ -847,6 +867,106 @@
                 content: blkText,
                 tokens: estTokens(blkText) + 4
             });
+        };
+
+        const pushNonTimelineSegment = (role, segText, isLastMsg, segImgCount = 0) => {
+            const raw = String(segText || '').trim();
+            if (!raw && segImgCount === 0) return;
+
+            const wbStartRe = /^\[(?:世界书\s*[·・]|法则补充\])/;
+            const triggerStartRe = /^\[(?:开篇指令|续写指令|系统指令)/;
+            const isChatLine = (trimmed) => {
+                if (scene === '群聊' && /^(?:\[[^\]]+\]\s*)?(?:\[群室动态\]|[^:\[\]\n]{1,24}:::)/.test(trimmed)) {
+                    return true;
+                }
+                return /^\[20\d{2}[年\-\/]\d{1,2}[月\-\/]\d{1,2}/.test(trimmed);
+            };
+
+            const emitPiece = (kind, pieceText, pImgCount = 0) => {
+                const t = String(pieceText || '').trim();
+                if (!t && pImgCount === 0) return;
+                if (kind === 'wb') {
+                    flushHistoryBucket();
+                    sections.push({
+                        name: '世界书（@D 深度）',
+                        shortName: '世界书(@D)',
+                        role: role,
+                        content: t,
+                        tokens: estTokens(t) + 4
+                    });
+                    return;
+                }
+                if (kind === 'trigger') {
+                    flushHistoryBucket();
+                    sections.push({
+                        name: '触发指令',
+                        shortName: '触发指令',
+                        role: role,
+                        content: t,
+                        tokens: estTokens(t) + 4
+                    });
+                    return;
+                }
+                if (role === 'system') {
+                    flushHistoryBucket();
+                    sections.push({
+                        name: scene === '线下剧情' ? '剧情预设（@D 深度）' : '系统深度指令',
+                        shortName: scene === '线下剧情' ? '预设(@D)' : '系统指令',
+                        role: 'system',
+                        content: t,
+                        tokens: estTokens(t) + 4
+                    });
+                    return;
+                }
+                pushHistoryChunk(role, t, pImgCount);
+            };
+
+            // 不含 @D 世界书标记时直接走常规判定
+            if (!/(?:^|\n)\s*\[(?:世界书\s*[·・]|法则补充\])/.test(raw)) {
+                if (isLastMsg && role === 'user' && triggerStartRe.test(raw)) {
+                    emitPiece('trigger', raw, 0);
+                } else {
+                    emitPiece('normal', raw, segImgCount);
+                }
+                return;
+            }
+
+            // 按行拆离 @D 世界书与被合并在同段里的聊天记录/触发指令
+            const lines = raw.split('\n');
+            let curKind = 'normal';
+            let curLines = [];
+            let imgUsed = false;
+
+            const flushPiece = () => {
+                const joined = curLines.join('\n').trim();
+                curLines = [];
+                if (!joined) return;
+                const useImg = curKind === 'normal' && !imgUsed ? segImgCount : 0;
+                if (useImg > 0) imgUsed = true;
+                emitPiece(curKind, joined, useImg);
+            };
+
+            lines.forEach(line => {
+                const trimmed = line.trim();
+                if (wbStartRe.test(trimmed)) {
+                    if (curKind !== 'wb') {
+                        flushPiece();
+                        curKind = 'wb';
+                    }
+                    curLines.push(line);
+                } else if (isLastMsg && role === 'user' && triggerStartRe.test(trimmed)) {
+                    flushPiece();
+                    curKind = 'trigger';
+                    curLines.push(line);
+                } else if (curKind === 'wb' && isChatLine(trimmed)) {
+                    flushPiece();
+                    curKind = 'normal';
+                    curLines.push(line);
+                } else {
+                    curLines.push(line);
+                }
+            });
+            flushPiece();
         };
 
         msgs.forEach((m, idx) => {
@@ -861,30 +981,6 @@
                 return;
             }
 
-            if (text.startsWith('[世界书 ·') || text.startsWith('[法则补充]')) {
-                flushHistoryBucket();
-                sections.push({
-                    name: '世界书（@D 深度）',
-                    shortName: '世界书(@D)',
-                    role: m.role,
-                    content: text,
-                    tokens: estTokens(text) + 4
-                });
-                return;
-            }
-
-            if (m.role === 'system') {
-                flushHistoryBucket();
-                sections.push({
-                    name: scene === '线下剧情' ? '剧情预设（@D 深度）' : '系统深度指令',
-                    shortName: scene === '线下剧情' ? '预设(@D)' : '系统指令',
-                    role: 'system',
-                    content: text,
-                    tokens: estTokens(text) + 4
-                });
-                return;
-            }
-
             let mainText = text;
             let tailDirective = '';
             const tailIdx = mainText.indexOf('[系统发信硬性规制');
@@ -894,9 +990,12 @@
             }
 
             if (mainText || imgCount > 0) {
-                // 仅在 user 消息中切分被合并的时间轴块，绝不误拆 AI 剧情正文
-                if (m.role === 'user' && TIMELINE_BLOCK_RE.test(mainText)) {
-                    TIMELINE_BLOCK_RE.lastIndex = 0;
+                // 仅在 user / system 消息中拆离跨室时间轴与 @D 世界书，绝不误拆 AI 回复正文
+                TIMELINE_BLOCK_RE.lastIndex = 0;
+                const hasTimeline = m.role !== 'assistant' && TIMELINE_BLOCK_RE.test(mainText);
+                TIMELINE_BLOCK_RE.lastIndex = 0;
+
+                if (hasTimeline) {
                     const segs = mainText.split(TIMELINE_BLOCK_RE);
                     let imgAssigned = false;
                     segs.forEach(seg => {
@@ -904,34 +1003,15 @@
                         if (!t) return;
                         if (t.startsWith('[时间轴衔接') || t.startsWith('[时间轴插叙')) {
                             pushTimelineBlock(m.role, t);
-                        } else if (idx === msgs.length - 1 && /^\[(?:开篇指令|续写指令|系统指令)/.test(t)) {
-                            flushHistoryBucket();
-                            sections.push({
-                                name: '触发指令',
-                                shortName: '触发指令',
-                                role: 'user',
-                                content: t,
-                                tokens: estTokens(t) + 4
-                            });
                         } else {
-                            pushHistoryChunk(m.role, t, !imgAssigned ? imgCount : 0);
+                            pushNonTimelineSegment(m.role, t, idx === msgs.length - 1, !imgAssigned ? imgCount : 0);
                             imgAssigned = true;
                         }
                     });
+                } else if (m.role !== 'assistant') {
+                    pushNonTimelineSegment(m.role, mainText, idx === msgs.length - 1, imgCount);
                 } else {
-                    const isLastUser = idx === msgs.length - 1 && m.role === 'user' && /^\[(?:开篇指令|续写指令|系统指令)/.test(mainText);
-                    if (isLastUser) {
-                        flushHistoryBucket();
-                        sections.push({
-                            name: '触发指令',
-                            shortName: '触发指令',
-                            role: 'user',
-                            content: mainText,
-                            tokens: estTokens(mainText) + 4
-                        });
-                    } else {
-                        pushHistoryChunk(m.role, mainText, imgCount);
-                    }
+                    pushHistoryChunk(m.role, mainText, imgCount);
                 }
             }
 
