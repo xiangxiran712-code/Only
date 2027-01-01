@@ -1790,15 +1790,15 @@
         #view-chat-chamber {
             display: none;
             position: fixed;
-            top: 0;
-            left: 0;
+            inset: 0;
             width: 100vw;
-            height: 100dvh;
+            height: 100%;
             background: rgba(240, 238, 233, 0.75);
             backdrop-filter: blur(28px) saturate(160%);
             -webkit-backdrop-filter: blur(28px) saturate(160%);
             z-index: 1000;
             overflow: hidden;
+            overscroll-behavior: none;
             flex-direction: column;
             justify-content: space-between;
             box-sizing: border-box;
@@ -1924,13 +1924,14 @@
             fill: none;
         }
 
-        /* 中部独立消息流转区域 (无边框空气感) */
+        /* 中部独立消息流转区域 (无边框空气感 · 屏蔽系统拉底白光回弹) */
         .chat-stream-viewport {
             flex: 1;
             width: 100%;
             max-width: 440px;
             margin: 10px auto;
             overflow-y: auto;
+            overscroll-behavior: none;
             scrollbar-width: none;
             display: flex;
             flex-direction: column;
@@ -5219,12 +5220,13 @@
             position: fixed;
             inset: 0;
             width: 100vw;
-            height: 100dvh;
+            height: 100%;
             background: rgba(240, 238, 233, 0.72);
             backdrop-filter: blur(24px) saturate(150%);
             -webkit-backdrop-filter: blur(24px) saturate(150%);
             z-index: 1005;
             overflow: hidden;
+            overscroll-behavior: none;
             flex-direction: column;
             justify-content: space-between;
             box-sizing: border-box;
@@ -12516,8 +12518,14 @@
             min-height: 0;
             overflow-y: auto;
             overflow-x: hidden;
+            overscroll-behavior: none;
             scrollbar-width: none;
             -webkit-overflow-scrolling: touch;
+        }
+        #sector-items-host,
+        #conclave-list-host,
+        .viewport-scroll {
+            overscroll-behavior: none;
         }
         #pane-operatives-stage::-webkit-scrollbar {
             display: none;
@@ -14840,6 +14848,14 @@
                         </div>
                         <div class="minimal-switch" id="cfg-sysnotify-switch" onclick="toggleSystemNotifyMode()"></div>
                     </div>
+                    <!-- 开发者模式 // 上下文 Token 日志悬浮按钮 -->
+                    <div style="margin-top:4px; padding-top:10px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                        <div>
+                            <div class="setting-section-title">CONTEXT LOG / 开发者上下文悬浮按钮</div>
+                            <div id="cfg-dev-fab-tip" style="font-family:var(--font-typewriter); font-size:7px; color:var(--ink-muted); margin-top:2px; line-height:1.45;">已开启 · 悬浮圆钮随时查看 AI 读取顺序与 Token 日志（支持自定义图片）</div>
+                        </div>
+                        <div class="minimal-switch active" id="cfg-dev-fab-switch" onclick="toggleDevFabSwitch()"></div>
+                    </div>
                     <!-- 组件照片清除管理 -->
                     <div class="widget-clear-section">
                         <div class="widget-clear-head">
@@ -16409,7 +16425,7 @@
                 <span class="subpage-title" id="summary-page-title">拾萃总结 // SUMMARY</span>
             </div>
 
-            <!-- 1. 对话统计概览（总条数 & 全部上下文 Token） -->
+            <!-- 1. 对话统计概览（总条数 / 历史总 Token / 单次发信全量实耗 Token） -->
             <div class="summary-stats-grid">
                 <div class="summary-stat-card">
                     <span class="summary-stat-label">TOTAL MESSAGES // 对话总条数</span>
@@ -16417,9 +16433,14 @@
                     <span class="summary-stat-sub" id="summary-char-label">当前对象：--</span>
                 </div>
                 <div class="summary-stat-card">
-                    <span class="summary-stat-label">CONTEXT TOKENS // 全部上下文 Token</span>
+                    <span class="summary-stat-label">HISTORY TOKENS // 历史记录总 Token</span>
                     <span class="summary-stat-value" id="summary-total-tokens">0</span>
-                    <span class="summary-stat-sub">估算值 · 含历史消息开销</span>
+                    <span class="summary-stat-sub">全部历史对话字数估算</span>
+                </div>
+                <div class="summary-stat-card" style="grid-column: span 2;">
+                    <span class="summary-stat-label">TURN INPUT TOKENS // 单次发信实耗 Token（含全部上下文）</span>
+                    <span class="summary-stat-value" id="summary-turn-tokens">测算中...</span>
+                    <span class="summary-stat-sub" id="summary-turn-breakdown">包含窗口记录、人设、面具、世界书、记忆、预设与互通</span>
                 </div>
             </div>
 
@@ -28131,17 +28152,21 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                 : '';
         }
 
-        // 统一单次解析 LLM 请求管道（全局仅包装 1 次 window.fetch，彻底消除多层套娃与重复 JSON 序列化）
+        // 统一单次解析 LLM 请求管道（全局仅包装 1 次 window.fetch，支持中间件与上下文日志无损捕获）
         (function installUnifiedLlmFetchPipeline() {
             if (window.DossierFetchPipeline) return;
             const rawFetch = window.fetch.bind(window);
             const middlewares = [];
+            const observers = [];
 
             window.DossierFetchPipeline = {
                 use(name, fn) {
                     if (typeof fn !== 'function') return;
                     if (middlewares.some(m => m.name === name)) return;
                     middlewares.push({ name, fn });
+                },
+                onExchange(fn) {
+                    if (typeof fn === 'function') observers.push(fn);
                 }
             };
 
@@ -28149,7 +28174,7 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                 try {
                     const method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
                     if (
-                        middlewares.length > 0 &&
+                        (middlewares.length > 0 || observers.length > 0) &&
                         method === 'POST' &&
                         init && typeof init.body === 'string' &&
                         init.body.includes('"messages"')
@@ -28178,9 +28203,40 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                                     } catch (mwErr) {}
                                 }
 
-                                if (ctx.mutated) {
-                                    return rawFetch(input, { ...init, body: JSON.stringify(payload) });
+                                const reqId = 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                                const startedAt = Date.now();
+                                if (ctx.isChatCompletion && observers.length > 0) {
+                                    observers.forEach(fn => {
+                                        try { fn({ phase: 'start', reqId, payload, ctx, startedAt }); } catch (e) {}
+                                    });
                                 }
+
+                                const finalInit = ctx.mutated ? { ...init, body: JSON.stringify(payload) } : init;
+                                const fetchPromise = rawFetch(input, finalInit);
+
+                                if (ctx.isChatCompletion && observers.length > 0) {
+                                    fetchPromise.then(resp => {
+                                        let cloned = null;
+                                        try { cloned = resp.clone(); } catch (e) {}
+                                        observers.forEach(fn => {
+                                            try {
+                                                fn({
+                                                    phase: 'end',
+                                                    reqId,
+                                                    ok: resp.ok,
+                                                    status: resp.status,
+                                                    respClone: cloned,
+                                                    elapsedMs: Date.now() - startedAt
+                                                });
+                                            } catch (e) {}
+                                        });
+                                    }, err => {
+                                        observers.forEach(fn => {
+                                            try { fn({ phase: 'error', reqId, error: err, elapsedMs: Date.now() - startedAt }); } catch (e) {}
+                                        });
+                                    });
+                                }
+                                return fetchPromise;
                             }
                         }
                     }
@@ -53316,7 +53372,8 @@ ${memBlock ? `【你们的记忆】：\n${memBlock}` : ''}
             './modules/acoustics.js',
             './modules/lianli.js',
             './modules/vector_memory.js',
-            './modules/photo_gen.js'
+            './modules/photo_gen.js',
+            './modules/dev_context_log.js'
         ];
         const v = Date.now();
         list.forEach(src => {
