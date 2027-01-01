@@ -25600,12 +25600,12 @@ ${stickerGuidance}
         const DEFAULT_SUMMARY_PROMPT = '请作为客观细腻的记录者，将以下对话精炼总结为一段可供长期铭记的记忆摘要。要求：\n1. 提炼核心事件、情绪转折、重要约定、称呼或偏好细节；\n2. 保留时间与因果脉络，语言简练克制，避免冗长寒暄；\n3. 直接输出整理好的记忆正文，无需多余开场白。';
         let summaryArchiveMode = 'always';
 
-        // 轻量精准估算单段文本 Token（中文约 1.5 token，英文/符号约 0.35 token）
+        // 轻量精准估算单段文本 Token（贴合主流大模型实测：中文约 0.95 token，英文/符号约 0.30 token）
         function estimateTextTokens(str) {
             if (!str) return 0;
             let tokens = 0;
             for (const ch of String(str)) {
-                tokens += ch.charCodeAt(0) > 255 ? 1.5 : 0.35;
+                tokens += ch.charCodeAt(0) > 255 ? 0.95 : 0.3;
             }
             return Math.ceil(tokens);
         }
