@@ -626,17 +626,29 @@
 
     // ================= 4. 解析 AI 上下文真实读取顺序（无损保留 100% 原始发信内容） =================
     function detectSceneName(messages) {
-        const sys = String(messages[0]?.content || '');
-        if (sys.includes('线下剧情扮演角色')) return '线下剧情';
+        const first = messages[0];
+        const sys = first?.role === 'system' ? String(first.content || '') : '';
+        const firstUser = messages.find(m => m && m.role === 'user');
+        const userTxt = typeof firstUser?.content === 'string' ? firstUser.content : '';
+
+        if (sys.includes('[线下剧情扮演角色：')) return '线下剧情';
         if (sys.includes('多人实时聊天群')) return '群聊';
         if (sys.includes('自主寻访决策任务')) return '主动寻访';
-        if (sys.includes('实时视频通话')) return '视频通话';
-        if (sys.includes('实时语音通话')) return '语音通话';
-        if (sys.includes('客观细腻的记录者')) return '拾萃总结';
-        if (sys.includes('清谈')) return '清谈论坛';
+        if (sys.includes('实时视频通话') || userTxt.includes('打来一通视频电话')) return '视频通话';
+        if (sys.includes('实时语音通话') || userTxt.includes('拨打了一通语音电话')) return '语音通话';
+        if (sys.includes('【发信模式与特殊交互指令】')) return '线上单聊';
+        if (
+            sys.includes('客观细腻的记录者') ||
+            /第\s*\d+\s*[条楼]至第\s*\d+\s*[条楼]/.test(userTxt)
+        ) return '拾萃总结';
+        if (/社交论坛「清谈」|「清谈」(?:极简)?社交论坛/.test(sys)) return '清谈论坛';
         if (sys.includes('短篇网文')) return '阅微阅读';
-        if (sys.includes('买手店「集物」')) return '集物商城';
-        if (sys.includes('你正在扮演角色:')) return '线上单聊';
+        if (
+            sys.includes('买手店「集物」') ||
+            userTxt.includes('逛到「集物」商城') ||
+            (userTxt.includes('在「集物」购物软件') && userTxt.includes('代付请求'))
+        ) return '集物商城';
+        if (sys.includes('你正在扮演角色:') || sys.includes('你正在扮演角色：')) return '线上单聊';
         return 'AI 请求';
     }
 
