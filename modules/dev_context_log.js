@@ -762,7 +762,9 @@
         if (/世界书\s*[·・]?\s*前置/.test(h)) return '世界书（前置）';
         if (/世界书\s*[·・]?\s*设定补充|关联世界书/.test(h)) return '世界书（设定后）';
         if (/世界观/.test(h)) return '世界书 / 世界观';
-        if (/你正在扮演角色|线下剧情扮演角色|多人实时聊天群|角色深层设定|候选成员|完整角色设定/.test(h)) return '角色设定';
+        if (/多人实时聊天群|群室概况/.test(h)) return '群室概况';
+        if (/人物身份隔离|本群独立成员|候选成员/.test(h)) return '成员隔离与名单';
+        if (/你正在扮演角色|线下剧情扮演角色|角色深层设定|完整角色设定/.test(h)) return '角色设定';
         if (/身份面具|主视角身份|主人面具|对方（主人）面具|面具设定/.test(h)) return '面具设定';
         if (/识海拾遗|共同记忆|你们的记忆|专属记忆/.test(h)) return '读取到的记忆';
         if (/向量记忆|语义回忆|语义检索/.test(h)) return '向量记忆';
@@ -935,7 +937,16 @@
             estBubbleCount += origCnt;
             const rTag = role === 'assistant' ? 'AI' : '用户';
             const cntTag = origCnt > 1 ? ` · 含${origCnt}条` : '';
-            histBucket.lines.push(`[${histBucket.count} · ${rTag}${cntTag}] ${txt}`);
+
+            let displayBody = txt;
+            if (scene === '线上单聊' && role === 'assistant' && origCnt > 1) {
+                const parts = txt.split(/\s*\|\|\|\s*/).map(s => s.trim()).filter(Boolean);
+                displayBody = '\n' + parts.map((p, i) => `  (${i + 1}) ${p}`).join('\n');
+            } else if (scene === '群聊' && origCnt > 1) {
+                const parts = txt.split('\n').map(s => s.trim()).filter(Boolean);
+                displayBody = '\n' + parts.map((p, i) => `  (${i + 1}) ${p}`).join('\n');
+            }
+            histBucket.lines.push(`[第${histBucket.count}段 · ${rTag}${cntTag}] ${displayBody}`);
             histBucket.tokens += estTokens(txt) + 4 + imgCount * 256;
         };
 
@@ -946,13 +957,15 @@
             const firstLine = allLines[0] || '';
             const lastLine = allLines[allLines.length - 1] || '';
             const endTag = (lastLine.match(/以上[^，。,\]]*/) || [''])[0];
-            const metaText = `${firstLine} ${endTag}`;
+            // 仅取首行括号前主体与尾注开头，避免括号里“发生在私聊之后”干扰分类
+            const headCore = firstLine.replace(/[（(][\s\S]*$/, '');
+            const metaText = `${headCore} ${endTag}`;
 
             let baseTag = '跨室记录';
-            if (/私聊|单聊|私下/.test(metaText)) baseTag = '跨室·单聊';
+            if (/群聊/.test(metaText)) baseTag = '跨室·群聊';
             else if (/线下|临境|剧情/.test(metaText)) baseTag = '跨室·线下剧情';
-            else if (/群聊/.test(metaText)) baseTag = '跨室·群聊';
             else if (/线上|手机/.test(metaText)) baseTag = '跨室·线上单聊';
+            else if (/私聊|单聊|私下/.test(metaText)) baseTag = '跨室·单聊';
 
             let targetName = '';
             const bracketMatch = firstLine.match(/[「『]([^」』]{1,20})[」』]/);
@@ -979,6 +992,7 @@
             if (!raw && segImgCount === 0) return;
 
             const wbStartRe = /^\[(?:世界书\s*[·・]|法则补充\])/;
+            const wbEndRe = /^\[以上世界书补充\]$/;
             const triggerStartRe = /^\[(?:开篇指令|续写指令|系统指令)/;
             const isChatLine = (trimmed) => {
                 if (scene === '群聊' && /^(?:\[[^\]]+\]\s*)?(?:\[群室动态\]|[^:\[\]\n]{1,24}:::)/.test(trimmed)) {
@@ -1026,7 +1040,6 @@
                 pushHistoryChunk(role, t, pImgCount);
             };
 
-            // 不含 @D 世界书标记时直接走常规判定
             if (!/(?:^|\n)\s*\[(?:世界书\s*[·・]|法则补充\])/.test(raw)) {
                 if (isLastMsg && role === 'user' && triggerStartRe.test(raw)) {
                     emitPiece('trigger', raw, 0);
@@ -1036,7 +1049,6 @@
                 return;
             }
 
-            // 按行拆离 @D 世界书与被合并在同段里的聊天记录/触发指令
             const lines = raw.split('\n');
             let curKind = 'normal';
             let curLines = [];
@@ -1059,6 +1071,10 @@
                         curKind = 'wb';
                     }
                     curLines.push(line);
+                } else if (curKind === 'wb' && wbEndRe.test(trimmed)) {
+                    curLines.push(line);
+                    flushPiece();
+                    curKind = 'normal';
                 } else if (isLastMsg && role === 'user' && triggerStartRe.test(trimmed)) {
                     flushPiece();
                     curKind = 'trigger';
@@ -1140,6 +1156,10 @@
     async function parseResponseForLog(respClone) {
         let replyText = '';
         let usage = null;
+        const mergeUsage = (u) => {
+            if (!u || typeof u !== 'object') return;
+            usage = { ...(usage || {}), ...u };
+        };
         try {
             const ct = (respClone.headers.get('content-type') || '').toLowerCase();
             if (ct.includes('text/event-stream')) {
@@ -1151,21 +1171,32 @@
                     if (!body || body === '[DONE]') return;
                     try {
                         const obj = JSON.parse(body);
-                        if (obj.usage) usage = obj.usage;
+                        if (obj.message && obj.message.usage) mergeUsage(obj.message.usage);
+                        if (obj.usage) mergeUsage(obj.usage);
                         const delta = obj.choices?.[0]?.delta || obj.choices?.[0]?.message;
                         if (typeof delta?.content === 'string') replyText += delta.content;
                         else if (obj.type === 'content_block_delta' && typeof obj.delta?.text === 'string') replyText += obj.delta.text;
                     } catch (e) {}
                 });
             } else {
-                const data = await respClone.json();
-                if (data && data.usage) usage = data.usage;
-                const msg = data?.choices?.[0]?.message;
-                if (typeof msg?.content === 'string') replyText = msg.content;
-                else if (Array.isArray(msg?.content)) {
-                    replyText = msg.content.filter(p => p && p.type !== 'thinking' && typeof p.text === 'string').map(p => p.text).join('');
-                } else if (typeof data?.choices?.[0]?.text === 'string') {
-                    replyText = data.choices[0].text;
+                const rawText = await respClone.text();
+                let data = null;
+                try { data = JSON.parse(rawText); } catch (e) {}
+                if (data && typeof data === 'object') {
+                    if (data.usage) mergeUsage(data.usage);
+                    const msg = data?.choices?.[0]?.message;
+                    if (typeof msg?.content === 'string') replyText = msg.content;
+                    else if (Array.isArray(msg?.content)) {
+                        replyText = msg.content.filter(p => p && p.type !== 'thinking' && typeof p.text === 'string').map(p => p.text).join('');
+                    } else if (typeof data?.choices?.[0]?.text === 'string') {
+                        replyText = data.choices[0].text;
+                    } else if (Array.isArray(data?.content)) {
+                        replyText = data.content.filter(p => p && p.type === 'text' && typeof p.text === 'string').map(p => p.text).join('');
+                    } else if (data.error) {
+                        replyText = `接口报错：${data.error.message || data.error.code || JSON.stringify(data.error).slice(0, 260)}`;
+                    }
+                } else if (rawText.trim()) {
+                    replyText = rawText.trim().slice(0, 300);
                 }
             }
         } catch (e) {}
@@ -1289,12 +1320,18 @@
             rec.replyText ? `${rec.sections.length + 1}.本次回复(约${rec.estReplyTokens}tok)` : ''
         ].filter(Boolean).join(' -> ');
 
+        const rIn = rec.apiUsage?.prompt_tokens ?? rec.apiUsage?.input_tokens ?? 0;
+        const rOut = rec.apiUsage?.completion_tokens ?? rec.apiUsage?.output_tokens ?? 0;
+        const rTot = rec.apiUsage?.total_tokens ?? ((rIn && rOut) ? (rIn + rOut) : 0);
+        const realLine = rTot
+            ? ` | 接口实报：输入 ${rIn} / 输出 ${rOut} / 总计 ${rTot} Tokens`
+            : '';
+
         const fullTxt = [
             `场景：${rec.scene} | 模型：${rec.model} | 时刻：${fmtClock(rec.startedAt)}`,
             `读取顺序：${orderChain}`,
-            `原始报文：${rec.rawMsgCount || 0} 条 · 共 ${(rec.rawCharCount || 0).toLocaleString()} 字`,
-            `输入估算：${rec.estPromptTokens} Tokens | 回复估算：${rec.estReplyTokens} Tokens` +
-                (rec.apiUsage?.total_tokens ? ` | 接口实报总计：${rec.apiUsage.total_tokens} Tokens` : ''),
+            `历史约 ${rec.estBubbleCount || 0} 条 · 总报文 ${rec.rawMsgCount || 0} 段 · 共 ${(rec.rawCharCount || 0).toLocaleString()} 字`,
+            `本地估算：输入 ${rec.estPromptTokens} / 回复 ${rec.estReplyTokens} Tokens${realLine}`,
             '========================================',
             ...rec.sections.map((s, i) => `\n【${i + 1}. ${s.name} (${s.role} · 约 ${s.tokens} Tokens)】\n${s.content}`),
             rec.replyText ? `\n【${rec.sections.length + 1}. 本次回复 (assistant · 约 ${rec.estReplyTokens} Tokens)】\n${rec.replyText}` : ''
@@ -1354,15 +1391,19 @@
         `).join('');
 
         const totalEst = rec.estPromptTokens + rec.estReplyTokens;
-        const promptDisplay = rec.apiUsage?.prompt_tokens
-            ? `${rec.apiUsage.prompt_tokens.toLocaleString()} (实测)`
-            : `≈ ${rec.estPromptTokens.toLocaleString()}`;
-        const replyDisplay = rec.apiUsage?.completion_tokens
-            ? `${rec.apiUsage.completion_tokens.toLocaleString()} (实测)`
-            : (rec.status === 'pending' ? '生成中...' : `≈ ${rec.estReplyTokens.toLocaleString()}`);
-        const totalDisplay = rec.apiUsage?.total_tokens
-            ? `${rec.apiUsage.total_tokens.toLocaleString()} (实测)`
-            : `≈ ${totalEst.toLocaleString()}`;
+        const realPromptTok = rec.apiUsage?.prompt_tokens ?? rec.apiUsage?.input_tokens ?? 0;
+        const realReplyTok = rec.apiUsage?.completion_tokens ?? rec.apiUsage?.output_tokens ?? 0;
+        const realTotalTok = rec.apiUsage?.total_tokens ?? ((realPromptTok && realReplyTok) ? (realPromptTok + realReplyTok) : 0);
+
+        const promptDisplay = realPromptTok
+            ? `${realPromptTok.toLocaleString()} (接口实报)`
+            : `≈ ${rec.estPromptTokens.toLocaleString()} (本地估算)`;
+        const replyDisplay = realReplyTok
+            ? `${realReplyTok.toLocaleString()} (接口实报)`
+            : (rec.status === 'pending' ? '生成中...' : `≈ ${rec.estReplyTokens.toLocaleString()} (本地估算)`);
+        const totalDisplay = realTotalTok
+            ? `${realTotalTok.toLocaleString()} (接口实报)`
+            : `≈ ${totalEst.toLocaleString()} (本地估算)`;
 
         const allDisplaySections = [
             ...rec.sections,
@@ -1418,7 +1459,7 @@
                 <div class="dev-metric-card">
                     <span class="dev-metric-label">读取上下文 Token</span>
                     <span class="dev-metric-val">${promptDisplay}</span>
-                    <span class="dev-metric-sub">约 ${rec.estBubbleCount || rec.rawMsgCount || 0} 条（合并 ${rec.rawMsgCount || 0} 段）· ${(rec.rawCharCount || 0).toLocaleString()} 字</span>
+                    <span class="dev-metric-sub">历史约 ${rec.estBubbleCount || 0} 条 · 总报文 ${rec.rawMsgCount || 0} 段 · ${(rec.rawCharCount || 0).toLocaleString()} 字</span>
                 </div>
                 <div class="dev-metric-card">
                     <span class="dev-metric-label">本次回复 Token</span>
@@ -1473,13 +1514,18 @@
                 const mutedSet = new Set(grp.mutedIds || []);
                 const memberIds = (grp.memberIds || []).filter(id => !mutedSet.has(id));
                 personaTok += estTokens(activeP?.name) + estTokens(activeP?.desc) + estTokens(grp.notice);
-                memberIds.forEach(cid => {
-                    const ch = (characterList || []).find(c => c.id === cid);
-                    if (ch) personaTok += estTokens(ch.name) + estTokens(ch.desc || ch.brief);
-                    if (typeof buildActiveMemoryPrompt === 'function') {
-                        memTok += estTokens(buildActiveMemoryPrompt(cid, allMsgs));
-                    }
-                });
+                window.__inGroupAiRequest = true;
+                try {
+                    memberIds.forEach(cid => {
+                        const ch = (characterList || []).find(c => c.id === cid);
+                        if (ch) personaTok += estTokens(ch.name) + estTokens(ch.desc || ch.brief);
+                        if (typeof buildActiveMemoryPrompt === 'function') {
+                            memTok += estTokens(buildActiveMemoryPrompt(cid, allMsgs));
+                        }
+                    });
+                } finally {
+                    window.__inGroupAiRequest = false;
+                }
 
                 if (typeof evaluateWorldbookForChat === 'function') {
                     const gWb = evaluateWorldbookForChat(null, allMsgs);
@@ -1489,6 +1535,7 @@
 
                 if (grp.bridgeSingleEnabled && Array.isArray(grp.bridgeSingleCharIds)) {
                     grp.bridgeSingleCharIds.forEach(cid => {
+                        if (!memberIds.includes(cid)) return;
                         const sList = sliceByUnlimitedCount((chatHistories[cid] || []).filter(m => m && m.type !== 'typing'), grp.bridgeSingleCount, 10);
                         sList.forEach(m => { bridgeTok += estTokens(m.text || ''); });
                     });
