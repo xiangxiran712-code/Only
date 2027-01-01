@@ -681,9 +681,12 @@
 
         const lines = text.split('\n');
         const headingRe = /^(?:【[^】\n]{1,36}】|\[(?:你正在扮演角色|线下剧情扮演角色)|你正在导演一个名为)/;
+        const charOpenRe = /^<character\b[^>]*name="([^"]*)"[^>]*>/i;
+        const charCloseRe = /<\/character>\s*$/i;
         const blocks = [];
         let curTitle = scene === '线下剧情' ? '剧情预设（前置）' : '前置系统设定';
         let curLines = [];
+        let inCharacterBlock = false;
 
         const flush = () => {
             const joined = curLines.join('\n').trim();
@@ -705,6 +708,32 @@
 
         lines.forEach(line => {
             const trimmed = line.trim();
+
+            if (!inCharacterBlock) {
+                const openMatch = trimmed.match(charOpenRe);
+                if (openMatch) {
+                    flush();
+                    const cName = (openMatch[1] || '').trim();
+                    curTitle = cName ? `角色设定 · ${cName}` : '角色设定';
+                    inCharacterBlock = true;
+                    curLines.push(line);
+                    if (charCloseRe.test(trimmed)) {
+                        flush();
+                        inCharacterBlock = false;
+                        curTitle = scene === '线下剧情' ? '剧情预设' : '系统设定';
+                    }
+                    return;
+                }
+            } else {
+                curLines.push(line);
+                if (charCloseRe.test(trimmed)) {
+                    flush();
+                    inCharacterBlock = false;
+                    curTitle = scene === '线下剧情' ? '剧情预设' : '系统设定';
+                }
+                return;
+            }
+
             if (headingRe.test(trimmed)) {
                 flush();
                 curTitle = classifySystemHeading(trimmed, scene);
