@@ -133,8 +133,10 @@
             display: none;
             position: fixed;
             inset: 0;
-            width: 100vw;
+            width: 100%;
+            max-width: 100vw;
             height: 100%;
+            overflow: hidden;
             background: rgba(14, 18, 24, 0.42);
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
@@ -148,7 +150,8 @@
 
         .dev-panel-sheet {
             width: 100%;
-            max-width: 440px;
+            max-width: min(440px, 100%);
+            min-width: 0;
             height: 84dvh;
             background: #f8fafd;
             border: 1px solid rgba(18, 21, 27, 0.14);
@@ -243,14 +246,25 @@
 
         .dev-panel-body {
             flex: 1;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
             min-height: 0;
+            overflow-x: hidden !important;
             overflow-y: auto;
+            touch-action: pan-y;
             overscroll-behavior: none;
             scrollbar-width: none;
             padding: 12px 14px 20px 14px;
             display: flex;
             flex-direction: column;
             gap: 11px;
+            box-sizing: border-box;
+        }
+        .dev-panel-body > * {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
             box-sizing: border-box;
         }
         .dev-panel-body::-webkit-scrollbar { display: none; }
@@ -300,8 +314,18 @@
             color: #f1f4f8;
         }
 
-        .dev-metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .dev-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            width: 100%;
+            min-width: 0;
+        }
         .dev-metric-card {
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
+            box-sizing: border-box;
             padding: 9px 11px;
             border-radius: 8px;
             background: #ffffff;
@@ -314,18 +338,33 @@
             background: rgba(255, 255, 255, 0.05);
             border-color: rgba(255, 255, 255, 0.12);
         }
-        .dev-metric-label { font-family: var(--font-sans); font-size: 7.5px; font-weight: 600; color: #5a6270; }
+        .dev-metric-label {
+            font-family: var(--font-sans);
+            font-size: 7.5px;
+            font-weight: 600;
+            color: #5a6270;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
         html[data-ui-theme="night"] .dev-metric-label { color: #8b93a0; }
         .dev-metric-val {
             font-family: var(--font-typewriter);
             font-size: 13px;
             font-weight: 700;
             color: inherit;
+            max-width: 100%;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .dev-metric-sub { font-family: var(--font-typewriter); font-size: 7px; color: #5a6270; }
+        .dev-metric-sub {
+            font-family: var(--font-typewriter);
+            font-size: 7px;
+            color: #5a6270;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
         html[data-ui-theme="night"] .dev-metric-sub { color: #8b93a0; }
 
         .dev-order-box {
@@ -346,6 +385,7 @@
             display: inline-flex;
             align-items: center;
             gap: 4px;
+            max-width: 100%;
             padding: 3px 8px;
             border-radius: 12px;
             border: 1px solid rgba(18, 21, 27, 0.14);
@@ -354,6 +394,10 @@
             font-size: 8px;
             font-weight: 600;
             color: inherit;
+            white-space: normal;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            box-sizing: border-box;
         }
         .dev-order-chip.is-reply { background: #14181f; border-color: #14181f; color: #ffffff; }
         html[data-ui-theme="night"] .dev-order-chip {
@@ -368,6 +412,10 @@
         .dev-order-arrow { font-family: var(--font-typewriter); font-size: 9px; opacity: 0.45; }
 
         .dev-section-item {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
             border-radius: 8px;
             background: #ffffff;
             border: 1px solid rgba(18, 21, 27, 0.09);
@@ -378,6 +426,10 @@
             border-color: rgba(255, 255, 255, 0.12);
         }
         .dev-section-head {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -425,6 +477,9 @@
         html[data-ui-theme="night"] .dev-bar-fill { background: #cfd7e3; }
         .dev-sec-content {
             display: none;
+            width: 100%;
+            max-width: 100%;
+            box-sizing: border-box;
             padding: 9px 11px 11px 11px;
             border-top: 1px dashed rgba(18, 21, 27, 0.08);
             font-family: var(--font-typewriter);
@@ -432,7 +487,9 @@
             line-height: 1.62;
             white-space: pre-wrap;
             word-break: break-word;
+            overflow-wrap: anywhere;
             max-height: 280px;
+            overflow-x: hidden;
             overflow-y: auto;
             color: #363c46;
             background: rgba(244, 246, 250, 0.55);
@@ -771,6 +828,7 @@
         if (/现实世界时间|当前现实时间/.test(h)) return '现实时间感知';
         if (/被对方拉黑|过往联络状态|联络状态/.test(h)) return '拉黑状态感知';
         if (/跨室|线上线下时间轴|单群时间轴|临境互通/.test(h)) return '跨室互通准则';
+        if (/拼手气红包/.test(h)) return '群红包状态';
         if (/一起听歌/.test(h)) return '一起听歌';
         if (/阅微共读/.test(h)) return '阅微共读';
         if (/连理|情侣空间/.test(h)) return '连理空间';
@@ -787,7 +845,7 @@
         if (!text) return [];
 
         const lines = text.split('\n');
-        const headingRe = /^(?:【[^】\n]{1,36}】|\[(?:你正在扮演角色|线下剧情扮演角色)|你正在导演一个名为)/;
+        const headingRe = /^(?:【[^】\n]{1,64}】|\[(?:你正在扮演角色|线下剧情扮演角色)|你正在导演一个名为)/;
         const charOpenRe = /^<character\b[^>]*name="([^"]*)"[^>]*>/i;
         const charCloseRe = /<\/character>\s*$/i;
         const blocks = [];
@@ -872,7 +930,7 @@
         return { text: '', imgCount: 0 };
     }
 
-    const TIMELINE_BLOCK_RE = /(\[时间轴(?:衔接|插叙)[^\n]*\][\s\S]*?\[以上(?:线上手机聊天|线上单聊|手机聊天|线下剧情|线下|群聊消息|群聊片段|群聊|私下单聊|私聊片段|私聊|单聊片段|单聊|跨室)[^\]]*\])/g;
+    const TIMELINE_BLOCK_RE = /(\[时间轴(?:衔接|插叙|推进)[^\n]*\][\s\S]*?\[以上(?:线上手机聊天|线上单聊|手机聊天|线下剧情|线下|群聊消息|群聊片段|群聊|私下单聊|私聊片段|私聊|单聊片段|单聊|跨室)[^\]]*\])/g;
 
     function countBridgeBlockLines(blockText) {
         const lines = String(blockText || '').split('\n').map(l => l.trim()).filter(Boolean);
@@ -957,15 +1015,18 @@
             const firstLine = allLines[0] || '';
             const lastLine = allLines[allLines.length - 1] || '';
             const endTag = (lastLine.match(/以上[^，。,\]]*/) || [''])[0];
-            // 仅取首行括号前主体与尾注开头，避免括号里“发生在私聊之后”干扰分类
+            // 优先仅按首行括号前主体判定，彻底避免尾注“发生在前后两段线下剧情之间”干扰分类
             const headCore = firstLine.replace(/[（(][\s\S]*$/, '');
-            const metaText = `${headCore} ${endTag}`;
 
             let baseTag = '跨室记录';
-            if (/群聊/.test(metaText)) baseTag = '跨室·群聊';
-            else if (/线下|临境|剧情/.test(metaText)) baseTag = '跨室·线下剧情';
-            else if (/线上|手机/.test(metaText)) baseTag = '跨室·线上单聊';
-            else if (/私聊|单聊|私下/.test(metaText)) baseTag = '跨室·单聊';
+            if (/线上|手机/.test(headCore)) baseTag = '跨室·线上单聊';
+            else if (/群聊/.test(headCore)) baseTag = '跨室·群聊';
+            else if (/线下|临境|剧情/.test(headCore)) baseTag = '跨室·线下剧情';
+            else if (/私聊|单聊|私下/.test(headCore)) baseTag = '跨室·单聊';
+            else if (/线上|手机/.test(endTag)) baseTag = '跨室·线上单聊';
+            else if (/群聊/.test(endTag)) baseTag = '跨室·群聊';
+            else if (/线下|临境|剧情/.test(endTag)) baseTag = '跨室·线下剧情';
+            else if (/私聊|单聊|私下/.test(endTag)) baseTag = '跨室·单聊';
 
             let targetName = '';
             const bracketMatch = firstLine.match(/[「『]([^」』]{1,20})[」』]/);
@@ -1122,7 +1183,7 @@
                     segs.forEach(seg => {
                         const t = seg.trim();
                         if (!t) return;
-                        if (t.startsWith('[时间轴衔接') || t.startsWith('[时间轴插叙')) {
+                        if (t.startsWith('[时间轴衔接') || t.startsWith('[时间轴插叙') || t.startsWith('[时间轴推进')) {
                             pushTimelineBlock(m.role, t);
                         } else {
                             pushNonTimelineSegment(m.role, t, idx === msgs.length - 1, !imgAssigned ? imgCount : 0);
@@ -1682,6 +1743,9 @@
     }
 
     // ================= 8. 启动初始化 =================
+    if (window.DossierBus && typeof window.DossierBus.registerOverlay === 'function') {
+        window.DossierBus.registerOverlay('dossier-dev-panel-overlay', window.closeDevContextLogPanel);
+    }
     attachPipelineLogger();
     initDevFabDrag();
     syncDevFabUI();
