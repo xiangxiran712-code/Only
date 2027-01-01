@@ -19914,7 +19914,7 @@
                         .forEach(entry => {
                             rebuilt.push({
                                 role: entry.role,
-                                content: `[世界书 · ${entry.title}]\n${entry.content}`
+                                content: `[世界书 · ${entry.title}]\n${entry.content}\n[以上世界书补充]`
                             });
                         });
                 }
@@ -23524,6 +23524,7 @@ ${stickerGuidance}
                 if (gm.type === 'location') return `${tTag}${who}：[定位:${gm.locationName || ''}]`;
                 if (gm.type === 'call') return `${tTag}${who}：[${gm.summaryLabel || '群内通话'}]`;
                 if (gm.type === 'forum_post') return `${tTag}${who}：[清谈分享] ${gm.postSnapshot?.title || (gm.postSnapshot?.content || '').slice(0, 30) || '帖文'}`;
+                if (gm.type === 'chat_forward') return `${tTag}${who}：[转发聊天记录] ${gm.forwardSnapshot?.sourceTitle || '聊天记录'}`;
                 const qPrefix = gm.quote ? `[引用：${gm.quote}] ` : '';
                 return `${tTag}${who}：${qPrefix}${gm.text || ''}`;
             };
@@ -23572,7 +23573,7 @@ ${stickerGuidance}
                     ? `[时间轴衔接 · 刚刚在群聊「${gName}」发生的消息（${timeSpan ? timeSpan + '，' : ''}发生在上面所有私聊消息之后）]`
                     : `[时间轴插叙 · 群聊「${gName}」中的消息${timeSpan ? '（' + timeSpan + '）' : ''}]`;
                 const footer = isAtVeryEnd
-                    ? `[以上群聊消息刚刚发生，现在对话切回你与「${selfLabel}」的私下单聊。请紧承刚刚群里发生的最新进展或情绪，以一对一私聊口吻（用 ||| 分条）自然开口，严禁忽略刚刚群里的事而跑去接更早以前的旧私聊，严禁输出角色名前缀，也严禁使用 [QUOTE:...] 引用群聊里的原话（两个聊天不在同一界面，直接口语提及即可）。]`
+                    ? `[以上群聊消息刚刚发生，现在对话切回你与「${selfLabel}」的私下单聊。请紧承刚刚群里发生的最新进展或情绪，以一对一私聊口吻（用 ||| 分条）自然开口，严禁忽略刚刚群里的事而跑去接更早以前的旧私聊，严禁输出角色名前缀，也严禁使用 QUOTE 引用标签去引用群聊里的原话（两个聊天不在同一界面，直接口语提及即可）。]`
                     : `[以上群聊片段暂告一段落，以下继续一对一私聊]`;
 
                 messagesPayload.push({ role: 'user', content: `${header}\n${lines}\n${footer}` });
@@ -36420,7 +36421,7 @@ ${blockedNote}${bridgeRuleBlock}
             const bridgedSingleTimeline = [];
             if (grp.bridgeSingleEnabled && Array.isArray(grp.bridgeSingleCharIds) && grp.bridgeSingleCharIds.length > 0) {
                 grp.bridgeSingleCharIds.forEach((cid, cIdx) => {
-                    if (!(grp.memberIds || []).includes(cid)) return;
+                    if (!activeCandidateIds.includes(cid)) return;
                     const sHist = sliceByUnlimitedCount(
                         (chatHistories[cid] || []).filter(m => m && m.type !== 'typing' && !(typeof m.text === 'string' && m.text.startsWith('（对方信号空白'))),
                         grp.bridgeSingleCount,
@@ -36609,6 +36610,9 @@ ${voiceRuleLine}${stickerRuleLine}
                 if (sm.type === 'call') {
                     return `${tTag}${typeof formatCallRecordForContext === 'function' ? formatCallRecordForContext(sm, selfName, cName) : `[${sm.summaryLabel || '通话记录'}]`}`;
                 }
+                if (sm.type === 'forum_post') return `${tTag}${who}：[清谈分享] ${sm.postSnapshot?.title || (sm.postSnapshot?.content || '').slice(0, 30) || '帖文'}`;
+                if (sm.type === 'chat_forward') return `${tTag}${who}：[转发聊天记录] ${sm.forwardSnapshot?.sourceTitle || '聊天记录'}`;
+                if (sm.type === 'market_gift') return `${tTag}${who}：[集物礼匣] ${sm.giftSnapshot?.itemsText || '礼物'}${sm.giftSnapshot?.note ? ' · ' + sm.giftSnapshot.note : ''}`;
                 const qPrefix = sm.quote ? `[引用：${sm.quote}] ` : '';
                 return `${tTag}${who}：${qPrefix}${sm.text || ''}`;
             };
@@ -36630,8 +36634,8 @@ ${voiceRuleLine}${stickerRuleLine}
                     ? `[时间轴衔接 · 刚刚发生的私下单聊（严格仅属于「${cName}」本人与「${selfName}」，与其他群成员毫无关系${timeSpan ? '，' + timeSpan : ''}）]`
                     : `[时间轴插叙 · 私下单聊片段（严格仅属于「${cName}」本人与「${selfName}」，与其他群成员毫无关系${timeSpan ? '，' + timeSpan : ''}）]`;
                 const footer = isAtVeryEnd
-                    ? `[以上私聊严格只属于「${cName}」与「${selfName}」，现在切回群聊「${grp.name}」。只有「${cName}」本人知晓上述私聊与亲密关系，其余群成员一无所知；严禁把「${cName}」的身份、情绪或私聊动作错套到其他群成员头上，也严禁在群聊中使用 [QUOTE:...] 引用私聊内容。请核对「角色称谓:::消息内容」后自然推进群聊，严禁输出时间轴标签。]`
-                    : `[以上仅属于「${cName}」的私聊片段暂告一段落，以下回到群聊「${grp.name}」，其余群成员对此不知情]`;
+                    ? `[以上私聊严格只属于「${cName}」与「${selfName}」，现在切回群聊「${grp.name}」。只有「${cName}」本人知晓上述私聊与亲密关系，其余群成员一无所知；严禁把「${cName}」的身份、情绪或私聊动作错套到其他群成员头上，也严禁在群聊中使用 QUOTE 引用标签去引用私聊内容。请核对「角色称谓:::消息内容」后自然推进群聊，严禁输出时间轴标签。]`
+                    : `[以上私聊片段仅属于「${cName}」且暂告一段落，以下回到群聊「${grp.name}」，其余群成员对此不知情]`;
 
                 messagesPayload.push({ role: 'user', content: `${header}\n${lines}\n${footer}` });
                 singleBuffer = [];
@@ -36747,7 +36751,7 @@ ${voiceRuleLine}${stickerRuleLine}
                 );
 
                 const knownNames = [];
-                eligibleIds.forEach(cid => {
+                activeCandidateIds.forEach(cid => {
                     const ch = characterList.find(c => c.id === cid);
                     if (!ch) return;
                     const full = ch.name?.trim();
@@ -36786,7 +36790,7 @@ ${voiceRuleLine}${stickerRuleLine}
 
                 rawChunks.forEach(rawChunk => {
                     const cleanedChunk = rawChunk.replace(/^(?:[\[【]20\d{2}年\d{1,2}月\d{1,2}日[^\]】]*[\]】]\s*)+/g, '').trim();
-                    const extracted = extractGroupSpeakerPrefix(cleanedChunk, eligibleIds);
+                    const extracted = extractGroupSpeakerPrefix(cleanedChunk, activeCandidateIds);
                     if (extracted.matched && !extracted.speakerId) return;
                     const speakerId = extracted.speakerId || lastSpeakerId;
                     if (!speakerId) return;
@@ -39320,8 +39324,13 @@ ${prevTail ? `【上一章结尾衔接】：\n…${prevTail}` : ''}
         window.triggerYueweiMiniChatReply = function() {
             const cid = ywState.companionCharId;
             if (!cid) return;
+            const prevSingleId = currentChatCharId;
             currentChatCharId = cid;
-            requestCharacterAiResponse();
+            try {
+                requestCharacterAiResponse();
+            } finally {
+                currentChatCharId = prevSingleId;
+            }
             setTimeout(renderYueweiMiniChatStream, 60);
         };
 
@@ -41281,6 +41290,9 @@ ${lengthRule}
                 if (m.type === 'call') {
                     return `${tTag}${typeof formatCallRecordForContext === 'function' ? formatCallRecordForContext(m, userName, charName) : `[${m.summaryLabel || '通话记录'}]`}`;
                 }
+                if (m.type === 'forum_post') return `${tTag}${who}：[清谈分享] ${m.postSnapshot?.title || (m.postSnapshot?.content || '').slice(0, 30) || '帖文'}`;
+                if (m.type === 'chat_forward') return `${tTag}${who}：[转发聊天记录] ${m.forwardSnapshot?.sourceTitle || '聊天记录'}`;
+                if (m.type === 'market_gift') return `${tTag}${who}：[集物礼匣] ${m.giftSnapshot?.itemsText || '礼物'}${m.giftSnapshot?.note ? ' · ' + m.giftSnapshot.note : ''}`;
                 const qPrefix = m.quote ? `[引用：${m.quote}] ` : '';
                 return `${tTag}${who}：${qPrefix}${m.text || ''}`;
             };
@@ -41448,6 +41460,7 @@ ${lengthRule}
                     messages: safeMessages,
                     stream: useStream
                 };
+                if (useStream) reqBody.stream_options = { include_usage: true };
                 if (userMaxTokens > 0) reqBody.max_tokens = userMaxTokens;
 
                 if (isClaude) {
