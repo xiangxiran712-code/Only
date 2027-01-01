@@ -23272,6 +23272,42 @@
             return { parsedBursts, incomingCallGreeting, incomingCallKind, transferDecision };
         }
 
+        // 引用归属校验：核对引用内容是否真实存在于当前聊天窗口，自动剔除跨界面引用
+        function normalizeQuoteMatchText(str) {
+            return String(str || '')
+                .replace(/[\s，。！？、,.!?;；:："“”'‘’`~…—\-（）()\[\]【】《》「」]/g, '')
+                .toLowerCase();
+        }
+
+        function sanitizeCrossRoomQuotes(bursts, roomHistoryList) {
+            if (!Array.isArray(bursts) || bursts.length === 0) return bursts;
+            const pool = (Array.isArray(roomHistoryList) ? roomHistoryList : [])
+                .filter(m => m && m.type !== 'typing' && m.type !== 'system')
+                .slice(-80)
+                .map(m => normalizeQuoteMatchText([
+                    m.text, m.locationName, m.note, m.amount, m.desc,
+                    m.summaryLabel, m.postSnapshot?.title, m.postSnapshot?.content,
+                    m.forwardSnapshot?.sourceTitle, m.giftSnapshot?.itemsText
+                ].filter(Boolean).join(' ')))
+                .filter(Boolean);
+
+            bursts.forEach(b => {
+                if (!b || !b.quote) return;
+                const qNorm = normalizeQuoteMatchText(b.quote);
+                if (!qNorm) {
+                    delete b.quote;
+                    return;
+                }
+                const existsInCurrentRoom = pool.some(txt =>
+                    txt.includes(qNorm) || (txt.length >= 4 && txt.length >= qNorm.length * 0.6 && qNorm.includes(txt))
+                );
+                if (!existsInCurrentRoom) {
+                    delete b.quote;
+                }
+            });
+            return bursts;
+        }
+
         // 大模型 API 流转（锁定 targetCharId，支持退出界面与切换角色后后台安全加载不串台）
         async function requestCharacterAiResponse() {
             const targetCharId = currentChatCharId;
@@ -23361,7 +23397,7 @@ ${memoryInject ? '\n【识海拾遗 · 你与对方的专属记忆（请自然�
 3. 【转账能力】：你可以主动向用户发起转账。格式：[TRANSFER:金额|备注]。例如：[TRANSFER:5200|买件新衣服]
 4. 【定位能力】：你可以主动向用户共享你的位置。格式：[LOCATION:地点名称|距离描述]。例如：[LOCATION:塞纳河畔|距你约4.2公里]
 5. 当用户发送图片时，请务必仔细观察画面内容并直接提及；当用户向你发起【待你决定收下还是退回】的转账时，请完全按你的性格、情绪与关系自主决定：若决定收下请在回复中附带 [ACCEPT_TRANSFER]，若决定退回请附带 [REFUND_TRANSFER]（若暂不想处理则不带标签）。若你之前发给用户的转账已被用户收款或退回，请自然知晓并贴合回应。
-6. 【引用回复能力】：当你想针对用户某条具体的话（尤其是用户连发多句、或你想呼应前文某句时）进行回应，可在该条文字回复的最前面加上 [QUOTE:用户那句话的原文]，紧接着写你的回复（勿加 |||）。例如：[QUOTE:今晚月色真美]确实，我刚抬头也看到了。
+6. 【引用回复能力】：当你想针对当前一对一单聊窗口里用户某条具体的话进行回应，可在该条文字回复最前面加上 [QUOTE:用户那句话的原文]，紧接着写你的回复（勿加 |||）。例如：[QUOTE:今晚月色真美]确实，我刚抬头也看到了。严禁使用 [QUOTE:...] 引用群聊或线下剧情中的消息（不在同一个聊天界面，想提群里或线下的话请直接用口语提及）。
 ${callGuidance}
 ${stickerGuidance}
 `.trim();
@@ -23426,7 +23462,7 @@ ${stickerGuidance}
                     hasStoryBridgeItems ? '「线下当面剧情」' : '',
                     hasGroupBridgeItems ? '「群聊消息」' : ''
                 ].filter(Boolean).join('与');
-                messagesPayload[0].content += `\n\n【跨室时间轴互通准则】：下方对话流已按真实发生的先后顺序混排了${bridgedKinds}与「一对一线上私聊」。请严格分辨事件发生的前后时间，紧承最末尾刚刚发生的进展自然回应；回复时保持线上手机短消息与 ||| 分条，严禁输出任何时间轴标签、群聊前缀或小说长文。`;
+                messagesPayload[0].content += `\n\n【跨室时间轴互通准则】：下方对话流已按真实发生的先后顺序混排了${bridgedKinds}与「一对一线上私聊」。请严格分辨事件发生的前后时间，紧承最末尾刚刚发生的进展自然回应；回复时保持线上手机短消息与 ||| 分条，严禁输出任何时间轴标签、群聊前缀或小说长文。另外，单聊与群聊/线下不是同一个聊天界面，严禁使用 [QUOTE:...] 引用群聊或线下剧情里的内容，想回应群里的事请直接自然口语提起。`;
             }
 
             const pushOnlineEntry = (m) => {
@@ -23479,7 +23515,8 @@ ${stickerGuidance}
                 const ts = isTimeAware ? (getMessageTimestamp(gm) || Number(gm.timestamp) || 0) : 0;
                 const tTag = ts ? `[${formatCompactBubbleTime(ts)}] ` : '';
                 if (gm.type === 'system') return `${tTag}[群动态] ${gm.text || ''}`;
-                const who = gm.role === 'self' ? selfLabel : (gm.senderName || '群成员');
+                const matchedChar = gm.senderId ? characterList.find(c => c.id === gm.senderId) : null;
+                const who = gm.role === 'self' ? selfLabel : ((matchedChar && matchedChar.name) || gm.senderName || '群成员');
                 if (gm.type === 'redpacket') return `${tTag}${who}：[拼手气红包 ¥${Number(gm.totalAmount || 0).toFixed(2)} · ${gm.note || ''}]`;
                 if (gm.type === 'image') return `${tTag}${who}：[图片]`;
                 if (gm.type === 'voice') return `${tTag}${who}：[语音] ${gm.text || ''}`;
@@ -23535,7 +23572,7 @@ ${stickerGuidance}
                     ? `[时间轴衔接 · 刚刚在群聊「${gName}」发生的消息（${timeSpan ? timeSpan + '，' : ''}发生在上面所有私聊消息之后）]`
                     : `[时间轴插叙 · 群聊「${gName}」中的消息${timeSpan ? '（' + timeSpan + '）' : ''}]`;
                 const footer = isAtVeryEnd
-                    ? `[以上群聊消息刚刚发生，现在对话切回你与「${selfLabel}」的私下单聊。请紧承刚刚群里发生的最新进展或情绪，以一对一私聊口吻（用 ||| 分条）自然开口，严禁忽略刚刚群里的事而跑去接更早以前的旧私聊，也严禁输出角色名前缀。]`
+                    ? `[以上群聊消息刚刚发生，现在对话切回你与「${selfLabel}」的私下单聊。请紧承刚刚群里发生的最新进展或情绪，以一对一私聊口吻（用 ||| 分条）自然开口，严禁忽略刚刚群里的事而跑去接更早以前的旧私聊，严禁输出角色名前缀，也严禁使用 [QUOTE:...] 引用群聊里的原话（两个聊天不在同一界面，直接口语提及即可）。]`
                     : `[以上群聊片段暂告一段落，以下继续一对一私聊]`;
 
                 messagesPayload.push({ role: 'user', content: `${header}\n${lines}\n${footer}` });
@@ -23697,6 +23734,9 @@ ${stickerGuidance}
                     allowSticker: Boolean(turnPlan.wantSticker),
                     allowCall: allowProactiveCall
                 });
+
+                // 过滤非本单聊窗口内的跨界面引用（如误引用群聊/线下消息）
+                sanitizeCrossRoomQuotes(parsedBursts, cleanOnlineHistory);
 
                 // 落地 AI 对用户待确认转账的收款/退回决定
                 applyAiTransferDecision(targetCharId, transferDecision, rawReply);
@@ -29349,7 +29389,8 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
                 const formatGroupLine = (gm, ts) => {
                     const tTag = formatTimeTag(ts);
                     if (gm.type === 'system') return `${tTag}[群动态] ${gm.text || ''}`;
-                    const who = gm.role === 'self' ? selfName : (gm.senderName || '群成员');
+                    const matchedChar = gm.senderId ? characterList.find(c => c.id === gm.senderId) : null;
+                    const who = gm.role === 'self' ? selfName : ((matchedChar && matchedChar.name) || gm.senderName || '群成员');
                     if (gm.type === 'redpacket') return `${tTag}${who}：[拼手气红包 ¥${Number(gm.totalAmount || 0).toFixed(2)} · ${gm.note || ''}]`;
                     if (gm.type === 'image') return `${tTag}${who}：[图片]`;
                     if (gm.type === 'voice') return `${tTag}${who}：[语音] ${gm.text || ''}`;
@@ -29469,6 +29510,8 @@ ${blockedNote}${bridgeRuleBlock}
                     allowSticker: Boolean(proPlan.wantSticker),
                     allowCall: false
                 });
+
+                sanitizeCrossRoomQuotes(parsedBursts, validHist);
 
                 const finalBursts = enforceTurnReplyPlan(parsedBursts, proPlan);
                 if (finalBursts.length > 0) {
@@ -35869,13 +35912,43 @@ ${blockedNote}${bridgeRuleBlock}
                 .replace(/^[\s\-*•>0-9.、@#【\[《「"'“‘`~]+|[\s\]】》」"'”’`*~:：]+$/g, '')
                 .trim();
             if (!clean) return null;
-            for (const cid of speakerIds) {
+
+            const candidates = speakerIds.map(cid => {
                 const ch = characterList.find(c => c.id === cid);
-                const name = ch?.name || '';
+                const name = (ch?.name || '').trim();
                 const shortName = name.split('//')[0].trim();
-                if (cid === clean || name === clean || shortName === clean) return cid;
-                if (name && (clean.includes(name) || name.includes(clean))) return cid;
-                if (shortName && (clean.includes(shortName) || shortName.includes(clean))) return cid;
+                const alias = (ch?.chatConfig?.alias || '').trim();
+                return { cid, name, shortName, alias };
+            });
+
+            // 第 1 轮：严格精确匹配（ID / 本名 / 简称 / 备注名）
+            for (const item of candidates) {
+                if (item.cid === clean || (item.name && item.name === clean) || (item.shortName && item.shortName === clean)) {
+                    return item.cid;
+                }
+            }
+            for (const item of candidates) {
+                if (item.alias && item.alias === clean) {
+                    return item.cid;
+                }
+            }
+
+            // 第 2 轮：按名字从长到短匹配完整包含，防止短名截胡
+            const byLongName = [...candidates].sort(
+                (a, b) => Math.max(b.name.length, b.shortName.length) - Math.max(a.name.length, a.shortName.length)
+            );
+            for (const item of byLongName) {
+                if (item.name && clean.includes(item.name)) return item.cid;
+                if (item.shortName && item.shortName.length >= 2 && clean.includes(item.shortName)) return item.cid;
+            }
+
+            // 第 3 轮：仅当至少 2 字且唯一命中一位成员时才允许模糊匹配，杜绝同姓串人
+            if (clean.length >= 2) {
+                const partialHits = candidates.filter(item =>
+                    (item.name && item.name.includes(clean)) ||
+                    (item.shortName && item.shortName.includes(clean))
+                );
+                if (partialHits.length === 1) return partialHits[0].cid;
             }
             return null;
         }
@@ -36321,7 +36394,17 @@ ${blockedNote}${bridgeRuleBlock}
                     return `<character name="${safeNameAttr}" role="${grp.ownerId === cid ? '群主' : '群成员'}">\n【候选成员：${realName}${isOwnerTag}】\n<persona>\n${ch?.desc || '保持自然鲜明的个人性格与说话方式。'}\n</persona>${uniqueMemTxt ? '\n<private_memory>\n' + uniqueMemTxt + '\n</private_memory>' : ''}\n</character>`;
                 });
 
-                allCandidateProfiles = '（角色边界隔离准则：以下每个 <character name="...">...</character> 标签内的全部节点与内容均完整归属于该单个角色，严禁跨角色混淆或串用设定。）\n'
+                const memberRosterLine = activeCandidateIds.map(cid => {
+                    const ch = characterList.find(c => c.id === cid);
+                    const realName = getCharRealName(cid);
+                    const briefTag = (ch?.brief || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+                    return `· ${realName}${briefTag ? `（${briefTag}）` : ''}`;
+                }).join('\n');
+
+                allCandidateProfiles = '【人物身份隔离铁律】：\n'
+                    + '1. 以下每个 <character name="...">...</character> 标签内的人设、口吻、记忆与关系均严格独立归属该单个人物，严禁把 A 的身份、称呼、情绪、私聊经历或亲密关系套到 B 头上。\n'
+                    + '2. 输出每一行「角色称谓:::」及任何群转私聊指令（[DM:...] / [DM_TRANSFER:...] 等）前，必须先核对前缀称谓是不是真正拥有该段记忆与关系的角色本人，严禁让其他群成员顶替私聊主人。\n'
+                    + `【本群独立成员对照】：\n${memberRosterLine}\n\n`
                     + profileBlocks.join('\n\n')
                     + (sharedMemLines.length > 0
                         ? `\n\n【本群共同记忆（多名成员共享，已自动去重，仅标注知情者记得）】：\n${sharedMemLines.join('\n')}`
@@ -36420,7 +36503,7 @@ ${voiceRuleLine}${stickerRuleLine}
    - 发红包：角色称谓:::[REDPACKET:总金额|份数|留言]
    - 拆红包：是否抢红包完全由角色依性格和情绪自主决定。决定要抢谁的红包（含本回合刚发出的红包或自己发的红包），必须在发言里带上精准指向标签 [GRAB_RP:发包人称谓]（如 角色称谓:::[GRAB_RP:某人称谓]谢谢！；抢自己的写 [GRAB_RP:自己]；同一人发了多个包可写 [GRAB_RP:发包人称谓|留言关键词]；连抢多个包可写 [GRAB_RP:甲][GRAB_RP:乙]）。超过 24 小时未领完的红包已过期不可再领；系统会自动真实随机扣份并公示金额，严禁未加标签或凭空编造具体金额。
 6. 【定位共享】：角色可主动共享所在位置，格式：角色称谓:::[LOCATION:地点名称|距离或说明]
-7. 【引用回复】：若想精准针对群里某条发言回复，可在正文开头加引用标签：角色称谓:::[QUOTE:那条发言的原文]你的回复内容
+7. 【引用回复】：若想精准针对本群聊窗口内某条发言回复，可在正文开头加引用标签：角色称谓:::[QUOTE:那条发言的原文]你的回复内容（严禁使用 [QUOTE:...] 引用私下单聊里的消息）
 8. 【主动来电】：仅当某位成员单聊允许主动来电、且当下非常想单独听主人声音或见面时，可单独发一行发起语音或视频来电（每轮最多一人触发，勿滥用）：
    - 语音来电：角色称谓:::[CALL:简短来电开场白]
    - 视频来电：角色称谓:::[VIDEO:简短来电开场白]
@@ -36544,11 +36627,11 @@ ${voiceRuleLine}${stickerRuleLine}
                 const lines = singleBuffer.map(entry => formatSingleMsgForGroup(entry.msg, cName)).filter(Boolean).join('\n');
 
                 const header = isAtVeryEnd
-                    ? `[时间轴衔接 · 刚刚发生的私下单聊（仅「${cName}」与「${selfName}」知情${timeSpan ? '，' + timeSpan : ''}，发生在上面群聊之后）]`
-                    : `[时间轴插叙 · 私下单聊片段（仅「${cName}」与「${selfName}」知情${timeSpan ? '，' + timeSpan : ''}）]`;
+                    ? `[时间轴衔接 · 刚刚发生的私下单聊（严格仅属于「${cName}」本人与「${selfName}」，与其他群成员毫无关系${timeSpan ? '，' + timeSpan : ''}）]`
+                    : `[时间轴插叙 · 私下单聊片段（严格仅属于「${cName}」本人与「${selfName}」，与其他群成员毫无关系${timeSpan ? '，' + timeSpan : ''}）]`;
                 const footer = isAtVeryEnd
-                    ? `[以上私聊刚刚发生，现在切回群聊「${grp.name}」。只有「${cName}」知晓上述私聊的最新进展与情绪，其他群成员对此并不知情。请继续按「角色称谓:::消息内容」自然推进群聊，严禁输出时间轴标签。]`
-                    : `[以上私聊片段暂告一段落，以下回到群聊「${grp.name}」]`;
+                    ? `[以上私聊严格只属于「${cName}」与「${selfName}」，现在切回群聊「${grp.name}」。只有「${cName}」本人知晓上述私聊与亲密关系，其余群成员一无所知；严禁把「${cName}」的身份、情绪或私聊动作错套到其他群成员头上，也严禁在群聊中使用 [QUOTE:...] 引用私聊内容。请核对「角色称谓:::消息内容」后自然推进群聊，严禁输出时间轴标签。]`
+                    : `[以上仅属于「${cName}」的私聊片段暂告一段落，以下回到群聊「${grp.name}」，其余群成员对此不知情]`;
 
                 messagesPayload.push({ role: 'user', content: `${header}\n${lines}\n${footer}` });
                 singleBuffer = [];
@@ -36698,12 +36781,15 @@ ${voiceRuleLine}${stickerRuleLine}
                 const explicitGrabSpeakers = new Set();
                 let pendingIncomingCall = null; // 每轮最多触发一次群内主动来电
                 const spokenSpeakerSet = new Set();
-                let lastSpeakerId = eligibleIds[0];
+                let lastSpeakerId = activeCandidateIds.length === 1 ? activeCandidateIds[0] : null;
                 const grpTagSplitter = /([\[【]\s*(?:GRAB_RP|抢红包|领红包|拆红包)(?:\s*[:：][^\]】]*)?\s*[\]】]|[\[【]\s*(?:DM|私聊)\s*[:：]\s*(?:[^\[\]【】]|[\[【][^\[\]【】]*[\]】])*?[\]】]|[\[【]\s*(?:QUOTE|引用了?|DM_TRANSFER|私聊转账|私下转账|TRANSFER|转账|DM_VOICE|私聊语音|私下语音|DM_STICKER|私聊表情包?|私下表情包?|DM_LOCATION|私聊定位|私下定位|VIDEO|视频|CALL|电话|VOICE|语音|STICKER|表情包|表情|LOCATION|定位|REDPACKET|红包|MUTE|禁言|UNMUTE|解除禁言|解禁|KICK|踢群|踢出|移出群聊)\s*[:：][\s\S]*?[\]】])/gi;
 
                 rawChunks.forEach(rawChunk => {
-                    const extracted = extractGroupSpeakerPrefix(rawChunk, eligibleIds);
+                    const cleanedChunk = rawChunk.replace(/^(?:[\[【]20\d{2}年\d{1,2}月\d{1,2}日[^\]】]*[\]】]\s*)+/g, '').trim();
+                    const extracted = extractGroupSpeakerPrefix(cleanedChunk, eligibleIds);
+                    if (extracted.matched && !extracted.speakerId) return;
                     const speakerId = extracted.speakerId || lastSpeakerId;
+                    if (!speakerId) return;
                     const contentStr = extracted.content.trim();
 
                     if (!contentStr || mutedSet.has(speakerId)) return;
@@ -36934,6 +37020,30 @@ ${voiceRuleLine}${stickerRuleLine}
                         parsedEvents.push(textEv);
                     });
                 });
+
+                // 群聊引用归属校验：仅允许引用本群聊真实消息（含本轮更早发言），剔除跨界面引用
+                if (typeof normalizeQuoteMatchText === 'function') {
+                    const grpQuotePool = histWindow
+                        .filter(m => m && m.type !== 'typing' && m.type !== 'system')
+                        .map(m => normalizeQuoteMatchText([
+                            m.text, m.locationName, m.note, m.desc, m.summaryLabel,
+                            m.postSnapshot?.title, m.postSnapshot?.content, m.forwardSnapshot?.sourceTitle
+                        ].filter(Boolean).join(' ')))
+                        .filter(Boolean);
+                    parsedEvents.forEach(ev => {
+                        if (ev && ev.quote) {
+                            const qNorm = normalizeQuoteMatchText(ev.quote);
+                            const ok = qNorm && grpQuotePool.some(txt =>
+                                txt.includes(qNorm) || (txt.length >= 4 && txt.length >= qNorm.length * 0.6 && qNorm.includes(txt))
+                            );
+                            if (!ok) delete ev.quote;
+                        }
+                        if (ev && ev.type === 'text' && ev.text) {
+                            const tNorm = normalizeQuoteMatchText(ev.text);
+                            if (tNorm) grpQuotePool.push(tNorm);
+                        }
+                    });
+                }
 
                 const runtimeBlockedSpeakers = new Set();
                 const CLAIM_POS_RE = /(?:抢到了?|领到了?|拆到了?|领了个|抢了个|手气最佳|谢谢.{0,6}红包|多谢.{0,6}红包|收下.{0,4}红包|拆开.{0,4}红包)/;
@@ -37166,6 +37276,9 @@ ${voiceRuleLine}${stickerRuleLine}
                             allowCall: false
                         });
                         dmBursts = res.parsedBursts || [];
+                        if (typeof sanitizeCrossRoomQuotes === 'function') {
+                            sanitizeCrossRoomQuotes(dmBursts, chatHistories[dm.charId] || []);
+                        }
                     } else if (dm.text) {
                         dmBursts = [{ type: 'text', text: dm.text }];
                     }
