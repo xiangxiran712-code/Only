@@ -781,12 +781,39 @@
         const sections = [];
         let histBucket = null;
         let rawCharCount = 0;
+        let estBubbleCount = 0;
+
+        const countOriginalBubbles = (role, txt) => {
+            const s = String(txt || '').trim();
+            if (!s) return 1;
+            if (scene === '群聊') {
+                const lines = s.split('\n').map(l => l.trim()).filter(Boolean);
+                const tagged = lines.filter(l => /^(?:\[[^\]]+\]\s*)?(?:\[群室动态\]|[^:\n]{1,32}:::)/.test(l));
+                return tagged.length || 1;
+            }
+            if (scene === '线上单聊') {
+                if (role === 'assistant') {
+                    return s.split(/\s*\|\|\|\s*/).filter(x => x.trim()).length || 1;
+                }
+                const compact = s.replace(/\[之前的(?:语音|视频)通话记录[\s\S]*?\[通话结束\]/g, '[通话记录]');
+                const lines = compact.split('\n').map(l => l.trim()).filter(Boolean);
+                const timeStamped = lines.filter(l => /^\[20\d{2}年\d{1,2}月\d{1,2}日/.test(l));
+                if (timeStamped.length > 0) return timeStamped.length;
+                // 跳过转发记录与分享帖内部的缩进子行，避免多算
+                const topLines = lines.filter(l => !/^(?:作者：|标题：|正文：|话题：|【帖子评论区|↳|\d+\.\s)/.test(l));
+                return topLines.length || 1;
+            }
+            return 1;
+        };
 
         const flushHistoryBucket = () => {
             if (!histBucket) return;
+            const hasMerged = histBucket.bubbleCount > histBucket.count;
             sections.push({
-                name: `历史记录（${histBucket.count}段）`,
-                shortName: `历史(${histBucket.count})`,
+                name: hasMerged
+                    ? `历史记录（约 ${histBucket.bubbleCount} 条 · 合并 ${histBucket.count} 段）`
+                    : `历史记录（${histBucket.count}段）`,
+                shortName: hasMerged ? `历史(约${histBucket.bubbleCount}条)` : `历史(${histBucket.count})`,
                 role: 'history',
                 content: histBucket.lines.join('\n\n'),
                 tokens: histBucket.tokens
@@ -796,10 +823,14 @@
 
         const pushHistoryChunk = (role, txt, imgCount = 0) => {
             if (!txt && imgCount === 0) return;
-            if (!histBucket) histBucket = { count: 0, lines: [], tokens: 0 };
+            if (!histBucket) histBucket = { count: 0, bubbleCount: 0, lines: [], tokens: 0 };
+            const origCnt = countOriginalBubbles(role, txt);
             histBucket.count++;
+            histBucket.bubbleCount += origCnt;
+            estBubbleCount += origCnt;
             const rTag = role === 'assistant' ? 'AI' : '用户';
-            histBucket.lines.push(`[${histBucket.count} · ${rTag}] ${txt}`);
+            const cntTag = origCnt > 1 ? ` · 含${origCnt}条` : '';
+            histBucket.lines.push(`[${histBucket.count} · ${rTag}${cntTag}] ${txt}`);
             histBucket.tokens += estTokens(txt) + 4 + imgCount * 256;
         };
 
@@ -917,7 +948,7 @@
         });
 
         flushHistoryBucket();
-        return { scene, sections, rawMsgCount: msgs.length, rawCharCount };
+        return { scene, sections, rawMsgCount: msgs.length, rawCharCount, estBubbleCount };
     }
 
     // ================= 5. 接入 DossierFetchPipeline 实时捕获完整请求与回复 =================
@@ -963,7 +994,7 @@
             if (!ev || !ev.reqId) return;
 
             if (ev.phase === 'start') {
-                const { scene, sections, rawMsgCount, rawCharCount } = buildOrderedSectionsFromPayload(ev.payload);
+                const { scene, sections, rawMsgCount, rawCharCount, estBubbleCount } = buildOrderedSectionsFromPayload(ev.payload);
                 const estPromptTokens = sections.reduce((sum, s) => sum + (s.tokens || 0), 0);
                 const record = {
                     id: ev.reqId,
@@ -975,6 +1006,7 @@
                     status: 'pending',
                     rawMsgCount,
                     rawCharCount,
+                    estBubbleCount,
                     estPromptTokens,
                     estReplyTokens: 0,
                     apiUsage: null,
@@ -1179,7 +1211,7 @@
                 <div class="dev-metric-card">
                     <span class="dev-metric-label">读取上下文 Token</span>
                     <span class="dev-metric-val">${promptDisplay}</span>
-                    <span class="dev-metric-sub">原始 ${rec.rawMsgCount || 0} 条 · 共 ${(rec.rawCharCount || 0).toLocaleString()} 字</span>
+                    <span class="dev-metric-sub">约 ${rec.estBubbleCount || rec.rawMsgCount || 0} 条（合并 ${rec.rawMsgCount || 0} 段）· ${(rec.rawCharCount || 0).toLocaleString()} 字</span>
                 </div>
                 <div class="dev-metric-card">
                     <span class="dev-metric-label">本次回复 Token</span>
