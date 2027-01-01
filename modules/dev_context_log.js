@@ -11,12 +11,27 @@
     const FAB_POS_KEY = 'dossier_dev_fab_pos';
     const FAB_IMG_DB_KEY = 'dossier_dev_fab_image';
     const LOG_LIMIT_KEY = 'dossier_dev_log_limit';
+    const DEV_LOGS_DB_KEY = 'dossier_dev_context_logs';
 
     const devLogs = [];
     let selectedLogId = null;
     let fabImgUrl = '';
     let fabEnabled = true;
     let maxLogEntries = 12;
+    let saveLogsTimer = null;
+
+    function saveDevLogsToDB(immediate = false) {
+        if (typeof DossierDB === 'undefined' || !DossierDB.save) return;
+        const doSave = () => {
+            saveLogsTimer = null;
+            try {
+                Promise.resolve(DossierDB.save(DEV_LOGS_DB_KEY, devLogs)).catch(() => {});
+            } catch (e) {}
+        };
+        if (saveLogsTimer) clearTimeout(saveLogsTimer);
+        if (immediate) doSave();
+        else saveLogsTimer = setTimeout(doSave, 180);
+    }
 
     try {
         fabEnabled = localStorage.getItem(FAB_ENABLED_KEY) !== '0';
@@ -430,6 +445,84 @@
             background: rgba(255, 255, 255, 0.025);
         }
         .dev-section-item.open .dev-sec-content { display: block; }
+
+        .dev-confirm-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1560;
+            background: rgba(14, 18, 24, 0.36);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .dev-confirm-overlay.active { display: flex; }
+        .dev-confirm-box {
+            width: 100%;
+            max-width: 280px;
+            background: #ffffff;
+            border: 1px solid rgba(18, 21, 27, 0.14);
+            border-radius: 12px;
+            padding: 16px;
+            color: #12151b;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        html[data-ui-theme="night"] .dev-confirm-box {
+            background: #151922;
+            border-color: rgba(255, 255, 255, 0.18);
+            color: #f1f4f8;
+        }
+        .dev-confirm-title {
+            font-family: var(--font-sans);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+        }
+        .dev-confirm-desc {
+            font-family: var(--font-sans);
+            font-size: 9px;
+            line-height: 1.6;
+            color: #5a6270;
+        }
+        html[data-ui-theme="night"] .dev-confirm-desc { color: #9aa3b2; }
+        .dev-confirm-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 4px;
+        }
+        .dev-confirm-btn {
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(18, 21, 27, 0.16);
+            background: #f8fafd;
+            color: #12151b;
+            font-family: var(--font-sans);
+            font-size: 9px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .dev-confirm-btn.danger {
+            background: #a84239;
+            border-color: #a84239;
+            color: #ffffff;
+        }
+        html[data-ui-theme="night"] .dev-confirm-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.20);
+            color: #f1f4f8;
+        }
+        html[data-ui-theme="night"] .dev-confirm-btn.danger {
+            background: #c4574d;
+            border-color: #c4574d;
+            color: #ffffff;
+        }
     `;
 
     if (window.DossierBus && typeof window.DossierBus.mountStyle === 'function') {
@@ -466,6 +559,17 @@
             <div class="dev-history-strip" id="dev-log-history-strip"></div>
 
             <div class="dev-panel-body" id="dev-log-panel-body"></div>
+        </div>
+    </div>
+
+    <div id="dossier-dev-confirm-overlay" class="dev-confirm-overlay" onclick="if(event.target === this) closeDevClearConfirm()">
+        <div class="dev-confirm-box">
+            <div class="dev-confirm-title">确认清空日志</div>
+            <div class="dev-confirm-desc" id="dev-confirm-desc">清空后将删除全部已保存的上下文日志，无法恢复。</div>
+            <div class="dev-confirm-actions">
+                <button type="button" class="dev-confirm-btn" onclick="closeDevClearConfirm()">取消</button>
+                <button type="button" class="dev-confirm-btn danger" onclick="confirmClearAllDevContextLogs()">确认清空</button>
+            </div>
         </div>
     </div>
     `;
@@ -513,6 +617,7 @@
             await DossierDB.save(LOG_LIMIT_KEY, num);
         }
         pruneExcessDevLogs();
+        saveDevLogsToDB(true);
         renderDevLogPanel();
     };
 
@@ -1096,6 +1201,7 @@
                 devLogs.unshift(record);
                 pruneExcessDevLogs();
                 selectedLogId = record.id;
+                saveDevLogsToDB();
 
                 if (document.getElementById('dossier-dev-panel-overlay')?.classList.contains('active')) {
                     renderDevLogPanel();
@@ -1110,6 +1216,7 @@
                 target.status = 'error';
                 target.elapsedMs = ev.elapsedMs || (Date.now() - target.startedAt);
                 target.replyText = `请求异常：${ev.error?.message || '未知错误'}`;
+                saveDevLogsToDB(true);
                 if (document.getElementById('dossier-dev-panel-overlay')?.classList.contains('active')) {
                     renderDevLogPanel();
                 }
@@ -1123,6 +1230,7 @@
                     target.replyText = replyText || (ev.ok === false ? `HTTP ${ev.status || '异常'}` : '（空回复）');
                     target.estReplyTokens = estTokens(target.replyText);
                     if (usage && typeof usage === 'object') target.apiUsage = usage;
+                    saveDevLogsToDB(true);
 
                     if (document.getElementById('dossier-dev-panel-overlay')?.classList.contains('active')) {
                         renderDevLogPanel();
@@ -1148,8 +1256,27 @@
     };
 
     window.clearAllDevContextLogs = function() {
+        if (devLogs.length === 0) return;
+        const descEl = document.getElementById('dev-confirm-desc');
+        if (descEl) {
+            descEl.innerText = `确定要清空当前已保存的 ${devLogs.length} 条上下文日志吗？清空后无法恢复。`;
+        }
+        document.getElementById('dossier-dev-confirm-overlay')?.classList.add('active');
+    };
+
+    window.closeDevClearConfirm = function() {
+        document.getElementById('dossier-dev-confirm-overlay')?.classList.remove('active');
+    };
+
+    window.confirmClearAllDevContextLogs = async function() {
         devLogs.length = 0;
         selectedLogId = null;
+        closeDevClearConfirm();
+        if (typeof DossierDB !== 'undefined' && DossierDB.delete) {
+            try { await DossierDB.delete(DEV_LOGS_DB_KEY); } catch (e) {}
+        } else {
+            saveDevLogsToDB(true);
+        }
         renderDevLogPanel();
     };
 
@@ -1515,10 +1642,11 @@
     if (typeof DossierDB !== 'undefined' && DossierDB.init) {
         DossierDB.init().then(async () => {
             try {
-                const [savedImg, savedEn, savedLim] = await Promise.all([
+                const [savedImg, savedEn, savedLim, savedLogs] = await Promise.all([
                     DossierDB.get(FAB_IMG_DB_KEY),
                     DossierDB.get(FAB_ENABLED_KEY),
-                    DossierDB.get(LOG_LIMIT_KEY)
+                    DossierDB.get(LOG_LIMIT_KEY),
+                    DossierDB.get(DEV_LOGS_DB_KEY)
                 ]);
                 if (typeof savedImg === 'string' && savedImg) fabImgUrl = savedImg;
                 if ((savedEn === '0' || savedEn === '1') && localStorage.getItem(FAB_ENABLED_KEY) === null) {
@@ -1527,9 +1655,29 @@
                 const limNum = parseInt(savedLim, 10);
                 if (Number.isFinite(limNum) && limNum >= 1 && limNum <= 100 && localStorage.getItem(LOG_LIMIT_KEY) === null) {
                     maxLogEntries = limNum;
+                }
+                if (Array.isArray(savedLogs) && savedLogs.length > 0) {
+                    const existingIds = new Set(devLogs.map(x => x.id));
+                    savedLogs.forEach(item => {
+                        if (!item || !item.id || existingIds.has(item.id)) return;
+                        if (item.status === 'pending') {
+                            item.status = 'done';
+                            if (!item.replyText) item.replyText = '（页面刷新中断，未捕获到回复）';
+                        }
+                        devLogs.push(item);
+                    });
+                    devLogs.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
+                    pruneExcessDevLogs();
+                    if (!selectedLogId && devLogs.length > 0) {
+                        selectedLogId = devLogs[0].id;
+                    }
+                } else {
                     pruneExcessDevLogs();
                 }
                 syncDevFabUI();
+                if (document.getElementById('dossier-dev-panel-overlay')?.classList.contains('active')) {
+                    renderDevLogPanel();
+                }
             } catch (e) {}
         }).catch(() => {});
     }
