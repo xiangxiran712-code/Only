@@ -1,7 +1,7 @@
 /* =========================================================================
    DOSSIER MODULE // 开发者上下文 Token 日志 & 拾萃全量实耗预估
    功能：圆形可拖拽悬浮按钮（支持自定义图片）/ 实时捕获 AI 完整读取顺序 /
-        各模块 Token 拆分与原文展开 / 「拾萃总结」单次发信全量 Token 测算
+        精准拆分跨室时间轴 / 日志保留条数设置（超限自动删旧）/ 拾萃实耗预估
    ========================================================================= */
 (function installDevContextLogModule() {
     if (window.__dossierDevContextLogMounted) return;
@@ -10,14 +10,20 @@
     const FAB_ENABLED_KEY = 'dossier_dev_fab_enabled';
     const FAB_POS_KEY = 'dossier_dev_fab_pos';
     const FAB_IMG_DB_KEY = 'dossier_dev_fab_image';
-    const MAX_LOG_ENTRIES = 12;
+    const LOG_LIMIT_KEY = 'dossier_dev_log_limit';
 
     const devLogs = [];
     let selectedLogId = null;
     let fabImgUrl = '';
     let fabEnabled = true;
+    let maxLogEntries = 12;
+
     try {
         fabEnabled = localStorage.getItem(FAB_ENABLED_KEY) !== '0';
+        const savedLim = parseInt(localStorage.getItem(LOG_LIMIT_KEY), 10);
+        if (Number.isFinite(savedLim) && savedLim >= 1 && savedLim <= 100) {
+            maxLogEntries = savedLim;
+        }
     } catch (e) {}
 
     function escDevHtml(str) {
@@ -34,7 +40,7 @@
         if (typeof estimateTextTokens === 'function') return estimateTextTokens(str);
         let t = 0;
         for (const ch of String(str)) {
-            t += ch.charCodeAt(0) > 255 ? 1.5 : 0.35;
+            t += ch.charCodeAt(0) > 255 ? 0.95 : 0.3;
         }
         return Math.ceil(t);
     }
@@ -43,6 +49,15 @@
         const d = new Date(ts || Date.now());
         const pad = n => String(n).padStart(2, '0');
         return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function pruneExcessDevLogs() {
+        if (devLogs.length > maxLogEntries) {
+            devLogs.length = maxLogEntries;
+            if (selectedLogId && !devLogs.some(x => x.id === selectedLogId)) {
+                selectedLogId = devLogs[0]?.id || null;
+            }
+        }
     }
 
     // ================= 1. 挂载简约线条风样式（自动适配白昼 / 暗夜） =================
@@ -99,7 +114,6 @@
             color: #f1f4f8;
         }
 
-        /* 开发者上下文日志全屏面板 */
         #dossier-dev-panel-overlay {
             display: none;
             position: fixed;
@@ -147,20 +161,14 @@
             border-bottom: 1px solid rgba(18, 21, 27, 0.08);
             flex-shrink: 0;
         }
-        html[data-ui-theme="night"] .dev-panel-head {
-            border-bottom-color: rgba(255, 255, 255, 0.10);
-        }
+        html[data-ui-theme="night"] .dev-panel-head { border-bottom-color: rgba(255, 255, 255, 0.10); }
         .dev-panel-title {
             font-family: var(--font-sans);
             font-size: 11px;
             font-weight: 700;
             letter-spacing: 0.8px;
         }
-        .dev-head-ops {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
+        .dev-head-ops { display: flex; align-items: center; gap: 6px; }
         .dev-mini-btn {
             padding: 3.5px 9px;
             border-radius: 6px;
@@ -172,10 +180,7 @@
             font-weight: 600;
             cursor: pointer;
         }
-        .dev-mini-btn.danger {
-            color: #a84239;
-            border-color: rgba(168, 66, 57, 0.35);
-        }
+        .dev-mini-btn.danger { color: #a84239; border-color: rgba(168, 66, 57, 0.35); }
         html[data-ui-theme="night"] .dev-mini-btn {
             background: rgba(255, 255, 255, 0.07);
             border-color: rgba(255, 255, 255, 0.20);
@@ -196,9 +201,7 @@
             flex-shrink: 0;
         }
         .dev-history-strip::-webkit-scrollbar { display: none; }
-        html[data-ui-theme="night"] .dev-history-strip {
-            border-bottom-color: rgba(255, 255, 255, 0.10);
-        }
+        html[data-ui-theme="night"] .dev-history-strip { border-bottom-color: rgba(255, 255, 255, 0.10); }
         .dev-hist-pill {
             padding: 4px 10px;
             border-radius: 14px;
@@ -211,11 +214,7 @@
             cursor: pointer;
             flex-shrink: 0;
         }
-        .dev-hist-pill.active {
-            background: #14181f;
-            border-color: #14181f;
-            color: #ffffff;
-        }
+        .dev-hist-pill.active { background: #14181f; border-color: #14181f; color: #ffffff; }
         html[data-ui-theme="night"] .dev-hist-pill {
             background: rgba(255, 255, 255, 0.05);
             border-color: rgba(255, 255, 255, 0.16);
@@ -241,11 +240,52 @@
         }
         .dev-panel-body::-webkit-scrollbar { display: none; }
 
-        .dev-metrics-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
+        .dev-config-card {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 9px 11px;
+            border-radius: 8px;
+            background: #ffffff;
+            border: 1px dashed rgba(18, 21, 27, 0.16);
+        }
+        html[data-ui-theme="night"] .dev-config-card {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+        .dev-config-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
             gap: 8px;
         }
+        .dev-config-row + .dev-config-row {
+            padding-top: 8px;
+            border-top: 1px dashed rgba(18, 21, 27, 0.08);
+        }
+        html[data-ui-theme="night"] .dev-config-row + .dev-config-row {
+            border-top-color: rgba(255, 255, 255, 0.10);
+        }
+        .dev-limit-input {
+            width: 50px;
+            padding: 3px 6px;
+            border-radius: 6px;
+            border: 1px solid rgba(18, 21, 27, 0.18);
+            background: #f8fafd;
+            color: inherit;
+            font-family: var(--font-typewriter);
+            font-size: 9px;
+            font-weight: 700;
+            text-align: center;
+            outline: none;
+        }
+        html[data-ui-theme="night"] .dev-limit-input {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.22);
+            color: #f1f4f8;
+        }
+
+        .dev-metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
         .dev-metric-card {
             padding: 9px 11px;
             border-radius: 8px;
@@ -259,12 +299,7 @@
             background: rgba(255, 255, 255, 0.05);
             border-color: rgba(255, 255, 255, 0.12);
         }
-        .dev-metric-label {
-            font-family: var(--font-sans);
-            font-size: 7.5px;
-            font-weight: 600;
-            color: #5a6270;
-        }
+        .dev-metric-label { font-family: var(--font-sans); font-size: 7.5px; font-weight: 600; color: #5a6270; }
         html[data-ui-theme="night"] .dev-metric-label { color: #8b93a0; }
         .dev-metric-val {
             font-family: var(--font-typewriter);
@@ -275,14 +310,9 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .dev-metric-sub {
-            font-family: var(--font-typewriter);
-            font-size: 7px;
-            color: #5a6270;
-        }
+        .dev-metric-sub { font-family: var(--font-typewriter); font-size: 7px; color: #5a6270; }
         html[data-ui-theme="night"] .dev-metric-sub { color: #8b93a0; }
 
-        /* 上下文读取顺序链条 */
         .dev-order-box {
             padding: 10px 11px;
             border-radius: 8px;
@@ -296,12 +326,7 @@
             background: rgba(255, 255, 255, 0.05);
             border-color: rgba(255, 255, 255, 0.12);
         }
-        .dev-order-flow {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 5px;
-        }
+        .dev-order-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
         .dev-order-chip {
             display: inline-flex;
             align-items: center;
@@ -315,11 +340,7 @@
             font-weight: 600;
             color: inherit;
         }
-        .dev-order-chip.is-reply {
-            background: #14181f;
-            border-color: #14181f;
-            color: #ffffff;
-        }
+        .dev-order-chip.is-reply { background: #14181f; border-color: #14181f; color: #ffffff; }
         html[data-ui-theme="night"] .dev-order-chip {
             background: rgba(255, 255, 255, 0.08);
             border-color: rgba(255, 255, 255, 0.18);
@@ -329,13 +350,8 @@
             border-color: #f1f4f8;
             color: #0b0d10;
         }
-        .dev-order-arrow {
-            font-family: var(--font-typewriter);
-            font-size: 9px;
-            opacity: 0.45;
-        }
+        .dev-order-arrow { font-family: var(--font-typewriter); font-size: 9px; opacity: 0.45; }
 
-        /* 单段上下文可展开详情卡片 */
         .dev-section-item {
             border-radius: 8px;
             background: #ffffff;
@@ -354,13 +370,7 @@
             padding: 9px 11px;
             cursor: pointer;
         }
-        .dev-section-left {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            min-width: 0;
-            flex: 1;
-        }
+        .dev-section-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
         .dev-seq-num {
             width: 18px;
             height: 18px;
@@ -374,9 +384,7 @@
             font-weight: 700;
             flex-shrink: 0;
         }
-        html[data-ui-theme="night"] .dev-seq-num {
-            border-color: rgba(255, 255, 255, 0.28);
-        }
+        html[data-ui-theme="night"] .dev-seq-num { border-color: rgba(255, 255, 255, 0.28); }
         .dev-sec-name {
             font-family: var(--font-sans);
             font-size: 9.5px;
@@ -394,30 +402,12 @@
             opacity: 0.72;
             flex-shrink: 0;
         }
-        html[data-ui-theme="night"] .dev-role-badge {
-            border-color: rgba(255, 255, 255, 0.20);
-        }
-        .dev-sec-tok {
-            font-family: var(--font-typewriter);
-            font-size: 8.5px;
-            font-weight: 700;
-            flex-shrink: 0;
-        }
-        .dev-bar-track {
-            height: 2px;
-            width: 100%;
-            background: rgba(18, 21, 27, 0.06);
-        }
-        html[data-ui-theme="night"] .dev-bar-track {
-            background: rgba(255, 255, 255, 0.08);
-        }
-        .dev-bar-fill {
-            height: 100%;
-            background: #2b3442;
-        }
-        html[data-ui-theme="night"] .dev-bar-fill {
-            background: #cfd7e3;
-        }
+        html[data-ui-theme="night"] .dev-role-badge { border-color: rgba(255, 255, 255, 0.20); }
+        .dev-sec-tok { font-family: var(--font-typewriter); font-size: 8.5px; font-weight: 700; flex-shrink: 0; }
+        .dev-bar-track { height: 2px; width: 100%; background: rgba(18, 21, 27, 0.06); }
+        html[data-ui-theme="night"] .dev-bar-track { background: rgba(255, 255, 255, 0.08); }
+        .dev-bar-fill { height: 100%; background: #2b3442; }
+        html[data-ui-theme="night"] .dev-bar-fill { background: #cfd7e3; }
         .dev-sec-content {
             display: none;
             padding: 9px 11px 11px 11px;
@@ -440,22 +430,6 @@
             background: rgba(255, 255, 255, 0.025);
         }
         .dev-section-item.open .dev-sec-content { display: block; }
-
-        /* 按钮外观配置条 */
-        .dev-fab-custom-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 8px 11px;
-            border-radius: 8px;
-            background: #ffffff;
-            border: 1px dashed rgba(18, 21, 27, 0.16);
-        }
-        html[data-ui-theme="night"] .dev-fab-custom-bar {
-            background: rgba(255, 255, 255, 0.04);
-            border-color: rgba(255, 255, 255, 0.18);
-        }
     `;
 
     if (window.DossierBus && typeof window.DossierBus.mountStyle === 'function') {
@@ -491,11 +465,7 @@
 
             <div class="dev-history-strip" id="dev-log-history-strip"></div>
 
-            <div class="dev-panel-body" id="dev-log-panel-body">
-                <div style="text-align:center; padding:42px 12px; font-family:var(--font-typewriter); font-size:8.5px; opacity:0.6; line-height:1.8;">
-                    暂无记录<br>向任意角色、群聊或线下剧情发一次消息后，此处将按真实顺序列出 AI 读取的全部数据与 Token 消耗。
-                </div>
-            </div>
+            <div class="dev-panel-body" id="dev-log-panel-body"></div>
         </div>
     </div>
     `;
@@ -506,7 +476,7 @@
         document.body.appendChild(tpl.content);
     }
 
-    // ================= 3. 悬浮按钮显示、图片自定义与自由拖拽 =================
+    // ================= 3. 悬浮按钮显示、图片自定义、保留条数设置与自由拖拽 =================
     function syncDevFabUI() {
         const fab = document.getElementById('dossier-dev-fab');
         const img = document.getElementById('dossier-dev-fab-img');
@@ -533,6 +503,17 @@
             await DossierDB.save(FAB_ENABLED_KEY, fabEnabled ? '1' : '0');
         }
         syncDevFabUI();
+    };
+
+    window.updateDevLogRetentionLimit = async function(rawVal) {
+        const num = Math.max(1, Math.min(100, parseInt(rawVal, 10) || 12));
+        maxLogEntries = num;
+        try { localStorage.setItem(LOG_LIMIT_KEY, String(num)); } catch (e) {}
+        if (typeof DossierDB !== 'undefined' && DossierDB.save) {
+            await DossierDB.save(LOG_LIMIT_KEY, num);
+        }
+        pruneExcessDevLogs();
+        renderDevLogPanel();
     };
 
     window.pickDevFabCustomImage = function() {
@@ -579,7 +560,6 @@
         const fab = document.getElementById('dossier-dev-fab');
         if (!fab) return;
 
-        // 恢复上次拖动位置
         try {
             const savedPos = JSON.parse(localStorage.getItem(FAB_POS_KEY) || 'null');
             if (savedPos && Number.isFinite(savedPos.left) && Number.isFinite(savedPos.top)) {
@@ -644,7 +624,7 @@
         fab.addEventListener('pointercancel', e => finish(e, true));
     }
 
-    // ================= 4. 解析 AI 上下文真实读取顺序 =================
+    // ================= 4. 解析 AI 上下文真实读取顺序（无损保留 100% 原始发信内容） =================
     function detectSceneName(messages) {
         const sys = String(messages[0]?.content || '');
         if (sys.includes('线下剧情扮演角色')) return '线下剧情';
@@ -671,7 +651,7 @@
         if (/向量记忆|语义回忆|语义检索/.test(h)) return '向量记忆';
         if (/现实世界时间|当前现实时间/.test(h)) return '现实时间感知';
         if (/被对方拉黑|过往联络状态|联络状态/.test(h)) return '拉黑状态感知';
-        if (/跨室|线上线下时间轴|单群时间轴|临境互通/.test(h)) return '跨室互通';
+        if (/跨室|线上线下时间轴|单群时间轴|临境互通/.test(h)) return '跨室互通准则';
         if (/一起听歌/.test(h)) return '一起听歌';
         if (/阅微共读/.test(h)) return '阅微共读';
         if (/连理|情侣空间/.test(h)) return '连理空间';
@@ -744,17 +724,28 @@
         return { text: '', imgCount: 0 };
     }
 
+    const TIMELINE_BLOCK_RE = /(\[时间轴(?:衔接|插叙)[^\n]*\][\s\S]*?\[以上(?:线上手机聊天|手机聊天|线下剧情|群聊消息|群聊片段|私聊|私聊片段)[^\]]*\])/g;
+
+    function countBridgeBlockLines(blockText) {
+        const lines = String(blockText || '').split('\n').map(l => l.trim()).filter(Boolean);
+        if (lines.length <= 2) return 0;
+        const inner = lines.slice(1, -1);
+        const msgLines = inner.filter(l => l.includes('：') || l.startsWith('['));
+        return msgLines.length || inner.length;
+    }
+
     function buildOrderedSectionsFromPayload(payload) {
         const msgs = Array.isArray(payload?.messages) ? payload.messages : [];
         const scene = detectSceneName(msgs);
         const sections = [];
         let histBucket = null;
+        let rawCharCount = 0;
 
         const flushHistoryBucket = () => {
             if (!histBucket) return;
             sections.push({
-                name: `历史聊天记录（${histBucket.count}段）`,
-                shortName: `历史记录(${histBucket.count})`,
+                name: `历史记录（${histBucket.count}段）`,
+                shortName: `历史(${histBucket.count})`,
                 role: 'history',
                 content: histBucket.lines.join('\n\n'),
                 tokens: histBucket.tokens
@@ -762,10 +753,35 @@
             histBucket = null;
         };
 
+        const pushHistoryChunk = (role, txt, imgCount = 0) => {
+            if (!txt && imgCount === 0) return;
+            if (!histBucket) histBucket = { count: 0, lines: [], tokens: 0 };
+            histBucket.count++;
+            const rTag = role === 'assistant' ? 'AI' : '用户';
+            histBucket.lines.push(`[${histBucket.count} · ${rTag}] ${txt}`);
+            histBucket.tokens += estTokens(txt) + 4 + imgCount * 256;
+        };
+
+        const pushTimelineBlock = (role, blkText) => {
+            flushHistoryBucket();
+            const lineCnt = countBridgeBlockLines(blkText);
+            const baseTag = blkText.includes('线下') ? '跨室·线下剧情'
+                : (blkText.includes('群聊') ? '跨室·群聊' : '跨室·线上单聊');
+            const label = lineCnt > 0 ? `${baseTag}（${lineCnt}条）` : baseTag;
+            sections.push({
+                name: label,
+                shortName: label,
+                role: role,
+                content: blkText,
+                tokens: estTokens(blkText) + 4
+            });
+        };
+
         msgs.forEach((m, idx) => {
             if (!m) return;
             const { text, imgCount } = extractMessagePlainAndImgInfo(m.content);
             if (!text && imgCount === 0) return;
+            rawCharCount += String(text || '').replace(/\s+/g, '').length;
 
             if (idx === 0 && m.role === 'system') {
                 const sysParts = splitSystemPromptToOrderedSections(text, scene);
@@ -773,26 +789,11 @@
                 return;
             }
 
-            // 识别对话流中穿插的世界书 @D、时间轴互通、剧情深度预设、尾注规制
             if (text.startsWith('[世界书 ·') || text.startsWith('[法则补充]')) {
                 flushHistoryBucket();
                 sections.push({
                     name: '世界书（@D 深度）',
                     shortName: '世界书(@D)',
-                    role: m.role,
-                    content: text,
-                    tokens: estTokens(text) + 4
-                });
-                return;
-            }
-
-            if (text.startsWith('[时间轴衔接') || text.startsWith('[时间轴插叙')) {
-                flushHistoryBucket();
-                const tag = text.includes('线下') ? '跨室互通（线下剧情）'
-                    : (text.includes('群聊') ? '跨室互通（群聊）' : '跨室互通（线上单聊）');
-                sections.push({
-                    name: tag,
-                    shortName: tag,
                     role: m.role,
                     content: text,
                     tokens: estTokens(text) + 4
@@ -812,7 +813,6 @@
                 return;
             }
 
-            // 拆离末尾附带的「系统发信硬性规制」尾注
             let mainText = text;
             let tailDirective = '';
             const tailIdx = mainText.indexOf('[系统发信硬性规制');
@@ -822,22 +822,44 @@
             }
 
             if (mainText || imgCount > 0) {
-                const isLastUser = idx === msgs.length - 1 && m.role === 'user' && /^\[(?:开篇指令|续写指令|系统指令)/.test(mainText);
-                if (isLastUser) {
-                    flushHistoryBucket();
-                    sections.push({
-                        name: '触发指令',
-                        shortName: '触发指令',
-                        role: 'user',
-                        content: mainText,
-                        tokens: estTokens(mainText) + 4
+                // 仅在 user 消息中切分被合并的时间轴块，绝不误拆 AI 剧情正文
+                if (m.role === 'user' && TIMELINE_BLOCK_RE.test(mainText)) {
+                    TIMELINE_BLOCK_RE.lastIndex = 0;
+                    const segs = mainText.split(TIMELINE_BLOCK_RE);
+                    let imgAssigned = false;
+                    segs.forEach(seg => {
+                        const t = seg.trim();
+                        if (!t) return;
+                        if (t.startsWith('[时间轴衔接') || t.startsWith('[时间轴插叙')) {
+                            pushTimelineBlock(m.role, t);
+                        } else if (idx === msgs.length - 1 && /^\[(?:开篇指令|续写指令|系统指令)/.test(t)) {
+                            flushHistoryBucket();
+                            sections.push({
+                                name: '触发指令',
+                                shortName: '触发指令',
+                                role: 'user',
+                                content: t,
+                                tokens: estTokens(t) + 4
+                            });
+                        } else {
+                            pushHistoryChunk(m.role, t, !imgAssigned ? imgCount : 0);
+                            imgAssigned = true;
+                        }
                     });
                 } else {
-                    if (!histBucket) histBucket = { count: 0, lines: [], tokens: 0 };
-                    histBucket.count++;
-                    const rTag = m.role === 'assistant' ? 'AI' : '用户';
-                    histBucket.lines.push(`[${histBucket.count} · ${rTag}] ${mainText}`);
-                    histBucket.tokens += estTokens(mainText) + 4 + imgCount * 256;
+                    const isLastUser = idx === msgs.length - 1 && m.role === 'user' && /^\[(?:开篇指令|续写指令|系统指令)/.test(mainText);
+                    if (isLastUser) {
+                        flushHistoryBucket();
+                        sections.push({
+                            name: '触发指令',
+                            shortName: '触发指令',
+                            role: 'user',
+                            content: mainText,
+                            tokens: estTokens(mainText) + 4
+                        });
+                    } else {
+                        pushHistoryChunk(m.role, mainText, imgCount);
+                    }
                 }
             }
 
@@ -854,7 +876,7 @@
         });
 
         flushHistoryBucket();
-        return { scene, sections };
+        return { scene, sections, rawMsgCount: msgs.length, rawCharCount };
     }
 
     // ================= 5. 接入 DossierFetchPipeline 实时捕获完整请求与回复 =================
@@ -900,7 +922,7 @@
             if (!ev || !ev.reqId) return;
 
             if (ev.phase === 'start') {
-                const { scene, sections } = buildOrderedSectionsFromPayload(ev.payload);
+                const { scene, sections, rawMsgCount, rawCharCount } = buildOrderedSectionsFromPayload(ev.payload);
                 const estPromptTokens = sections.reduce((sum, s) => sum + (s.tokens || 0), 0);
                 const record = {
                     id: ev.reqId,
@@ -910,6 +932,8 @@
                     startedAt: ev.startedAt || Date.now(),
                     elapsedMs: 0,
                     status: 'pending',
+                    rawMsgCount,
+                    rawCharCount,
                     estPromptTokens,
                     estReplyTokens: 0,
                     apiUsage: null,
@@ -917,7 +941,7 @@
                     replyText: ''
                 };
                 devLogs.unshift(record);
-                if (devLogs.length > MAX_LOG_ENTRIES) devLogs.length = MAX_LOG_ENTRIES;
+                pruneExcessDevLogs();
                 selectedLogId = record.id;
 
                 if (document.getElementById('dossier-dev-panel-overlay')?.classList.contains('active')) {
@@ -988,6 +1012,7 @@
         const fullTxt = [
             `场景：${rec.scene} | 模型：${rec.model} | 时刻：${fmtClock(rec.startedAt)}`,
             `读取顺序：${orderChain}`,
+            `原始报文：${rec.rawMsgCount || 0} 条 · 共 ${(rec.rawCharCount || 0).toLocaleString()} 字`,
             `输入估算：${rec.estPromptTokens} Tokens | 回复估算：${rec.estReplyTokens} Tokens` +
                 (rec.apiUsage?.total_tokens ? ` | 接口实报总计：${rec.apiUsage.total_tokens} Tokens` : ''),
             '========================================',
@@ -1003,22 +1028,36 @@
         }
     };
 
+    function buildDevConfigCardHtml() {
+        return `
+            <div class="dev-config-card">
+                <div class="dev-config-row">
+                    <span style="font-family:var(--font-sans); font-size:8.5px; font-weight:600;">圆形悬浮按钮图片</span>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="dev-mini-btn" onclick="pickDevFabCustomImage()">自定义图片</button>
+                        ${fabImgUrl ? `<button type="button" class="dev-mini-btn danger" onclick="clearDevFabCustomImage()">恢复默认</button>` : ''}
+                    </div>
+                </div>
+                <div class="dev-config-row">
+                    <span style="font-family:var(--font-sans); font-size:8.5px; font-weight:600;">日志保留条数 <span style="font-family:var(--font-typewriter); font-size:7.5px; font-weight:400; opacity:0.65;">（当前 ${devLogs.length}/${maxLogEntries} · 超限自动删旧）</span></span>
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <input type="number" class="dev-limit-input" id="dev-log-limit-input" min="1" max="100" value="${maxLogEntries}" onchange="updateDevLogRetentionLimit(this.value)">
+                        <span style="font-family:var(--font-typewriter); font-size:7.5px; opacity:0.65;">条</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
     function renderDevLogPanel() {
         const strip = document.getElementById('dev-log-history-strip');
         const body = document.getElementById('dev-log-panel-body');
         if (!strip || !body) return;
 
-        // 顶部历史请求切换条
         if (devLogs.length === 0) {
             strip.innerHTML = `<span style="font-family:var(--font-typewriter); font-size:7.5px; opacity:0.6;">等待捕获 AI 请求...</span>`;
             body.innerHTML = `
-                <div class="dev-fab-custom-bar">
-                    <span style="font-family:var(--font-sans); font-size:8.5px; font-weight:600;">圆形悬浮按钮图片</span>
-                    <div style="display:flex; gap:6px;">
-                        <button type="button" class="dev-mini-btn" onclick="pickDevFabCustomImage()">上传图片</button>
-                        ${fabImgUrl ? `<button type="button" class="dev-mini-btn danger" onclick="clearDevFabCustomImage()">恢复默认</button>` : ''}
-                    </div>
-                </div>
+                ${buildDevConfigCardHtml()}
                 <div style="text-align:center; padding:38px 12px; font-family:var(--font-typewriter); font-size:8.5px; opacity:0.62; line-height:1.9;">
                     暂无上下文日志<br>发一条消息触发 AI 回复后，即可在此查看完整读取顺序与每段 Token 消耗。
                 </div>`;
@@ -1077,19 +1116,13 @@
                         <span class="dev-sec-tok">${(s.tokens || 0).toLocaleString()} tok · ${pct}%</span>
                     </div>
                     <div class="dev-bar-track"><div class="dev-bar-fill" style="width:${pct}%;"></div></div>
-                    <div class="dev-sec-content" onclick="event.stopPropagation()">${escDevHtml(s.content || '')}\n\n── 共 ${charCount} 字 · 约 ${(s.tokens || 0).toLocaleString()} Tokens ──</div>
+                    <div class="dev-sec-content" onclick="event.stopPropagation()">${escDevHtml(s.content || '')}\n\n── 共 ${charCount} 字 · 估算 ${(s.tokens || 0).toLocaleString()} Tokens ──</div>
                 </div>
             `;
         }).join('');
 
         body.innerHTML = `
-            <div class="dev-fab-custom-bar">
-                <span style="font-family:var(--font-sans); font-size:8.5px; font-weight:600;">悬浮按钮图片（圆形）</span>
-                <div style="display:flex; gap:6px;">
-                    <button type="button" class="dev-mini-btn" onclick="pickDevFabCustomImage()">自定义图片</button>
-                    ${fabImgUrl ? `<button type="button" class="dev-mini-btn danger" onclick="clearDevFabCustomImage()">恢复默认</button>` : ''}
-                </div>
-            </div>
+            ${buildDevConfigCardHtml()}
 
             <div class="dev-metrics-grid">
                 <div class="dev-metric-card">
@@ -1100,23 +1133,24 @@
                 <div class="dev-metric-card">
                     <span class="dev-metric-label">本次总计 Token</span>
                     <span class="dev-metric-val">${totalDisplay}</span>
-                    <span class="dev-metric-sub">输入 ${promptDisplay}</span>
+                    <span class="dev-metric-sub">本地估算 ≈ ${totalEst.toLocaleString()}</span>
                 </div>
                 <div class="dev-metric-card">
                     <span class="dev-metric-label">读取上下文 Token</span>
                     <span class="dev-metric-val">${promptDisplay}</span>
-                    <span class="dev-metric-sub">共 ${rec.sections.length} 个输入区块</span>
+                    <span class="dev-metric-sub">原始 ${rec.rawMsgCount || 0} 条 · 共 ${(rec.rawCharCount || 0).toLocaleString()} 字</span>
                 </div>
                 <div class="dev-metric-card">
                     <span class="dev-metric-label">本次回复 Token</span>
                     <span class="dev-metric-val">${replyDisplay}</span>
-                    <span class="dev-metric-sub">${rec.status === 'done' ? '已记录回复' : (rec.status === 'error' ? '请求异常' : '生成中...')}</span>
+                    <span class="dev-metric-sub">${rec.status === 'done' ? `本地估算 ≈ ${rec.estReplyTokens.toLocaleString()}` : (rec.status === 'error' ? '请求异常' : '生成中...')}</span>
                 </div>
             </div>
 
             <div class="dev-order-box">
                 <span class="dev-metric-label">CONTEXT ORDER // 本次 AI 真实读取顺序</span>
                 <div class="dev-order-flow">${orderFlowHtml}</div>
+                <span class="dev-metric-sub">注：接口协议会自动合并相邻同身份消息（如连续续写或连发），故段数可能略少于原始楼层数，全部文字均 100% 保留。</span>
             </div>
 
             <div style="display:flex; flex-direction:column; gap:7px;">
@@ -1139,7 +1173,7 @@
         let memTok = 0;
         let presetTok = 0;
         let bridgeTok = 0;
-        let ruleTok = 320; // 系统固定格式与交互指令基础开销
+        let ruleTok = 240;
 
         try {
             if (mode === 'group') {
@@ -1179,7 +1213,7 @@
                         sList.forEach(m => { bridgeTok += estTokens(m.text || ''); });
                     });
                 }
-                ruleTok = 460;
+                ruleTok = 320;
             } else if (mode === 'story') {
                 const cid = currentChatCharId;
                 const target = (characterList || []).find(c => c.id === cid);
@@ -1236,11 +1270,10 @@
                 }
                 if (syncOnline && Array.isArray(chatHistories[cid])) {
                     const sList = sliceByUnlimitedCount(chatHistories[cid].filter(m => m && m.type !== 'typing'), syncOnlineCnt, 10);
-                    sList.forEach(m => { bridgeTok += estTokens(m.text || ''); });
+                    sList.forEach(m => { bridgeTok += estTokens(m.text || '') + 4; });
                 }
-                ruleTok = 220;
+                ruleTok = 160;
             } else {
-                // 线上单聊
                 const cid = currentChatCharId;
                 const target = (characterList || []).find(c => c.id === cid);
                 const cfg = target?.chatConfig || {};
@@ -1299,7 +1332,6 @@
         }
     }
 
-    // 挂钩单聊、群聊、线下剧情三种「拾萃总结」入口，自动刷新双项全量 Token
     ['openSummarySubpage', 'openGroupSummarySubpage', 'openStorySummaryModal'].forEach(fnName => {
         if (typeof window[fnName] === 'function' && !window[fnName].__withFullTurnTokens) {
             const orig = window[fnName];
@@ -1312,7 +1344,6 @@
         }
     });
 
-    // 挂钩见素打开，同步开关状态
     if (typeof window.openAestheticsSubpage === 'function' && !window.openAestheticsSubpage.__withDevFabSync) {
         const origAes = window.openAestheticsSubpage;
         window.openAestheticsSubpage = function(...args) {
@@ -1331,13 +1362,19 @@
     if (typeof DossierDB !== 'undefined' && DossierDB.init) {
         DossierDB.init().then(async () => {
             try {
-                const [savedImg, savedEn] = await Promise.all([
+                const [savedImg, savedEn, savedLim] = await Promise.all([
                     DossierDB.get(FAB_IMG_DB_KEY),
-                    DossierDB.get(FAB_ENABLED_KEY)
+                    DossierDB.get(FAB_ENABLED_KEY),
+                    DossierDB.get(LOG_LIMIT_KEY)
                 ]);
                 if (typeof savedImg === 'string' && savedImg) fabImgUrl = savedImg;
                 if ((savedEn === '0' || savedEn === '1') && localStorage.getItem(FAB_ENABLED_KEY) === null) {
                     fabEnabled = savedEn !== '0';
+                }
+                const limNum = parseInt(savedLim, 10);
+                if (Number.isFinite(limNum) && limNum >= 1 && limNum <= 100 && localStorage.getItem(LOG_LIMIT_KEY) === null) {
+                    maxLogEntries = limNum;
+                    pruneExcessDevLogs();
                 }
                 syncDevFabUI();
             } catch (e) {}
