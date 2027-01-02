@@ -1944,7 +1944,6 @@
             display: flex;
             align-items: flex-end;
             gap: 10px;
-            animation: chatBubbleIn 0.2s ease-out;
         }
         .chat-bubble-row.self {
             justify-content: flex-end;
@@ -2747,11 +2746,7 @@
             0%, 80%, 100% { opacity: 0.25; }
             40% { opacity: 0.85; }
         }
-        /* 消除正在输入气泡、磨砂蒙层边缘与滚动条引发的移动端白光细线 */
-        .chat-bubble-row:has(.typing-indicator) .chat-bubble-body {
-            backdrop-filter: none !important;
-            -webkit-backdrop-filter: none !important;
-        }
+        /* 消除滚动气泡、磨砂蒙层边缘与滚动条引发的移动端屏线 */
         #chat-chamber-frost,
         #story-chamber-frost {
             inset: -4px !important;
@@ -2763,7 +2758,6 @@
             overflow-x: hidden;
             overscroll-behavior: none;
             overscroll-behavior-y: none;
-            isolation: isolate;
         }
         .chat-stream-viewport::-webkit-scrollbar,
         .story-stream-viewport::-webkit-scrollbar {
@@ -2771,12 +2765,6 @@
             width: 0;
             height: 0;
             background: transparent;
-        }
-        #view-chat-chamber .chat-bubble-body,
-        #view-group-chamber .chat-bubble-body,
-        #view-story-chamber .story-card {
-            backface-visibility: hidden;
-            -webkit-backface-visibility: hidden;
         }
         body:has(#view-chat-chamber.active, #view-group-chamber.active, #view-story-chamber.active) .master-board {
             animation-play-state: paused !important;
@@ -28553,9 +28541,9 @@ ${isTimeAware ? `【当前现实时间】: ${formatRealWorldTime(Date.now())}` :
         function buildBubbleThemeCss(rawCfg, scopeSelector) {
             const cfg = normalizeBubbleConfig(rawCfg);
             const op = cfg.opacity;
-            const blurCss = op > 0.02 ? 'blur(14px)' : 'none';
+            const blurCss = 'none';
             const borderStyle = cfg.style === 'dashed' ? 'dashed' : 'solid';
-            const borderWidth = cfg.style === 'normal' ? '1px' : '1.25px';
+            const borderWidth = '1px';
             const targetBorderCol = cfg.style === 'normal' ? hexToRgbaColor(cfg.targetBorder, 0.45) : cfg.targetBorder;
             const selfBorderCol = cfg.style === 'normal' ? hexToRgbaColor(cfg.selfBorder, 0.45) : cfg.selfBorder;
 
@@ -32121,40 +32109,76 @@ ${blockedNote}${bridgeRuleBlock}
 
             const visibleList = list.length > chatVisibleCount ? list.slice(-chatVisibleCount) : list;
             const hiddenCount = list.length - visibleList.length;
-
             const newestMsg = visibleList.length > 0 ? visibleList[visibleList.length - 1] : null;
-            const canAnimNewest =
-                !options.preserveScroll &&
-                !options.anchorBottom &&
-                lastSingleRenderCharId === currentChatCharId &&
-                newestMsg &&
-                newestMsg.id !== lastSingleTailMsgId;
 
-            stream.innerHTML = '';
-
-            if (hiddenCount > 0) {
-                const nextBatch = Math.min(CHAT_PAGE_SIZE, hiddenCount);
-                const loadMoreWrap = document.createElement('div');
-                loadMoreWrap.className = 'chat-load-more-wrap';
-                loadMoreWrap.innerHTML = `
-                    <button type="button" class="chat-load-more-btn" onclick="loadEarlierChatMessages()">
-                        ↑ 加载更早消息 · 本轮 ${nextBatch} 条（余 ${hiddenCount} 条）
-                    </button>
-                `;
-                stream.appendChild(loadMoreWrap);
+            // 切换角色时清空旧视图，同角色发消息时原地增量复用，杜绝整屏重绘闪烁
+            if (lastSingleRenderCharId !== currentChatCharId) {
+                stream.innerHTML = '';
             }
 
-            visibleList.forEach((msg, idx) => {
+            const existingRows = new Map();
+            stream.querySelectorAll(':scope > .chat-bubble-row[id]').forEach(el => {
+                existingRows.set(el.id, el);
+            });
+
+            const wantedIds = new Set(visibleList.map(m => `chat-row-${m.id}`));
+            existingRows.forEach((el, id) => {
+                if (!wantedIds.has(id)) {
+                    el.remove();
+                    existingRows.delete(id);
+                }
+            });
+
+            const desiredNodes = [];
+            let loadMoreWrap = stream.querySelector(':scope > .chat-load-more-wrap');
+            if (hiddenCount > 0) {
+                const nextBatch = Math.min(CHAT_PAGE_SIZE, hiddenCount);
+                const btnLabel = `↑ 加载更早消息 · 本轮 ${nextBatch} 条（余 ${hiddenCount} 条）`;
+                if (!loadMoreWrap) {
+                    loadMoreWrap = document.createElement('div');
+                    loadMoreWrap.className = 'chat-load-more-wrap';
+                    loadMoreWrap.innerHTML = `<button type="button" class="chat-load-more-btn" onclick="loadEarlierChatMessages()">${btnLabel}</button>`;
+                } else {
+                    const btn = loadMoreWrap.querySelector('.chat-load-more-btn');
+                    if (btn && btn.textContent !== btnLabel) btn.textContent = btnLabel;
+                }
+                desiredNodes.push(loadMoreWrap);
+            } else if (loadMoreWrap) {
+                loadMoreWrap.remove();
+            }
+
+            const targetAvSig = target?.avatar ? `${target.avatar.length}:${target.avatar.slice(0, 24)}` : '';
+            const userAvSig = activePersona?.avatar ? `${activePersona.avatar.length}:${activePersona.avatar.slice(0, 24)}` : '';
+
+            visibleList.forEach((msg) => {
                 const isSelf = msg.role === 'self';
+                const isChecked = selectedMsgIds.has(msg.id);
+                const rowId = `chat-row-${msg.id}`;
+                const msgSig = [
+                    msg.role, msg.type || 'text', msg.text || '', msg.quote || '',
+                    msg.showAsr ? 1 : 0, msg.status || '', msg.blockedMark ? 1 : 0,
+                    msg.amount || '', msg.note || '', msg.locationName || '', msg.distance || '',
+                    msg.desc || '', msg.summaryLabel || '', msg.callHint || '',
+                    msg.imageUrl ? msg.imageUrl.length : 0,
+                    msg.url ? msg.url.length : 0,
+                    isBatchSelectMode ? 1 : 0,
+                    isChecked ? 1 : 0,
+                    isSelf ? userAvSig : targetAvSig
+                ].join('|');
+
+                const existing = existingRows.get(rowId);
+                if (existing && existing.dataset.renderSig === msgSig && !existing.classList.contains('is-editing')) {
+                    desiredNodes.push(existing);
+                    return;
+                }
+                if (existing) existing.remove();
+
                 const safeId = escapeChatHtml(msg.id);
                 const row = document.createElement('div');
                 row.className = `chat-bubble-row ${isSelf ? 'self' : 'target'} ${isBatchSelectMode ? 'selectable' : ''}`;
-                row.id = `chat-row-${msg.id}`;
-                if (!(canAnimNewest && idx === visibleList.length - 1)) {
-                    row.style.animation = 'none';
-                }
+                row.id = rowId;
+                row.dataset.renderSig = msgSig;
 
-                const isChecked = selectedMsgIds.has(msg.id);
                 const checkboxHtml = `<div class="msg-select-checkbox ${isChecked ? 'checked' : ''}" onclick="toggleSelectMessage('${safeId}', event)"></div>`;
 
                 let bodyContent = '';
@@ -32264,7 +32288,7 @@ ${blockedNote}${bridgeRuleBlock}
                 if (!isSelf) {
                     const hasAvatar = target && target.avatar && target.avatar.trim() !== '';
                     const avatarHtml = hasAvatar
-                        ? `<img src="${target.avatar}" alt="${escapeChatHtml(target.name)}">`
+                        ? `<img src="${target.avatar}" decoding="sync" alt="${escapeChatHtml(target.name)}">`
                         : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`;
                     const blockedBangHtml = msg.blockedMark
                         ? `<span class="chat-blocked-bang" onclick="event.stopPropagation(); alert('对方已被您拉黑，此消息在拉黑期间发出。');" title="对方已被您拉黑">!</span>`
@@ -32278,7 +32302,7 @@ ${blockedNote}${bridgeRuleBlock}
                 } else {
                     const hasUserAvatar = activePersona && activePersona.avatar && activePersona.avatar.trim() !== '';
                     const userAvatarHtml = hasUserAvatar
-                        ? `<img src="${activePersona.avatar}" alt="${escapeChatHtml(activePersona.name)}">`
+                        ? `<img src="${activePersona.avatar}" decoding="sync" alt="${escapeChatHtml(activePersona.name)}">`
                         : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>`;
                     row.innerHTML = `
                         ${checkboxHtml}
@@ -32288,8 +32312,18 @@ ${blockedNote}${bridgeRuleBlock}
                 }
 
                 attachLongPressEvents(row, msg.id);
-                stream.appendChild(row);
+                desiredNodes.push(row);
             });
+
+            desiredNodes.forEach((node, idx) => {
+                const cur = stream.children[idx];
+                if (cur !== node) {
+                    stream.insertBefore(node, cur || null);
+                }
+            });
+            while (stream.children.length > desiredNodes.length) {
+                stream.lastElementChild.remove();
+            }
 
             lastSingleRenderCharId = currentChatCharId;
             lastSingleTailMsgId = newestMsg ? newestMsg.id : null;
