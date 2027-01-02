@@ -1,6 +1,6 @@
 /* =========================================================================
-   DOSSIER MODULE // 音乐厅（现代主页 + 赛博全息小提琴播放页 + 封面动态取色）
-   结构：音乐主页（推荐 / 歌单 / 本地 / 搜索） -> 点击单曲展开赛博全息播放页
+   DOSSIER MODULE // 音乐厅（现代主页 + 黑胶唱片与音乐海洋 + 封面动态取色）
+   结构：音乐主页（推荐 / 歌单 / 本地 / 搜索） -> 点击单曲展开唱片海洋播放页
    ========================================================================= */
 (function installAcousticsExternalModule() {
     if (window.__dossierAcousticsMounted) return;
@@ -24,15 +24,15 @@
         /* ================= 音乐模块根容器 ================= */
         #view-acoustics {
             --ac-accent: #2f6bff;
-            --ac-accent-bright: #78a8ff;
+            --ac-accent-bright: #8ab8ff;
             --ac-accent-deep: #00237a;
             --ac-accent-rgb: 47, 107, 255;
-            --ac-bright-rgb: 120, 168, 255;
+            --ac-bright-rgb: 138, 184, 255;
             --ac-accent-fg: #ffffff;
 
             /* 音乐主页浅色极简默认变量（自动响应主站暗夜模式） */
-            --ac-home-bg: #f3f5f9;
-            --ac-home-surface: rgba(255, 255, 255, 0.86);
+            --ac-home-bg: #f4f6f9;
+            --ac-home-surface: rgba(255, 255, 255, 0.88);
             --ac-home-surface-hover: #ffffff;
             --ac-home-line: rgba(18, 22, 30, 0.09);
             --ac-home-line-strong: rgba(18, 22, 30, 0.20);
@@ -74,6 +74,7 @@
             box-sizing: border-box;
             position: relative;
             z-index: 2;
+            overflow-x: hidden;
         }
 
         .ac-home-topbar {
@@ -114,7 +115,7 @@
             font-family: var(--font-sans);
             font-size: 11px;
             font-weight: 700;
-            letter-spacing: 1.6px;
+            letter-spacing: 1.4px;
             color: var(--ac-home-ink);
         }
         .ac-home-account-btn {
@@ -150,7 +151,6 @@
         .ac-home-account-av svg { width: 11px; height: 11px; stroke: var(--ac-home-muted); fill: none; }
         .ac-home-account-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-        /* 搜索框 + 导航胶囊 */
         .ac-home-tools {
             padding: 10px 14px 8px 14px;
             display: flex;
@@ -158,17 +158,8 @@
             gap: 9px;
             flex-shrink: 0;
         }
-        .ac-search-row {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-        }
-        .ac-search-wrap {
-            flex: 1;
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
+        .ac-search-row { display: flex; align-items: center; gap: 7px; }
+        .ac-search-wrap { flex: 1; position: relative; display: flex; align-items: center; }
         .ac-search-wrap svg {
             position: absolute;
             left: 11px;
@@ -249,11 +240,12 @@
             color: var(--ac-home-bg);
         }
 
-        /* 主页滚动视口 */
         .ac-home-scroll {
             flex: 1;
             min-height: 0;
+            width: 100%;
             overflow-y: auto;
+            overflow-x: hidden;
             scrollbar-width: none;
             padding: 6px 14px 86px 14px;
             display: flex;
@@ -262,6 +254,13 @@
             box-sizing: border-box;
         }
         .ac-home-scroll::-webkit-scrollbar { display: none; }
+        .ac-home-scroll > section,
+        .ac-home-scroll > div {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+        }
 
         .ac-section-head {
             display: flex;
@@ -293,7 +292,6 @@
             border-color: var(--ac-home-line-strong);
         }
 
-        /* 推荐歌单横向滚动画廊 */
         .ac-h-scroll {
             display: flex;
             gap: 10px;
@@ -351,11 +349,12 @@
             overflow: hidden;
         }
 
-        /* 我的歌单 2 列网格 */
         .ac-pl-grid {
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
+            width: 100%;
+            box-sizing: border-box;
         }
         .ac-pl-grid-card {
             background: var(--ac-home-surface);
@@ -366,6 +365,9 @@
             flex-direction: column;
             gap: 7px;
             cursor: pointer;
+            min-width: 0;
+            overflow: hidden;
+            box-sizing: border-box;
             transition: border-color 0.2s ease, transform 0.2s ease;
         }
         .ac-pl-grid-card:hover {
@@ -395,7 +397,6 @@
             color: var(--ac-home-muted);
         }
 
-        /* 歌单详情头部卡 */
         .ac-detail-hero {
             display: flex;
             gap: 12px;
@@ -413,13 +414,7 @@
             background: var(--ac-home-line);
             flex-shrink: 0;
         }
-        .ac-detail-meta {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-        }
+        .ac-detail-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
         .ac-detail-name {
             font-family: var(--font-sans);
             font-size: 12px;
@@ -427,18 +422,9 @@
             color: var(--ac-home-ink);
             line-height: 1.35;
         }
-        .ac-detail-sub {
-            font-family: var(--font-typewriter);
-            font-size: 7.5px;
-            color: var(--ac-home-muted);
-        }
+        .ac-detail-sub { font-family: var(--font-typewriter); font-size: 7.5px; color: var(--ac-home-muted); }
 
-        /* 极简线条歌曲列表行 */
-        .ac-track-list {
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-        }
+        .ac-track-list { display: flex; flex-direction: column; gap: 7px; }
         .ac-home-track-row {
             display: flex;
             align-items: center;
@@ -471,13 +457,7 @@
         }
         .ac-track-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .ac-track-thumb svg { width: 16px; height: 16px; stroke: var(--ac-home-muted); fill: none; }
-        .ac-track-info {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
+        .ac-track-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
         .ac-track-name {
             font-family: var(--font-sans);
             font-size: 10.5px;
@@ -509,6 +489,29 @@
             color: var(--ac-accent);
             border-color: var(--ac-accent);
         }
+        .ac-h-scroll { max-width: 100%; box-sizing: border-box; }
+        .ac-home-track-row,
+        .ac-detail-hero {
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+        }
+        .ac-track-del-btn {
+            font-family: var(--font-sans);
+            font-size: 7.5px;
+            color: var(--ac-home-muted);
+            background: transparent;
+            border: 1px solid var(--ac-home-line);
+            border-radius: 10px;
+            padding: 2px 7px;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: color 0.18s ease, border-color 0.18s ease;
+        }
+        .ac-track-del-btn:hover {
+            color: #d9414d;
+            border-color: rgba(217, 65, 77, 0.45);
+        }
 
         .ac-empty-box {
             padding: 36px 14px;
@@ -525,7 +528,7 @@
             gap: 10px;
         }
 
-        /* 主页底部：正在播放悬浮胶囊条 */
+        /* 主页底部正在播放胶囊条 */
         .ac-home-nowbar {
             display: none;
             position: absolute;
@@ -538,14 +541,14 @@
             background: rgba(12, 14, 20, 0.90);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(var(--ac-bright-rgb), 0.36);
+            border: 1px solid rgba(var(--ac-bright-rgb), 0.34);
             color: #ffffff;
             align-items: center;
             gap: 10px;
             z-index: 12;
             cursor: pointer;
             box-sizing: border-box;
-            transition: border-color 0.45s ease;
+            transition: border-color 0.5s ease;
         }
         .ac-home-nowbar.visible { display: flex; }
         .ac-nowbar-cover {
@@ -553,7 +556,7 @@
             height: 38px;
             border-radius: 50%;
             overflow: hidden;
-            background: rgba(var(--ac-accent-rgb), 0.28);
+            background: rgba(var(--ac-accent-rgb), 0.25);
             border: 1px solid rgba(var(--ac-bright-rgb), 0.55);
             flex-shrink: 0;
             display: flex;
@@ -600,11 +603,11 @@
         }
         .ac-nowbar-btn.primary {
             background: var(--ac-accent);
-            border-color: rgba(var(--ac-bright-rgb), 0.7);
+            border-color: rgba(var(--ac-bright-rgb), 0.72);
         }
         .ac-nowbar-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; }
 
-        /* ================= 第二层：全屏赛博全息小提琴播放界面 ================= */
+        /* ================= 第二层：圆形黑胶唱片 × 音乐海洋播放页 ================= */
         .ac-player-overlay {
             position: fixed;
             inset: 0;
@@ -616,12 +619,12 @@
             align-items: center;
             justify-content: space-between;
             background:
-                radial-gradient(circle at 50% 41%, rgba(var(--ac-accent-rgb), 0.24) 0%, rgba(var(--ac-accent-rgb), 0.06) 40%, transparent 68%),
-                #05060a;
+                radial-gradient(ellipse 92% 52% at 50% 66%, rgba(var(--ac-accent-rgb), 0.22) 0%, rgba(var(--ac-accent-rgb), 0.05) 54%, transparent 80%),
+                #07090e;
             transform: translateY(104%);
             opacity: 0;
             pointer-events: none;
-            transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease, background 0.65s ease;
+            transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease, background 0.7s ease;
             overflow: hidden;
         }
         .ac-player-overlay.open {
@@ -630,31 +633,20 @@
             pointer-events: auto;
         }
 
-        /* 极细赛博精密网格背景 + 封面暗雾氛围 */
-        .ac-cyber-grid-bg {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            z-index: 0;
-            background-image:
-                linear-gradient(rgba(var(--ac-bright-rgb), 0.045) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(var(--ac-bright-rgb), 0.045) 1px, transparent 1px);
-            background-size: 36px 36px;
-            -webkit-mask-image: radial-gradient(circle at 50% 42%, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.18) 58%, transparent 82%);
-            mask-image: radial-gradient(circle at 50% 42%, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.18) 58%, transparent 82%);
-        }
+        /* 极柔和的封面氛围底光 */
         .ac-cover-blur-ambient {
             position: absolute;
-            inset: -24px;
+            inset: -32px;
             background-size: cover;
             background-position: center;
-            filter: blur(52px) saturate(135%);
-            opacity: 0.16;
+            filter: blur(58px) saturate(125%);
+            opacity: 0.14;
             pointer-events: none;
             z-index: 0;
-            transition: opacity 0.6s ease;
+            transition: opacity 0.65s ease;
         }
 
+        /* 音乐海洋 Canvas（位于唱片下方与四周，托举环绕唱片） */
         #acoustics-notes-canvas {
             position: absolute;
             inset: 0;
@@ -673,7 +665,7 @@
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(22px + env(safe-area-inset-bottom, 0px)) 16px;
+            padding: calc(16px + env(safe-area-inset-top, 0px)) 18px calc(22px + env(safe-area-inset-bottom, 0px)) 18px;
             box-sizing: border-box;
         }
 
@@ -689,22 +681,22 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            height: 30px;
-            padding: 0 11px;
-            border-radius: 6px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(var(--ac-bright-rgb), 0.28);
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.16);
             color: #f4f6fa;
-            font-family: var(--font-typewriter);
-            font-size: 8px;
+            font-family: var(--font-sans);
+            font-size: 8.5px;
             font-weight: 600;
-            letter-spacing: 0.8px;
+            letter-spacing: 0.6px;
             cursor: pointer;
             transition: border-color 0.25s ease, background 0.25s ease;
         }
         .acoustics-pill-btn:hover {
-            background: rgba(var(--ac-accent-rgb), 0.22);
-            border-color: var(--ac-accent-bright);
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(var(--ac-bright-rgb), 0.55);
         }
         .acoustics-pill-btn svg {
             width: 13px;
@@ -718,22 +710,22 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            height: 30px;
-            padding: 0 11px;
-            border-radius: 6px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.18);
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.16);
             color: rgba(255, 255, 255, 0.72);
             font-family: var(--font-sans);
             font-size: 8px;
             font-weight: 600;
-            letter-spacing: 0.7px;
+            letter-spacing: 0.6px;
             cursor: pointer;
             transition: all 0.3s ease;
         }
         .acoustics-together-pill.is-shared {
-            background: rgba(var(--ac-accent-rgb), 0.34);
-            border-color: rgba(var(--ac-bright-rgb), 0.75);
+            background: rgba(var(--ac-accent-rgb), 0.28);
+            border-color: rgba(var(--ac-bright-rgb), 0.58);
             color: #ffffff;
         }
         .acoustics-together-dot {
@@ -746,150 +738,145 @@
         .acoustics-together-pill.is-shared .acoustics-together-dot {
             opacity: 1;
             background: var(--ac-accent-bright);
-            box-shadow: 0 0 8px var(--ac-accent-bright);
         }
 
-        /* 赛博 HUD 顶部细线遥测标 */
-        .ac-hud-telemetry {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 6px 2px 0 2px;
-            font-family: var(--font-typewriter);
-            font-size: 7px;
-            letter-spacing: 1px;
-            color: rgba(var(--ac-bright-rgb), 0.62);
-            pointer-events: none;
-        }
-
-        /* 赛博小提琴全息主舞台 */
-        .violin-hero-stage {
+        /* 中心黑胶唱片舞台（悬浮于音乐海洋之上） */
+        .ac-vinyl-stage {
             flex: 1;
             min-height: 0;
             width: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: flex-end;
+            justify-content: center;
+            gap: 26px;
             position: relative;
-            padding-bottom: 10px;
-            overflow: visible;
+            z-index: 4;
+            padding-top: 4px;
         }
-        .violin-aura-halo {
-            position: absolute;
-            top: 45%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: min(92vw, 390px);
-            height: min(92vw, 390px);
+
+        .ac-vinyl-float-wrap {
+            position: relative;
+            width: 224px;
+            height: 224px;
             display: flex;
             align-items: center;
             justify-content: center;
-            pointer-events: none;
-            overflow: visible;
-            z-index: 2;
+            animation: vinylOceanFloat 4.8s ease-in-out infinite;
+            animation-play-state: paused;
         }
+        #view-acoustics.is-playing .ac-vinyl-float-wrap { animation-play-state: running; }
+        @keyframes vinylOceanFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-7px); }
+        }
+
+        /* 唱片底部的海面微光倒影 */
+        .ac-vinyl-sea-glow {
+            position: absolute;
+            bottom: -26px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 196px;
+            height: 26px;
+            border-radius: 50%;
+            background: radial-gradient(ellipse at center, rgba(var(--ac-bright-rgb), 0.42) 0%, rgba(var(--ac-accent-rgb), 0.14) 48%, transparent 74%);
+            filter: blur(8px);
+            pointer-events: none;
+            opacity: 0.72;
+            transition: background 0.65s ease;
+        }
+
+        /* 唱片本体：极简细纹黑胶 + 丝光折影 */
+        .ac-vinyl-disc {
+            position: relative;
+            width: 214px;
+            height: 214px;
+            border-radius: 50%;
+            background:
+                conic-gradient(
+                    from 35deg,
+                    rgba(255, 255, 255, 0.00) 0deg,
+                    rgba(var(--ac-bright-rgb), 0.16) 36deg,
+                    rgba(255, 255, 255, 0.02) 78deg,
+                    rgba(255, 255, 255, 0.00) 180deg,
+                    rgba(var(--ac-bright-rgb), 0.13) 216deg,
+                    rgba(255, 255, 255, 0.00) 260deg,
+                    rgba(255, 255, 255, 0.00) 360deg
+                ),
+                repeating-radial-gradient(
+                    circle at center,
+                    rgba(255, 255, 255, 0.055) 0px,
+                    rgba(255, 255, 255, 0.055) 0.7px,
+                    transparent 0.7px,
+                    transparent 4.2px
+                ),
+                radial-gradient(circle at center, #141720 0%, #090b10 72%, #111520 100%);
+            border: 1px solid rgba(var(--ac-bright-rgb), 0.36);
+            box-shadow:
+                0 18px 42px rgba(0, 0, 0, 0.55),
+                0 0 28px rgba(var(--ac-accent-rgb), 0.18),
+                inset 0 0 0 4px rgba(255, 255, 255, 0.03);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: slowOrbitSpin 24s linear infinite;
+            animation-play-state: paused;
+            transition: border-color 0.6s ease, box-shadow 0.6s ease;
+        }
+        #view-acoustics.is-playing .ac-vinyl-disc { animation-play-state: running; }
 
         @keyframes slowOrbitSpin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
-        @keyframes slowOrbitSpinReverse {
-            0% { transform: rotate(360deg); }
-            100% { transform: rotate(0deg); }
-        }
 
-        .ac-hud-ring-outer {
-            transform-origin: 140px 172px;
-            animation: slowOrbitSpin 38s linear infinite;
-            opacity: 0.48;
+        /* 唱片正中央的圆形歌曲封面 */
+        .ac-vinyl-cover-ring {
+            position: relative;
+            width: 118px;
+            height: 118px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 1.5px solid rgba(var(--ac-bright-rgb), 0.62);
+            background: radial-gradient(circle at 35% 30%, rgba(var(--ac-accent-rgb), 0.38), #0d1018 78%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 0 5px rgba(8, 10, 16, 0.72);
+            transition: border-color 0.6s ease;
         }
-        #view-acoustics.is-playing .ac-hud-ring-outer { animation-duration: 20s; opacity: 0.78; }
-
-        .ac-hud-ring-inner {
-            transform-origin: 140px 172px;
-            animation: slowOrbitSpinReverse 26s linear infinite;
-            opacity: 0.36;
-        }
-        #view-acoustics.is-playing .ac-hud-ring-inner { animation-duration: 14s; opacity: 0.68; }
-
-        .violin-svg {
+        .ac-vinyl-cover-ring img {
             width: 100%;
             height: 100%;
-            overflow: visible;
-            shape-rendering: geometricPrecision;
-            filter: drop-shadow(0 0 8px rgba(var(--ac-accent-rgb), 0.45));
-            transition: filter 0.6s ease;
+            object-fit: cover;
+            display: none;
         }
-        .violin-svg path,
-        .violin-svg line,
-        .violin-svg rect,
-        .violin-svg circle,
-        .violin-svg polyline {
-            vector-effect: non-scaling-stroke;
-        }
-
-        /* 琴身激光巡航能量流光 */
-        .violin-cyber-trace {
-            stroke-dasharray: 18 82;
-            stroke-dashoffset: 100;
-            opacity: 0.55;
-            animation: cyberTraceSweep 4.2s linear infinite;
-        }
-        #view-acoustics.is-playing .violin-cyber-trace {
-            opacity: 1;
-            animation-duration: 1.9s;
-        }
-        @keyframes cyberTraceSweep {
-            0% { stroke-dashoffset: 100; }
-            100% { stroke-dashoffset: 0; }
+        .ac-vinyl-cover-ring.has-img img { display: block; }
+        .ac-vinyl-cover-ring.has-img svg { display: none; }
+        .ac-vinyl-cover-ring svg {
+            width: 30px;
+            height: 30px;
+            stroke: var(--ac-accent-bright);
+            stroke-width: 1.3;
+            fill: none;
+            opacity: 0.85;
         }
 
-        /* 琴弓往复拉奏 */
-        .violin-bow-group {
-            transform-box: fill-box;
-            transform-origin: center center;
-            animation: violinBowDraw 4.6s cubic-bezier(0.42, 0.06, 0.58, 0.94) infinite alternate;
-        }
-        #view-acoustics.is-playing .violin-bow-group { animation-duration: 2.5s; }
-        @keyframes violinBowDraw {
-            0% { transform: translate(-48px, 5px) rotate(-4.5deg); }
-            50% { transform: translate(0px, 0px) rotate(-1.5deg); }
-            100% { transform: translate(48px, -5px) rotate(1.5deg); }
-        }
-
-        /* 琴弦高频震颤 */
-        .violin-string-line {
-            animation: stringVibrate 0.3s ease-in-out infinite alternate;
-        }
-        #view-acoustics.is-playing .violin-string-line { animation-duration: 0.12s; }
-        @keyframes stringVibrate {
-            0% { stroke-opacity: 0.45; }
-            100% { stroke-opacity: 1; }
+        /* 唱片轴心小孔 */
+        .ac-vinyl-spindle {
+            position: absolute;
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            background: #080a0f;
+            border: 1.5px solid rgba(255, 255, 255, 0.55);
+            box-shadow: 0 0 0 2px rgba(8, 10, 16, 0.5);
+            z-index: 3;
+            pointer-events: none;
         }
 
-        /* 弓弦共振激光脉冲核心 */
-        .ac-resonance-core {
-            transform-box: fill-box;
-            transform-origin: center center;
-            opacity: 0.38;
-            animation: corePulseIdle 2.6s ease-in-out infinite alternate;
-        }
-        #view-acoustics.is-playing .ac-resonance-core {
-            opacity: 0.95;
-            animation: corePulsePlay 1.15s ease-in-out infinite;
-        }
-        @keyframes corePulseIdle {
-            0% { transform: scale(0.75) rotate(0deg); opacity: 0.25; }
-            100% { transform: scale(1.05) rotate(45deg); opacity: 0.6; }
-        }
-        @keyframes corePulsePlay {
-            0% { transform: scale(0.72) rotate(0deg); opacity: 0.5; }
-            50% { transform: scale(1.32) rotate(90deg); opacity: 1; }
-            100% { transform: scale(0.72) rotate(180deg); opacity: 0.5; }
-        }
-
-        /* 双行歌词 */
+        /* 歌词区（通透干净） */
         .acoustics-lyric-stage {
             width: 100%;
             min-height: 46px;
@@ -897,7 +884,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 4px;
+            gap: 5px;
             padding: 0 10px;
             text-align: center;
             position: relative;
@@ -909,27 +896,26 @@
             font-weight: 600;
             letter-spacing: 0.8px;
             color: #ffffff;
-            text-shadow: 0 0 14px rgba(var(--ac-accent-rgb), 0.55);
+            text-shadow: 0 1px 14px rgba(var(--ac-accent-rgb), 0.45);
             line-height: 1.5;
             min-height: 20px;
-            transition: text-shadow 0.5s ease;
         }
         .acoustics-lyric-next {
             font-family: var(--font-typewriter);
             font-size: 9px;
             letter-spacing: 0.5px;
-            color: rgba(255, 255, 255, 0.52);
+            color: rgba(255, 255, 255, 0.54);
             min-height: 14px;
         }
 
-        /* 底部赛博玻璃控制舱 */
+        /* 底部极简线条玻璃播控栏 */
         .acoustics-deck {
             width: 100%;
-            background: rgba(10, 12, 18, 0.72);
+            background: rgba(10, 13, 20, 0.56);
             backdrop-filter: blur(22px);
             -webkit-backdrop-filter: blur(22px);
-            border: 1px solid rgba(var(--ac-bright-rgb), 0.26);
-            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            border-radius: 18px;
             padding: 14px 16px;
             display: flex;
             flex-direction: column;
@@ -938,28 +924,17 @@
             z-index: 6;
             transition: border-color 0.5s ease;
         }
-        .acoustics-deck::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 18px;
-            right: 18px;
-            height: 1px;
-            background: linear-gradient(90deg, transparent, var(--ac-accent-bright), transparent);
-            opacity: 0.65;
-            pointer-events: none;
-        }
-
         .acoustics-track-head {
             display: flex;
-            justify-content: space-between;
+            flex-direction: column;
             align-items: center;
-            gap: 10px;
+            text-align: center;
+            gap: 3px;
         }
-        .acoustics-track-meta { min-width: 0; flex: 1; }
         .acoustics-track-title {
+            width: 100%;
             font-family: var(--font-sans);
-            font-size: 13px;
+            font-size: 13.5px;
             font-weight: 700;
             letter-spacing: 0.5px;
             color: #ffffff;
@@ -968,37 +943,20 @@
             text-overflow: ellipsis;
         }
         .acoustics-track-artist {
+            width: 100%;
             font-family: var(--font-typewriter);
             font-size: 8.5px;
             color: rgba(255, 255, 255, 0.58);
-            margin-top: 2px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .acoustics-track-cover {
-            width: 42px;
-            height: 42px;
-            border-radius: 8px;
-            border: 1px solid rgba(var(--ac-bright-rgb), 0.45);
-            background: rgba(var(--ac-accent-rgb), 0.22);
-            overflow: hidden;
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: border-color 0.5s ease;
-        }
-        .acoustics-track-cover img { width: 100%; height: 100%; object-fit: cover; display: none; }
-        .acoustics-track-cover.has-img img { display: block; }
-        .acoustics-track-cover.has-img svg { display: none; }
-        .acoustics-track-cover svg { width: 17px; height: 17px; stroke: var(--ac-accent-bright); fill: none; }
 
         .acoustics-progress-row { display: flex; align-items: center; gap: 8px; }
         .acoustics-time-label {
             font-family: var(--font-typewriter);
             font-size: 8px;
-            color: rgba(255, 255, 255, 0.58);
+            color: rgba(255, 255, 255, 0.56);
             min-width: 30px;
         }
         .acoustics-time-label.right { text-align: right; }
@@ -1006,7 +964,7 @@
             flex: 1;
             -webkit-appearance: none;
             height: 2px;
-            background: rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.18);
             border-radius: 2px;
             outline: none;
             cursor: pointer;
@@ -1018,7 +976,6 @@
             border-radius: 50%;
             background: var(--ac-accent-bright);
             border: 1.5px solid #ffffff;
-            box-shadow: 0 0 8px var(--ac-accent);
             cursor: pointer;
         }
 
@@ -1026,7 +983,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 2px 4px 0 4px;
+            padding: 2px 6px 0 6px;
         }
         .acoustics-icon-btn {
             width: 34px;
@@ -1042,8 +999,8 @@
             transition: all 0.2s ease;
         }
         .acoustics-icon-btn:hover {
-            background: rgba(var(--ac-accent-rgb), 0.22);
-            border-color: rgba(var(--ac-bright-rgb), 0.45);
+            background: rgba(255, 255, 255, 0.09);
+            border-color: rgba(var(--ac-bright-rgb), 0.35);
             color: #ffffff;
         }
         .acoustics-icon-btn svg {
@@ -1060,14 +1017,13 @@
             height: 48px;
             border-radius: 50%;
             background: var(--ac-accent);
-            border: 1px solid rgba(var(--ac-bright-rgb), 0.78);
+            border: 1px solid rgba(var(--ac-bright-rgb), 0.65);
             color: var(--ac-accent-fg);
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            box-shadow: 0 0 18px rgba(var(--ac-accent-rgb), 0.45);
-            transition: transform 0.2s ease, background 0.4s ease, box-shadow 0.4s ease;
+            transition: transform 0.2s ease, background 0.5s ease;
         }
         .acoustics-play-btn:hover { transform: scale(1.05); }
         .acoustics-play-btn svg {
@@ -1098,7 +1054,7 @@
             max-width: 440px;
             height: 68dvh;
             background: #080a10;
-            border: 1px solid rgba(var(--ac-bright-rgb, 120, 168, 255), 0.24);
+            border: 1px solid rgba(var(--ac-bright-rgb, 138, 184, 255), 0.22);
             border-bottom: none;
             border-radius: 16px 16px 0 0;
             padding: 14px 16px 20px 16px;
@@ -1132,8 +1088,8 @@
         }
         .acoustics-song-row:hover { background: rgba(255, 255, 255, 0.08); }
         .acoustics-song-row.is-current {
-            background: rgba(var(--ac-accent-rgb, 47, 107, 255), 0.30);
-            border-color: rgba(var(--ac-bright-rgb, 120, 168, 255), 0.65);
+            background: rgba(var(--ac-accent-rgb, 47, 107, 255), 0.28);
+            border-color: rgba(var(--ac-bright-rgb, 138, 184, 255), 0.62);
         }
         .song-title {
             font-family: var(--font-sans);
@@ -1241,25 +1197,29 @@
             flex-shrink: 0;
         }
 
-        /* ================= 悬浮动态赛博小提琴迷你控制台（同步封面取色） ================= */
+        /* ================= 原版精致悬浮动态小提琴迷你控制台（保留原质感 + 随封面换色） ================= */
         #acoustics-mini-pill {
-            --ac-accent: #2f6bff;
-            --ac-accent-bright: #78a8ff;
-            --ac-accent-rgb: 47, 107, 255;
-            --ac-bright-rgb: 120, 168, 255;
+            --ac-accent: #002FA7;
+            --ac-accent-bright: #5a94ff;
+            --ac-accent-rgb: 0, 47, 167;
+            --ac-bright-rgb: 90, 148, 255;
+            --ac-violin-stroke: #4d85ff;
+            --ac-violin-string: #a6c6ff;
+            --ac-spark-fill: #ffffff;
 
             display: none;
             position: fixed;
             top: 66px;
             right: 12px;
             z-index: 1150;
-            width: 54px;
-            height: 54px;
+            width: 52px;
+            height: 52px;
             padding: 0;
             border-radius: 0;
             background: transparent;
             border: none;
             color: #f4f6fa;
+            box-shadow: none !important;
             align-items: center;
             justify-content: center;
             box-sizing: border-box;
@@ -1270,7 +1230,8 @@
             overflow: visible;
             transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1),
                         border-radius 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-                        border-color 0.45s ease;
+                        background 0.24s ease,
+                        border-color 0.24s ease;
         }
         #acoustics-mini-pill.active { display: flex; }
 
@@ -1287,20 +1248,32 @@
             width: 54px;
             height: 54px;
             overflow: visible;
-            filter: drop-shadow(0 0 6px rgba(var(--ac-accent-rgb), 0.55));
-            transition: transform 0.25s ease, filter 0.45s ease;
+            shape-rendering: geometricPrecision;
+            filter: none !important;
+            transition: transform 0.25s ease;
         }
         .mini-violin-svg path,
-        .mini-violin-svg line { vector-effect: non-scaling-stroke; }
+        .mini-violin-svg line,
+        .mini-violin-svg polyline { vector-effect: non-scaling-stroke; }
         .mini-note-fab:hover .mini-violin-svg { transform: scale(1.07); }
+
+        #acoustics-mini-pill .mini-violin-svg [stroke]:not([stroke="none"]):not([stroke^="url("]) { stroke: var(--ac-violin-stroke) !important; }
+        #acoustics-mini-pill .mini-violin-svg .mini-violin-string { stroke: var(--ac-violin-string) !important; }
+        #acoustics-mini-pill .mini-violin-svg .mini-violin-spark {
+            fill: var(--ac-spark-fill) !important;
+            stroke: var(--ac-violin-stroke) !important;
+            stroke-width: 0.78px;
+        }
+        #acoustics-mini-pill .mini-violin-svg .mini-violin-note { fill: var(--ac-violin-stroke) !important; }
+        #acoustics-mini-pill .mini-vinyl-disc svg [stroke]:not([stroke="none"]) { stroke: var(--ac-violin-stroke) !important; }
 
         .mini-violin-trace {
             stroke-dasharray: 22 78;
             stroke-dashoffset: 100;
-            opacity: 0.78;
-            animation: miniViolinTraceFlow 3.4s linear infinite;
+            opacity: 0.72;
+            animation: miniViolinTraceFlow 3.6s linear infinite;
         }
-        #acoustics-mini-pill.is-playing .mini-violin-trace { opacity: 1; animation-duration: 1.5s; }
+        #acoustics-mini-pill.is-playing .mini-violin-trace { opacity: 1; animation-duration: 1.55s; }
         @keyframes miniViolinTraceFlow { 0% { stroke-dashoffset: 100; } 100% { stroke-dashoffset: 0; } }
 
         .mini-violin-bow {
@@ -1309,7 +1282,7 @@
             animation: miniViolinBowIdle 4.2s ease-in-out infinite alternate;
         }
         #acoustics-mini-pill.is-playing .mini-violin-bow {
-            animation: miniViolinBowPlay 1.8s cubic-bezier(0.42, 0.06, 0.58, 0.94) infinite alternate;
+            animation: miniViolinBowPlay 1.9s cubic-bezier(0.42, 0.06, 0.58, 0.94) infinite alternate;
         }
         @keyframes miniViolinBowIdle {
             0% { transform: translate(-4px, 1px) rotate(-3deg); }
@@ -1321,15 +1294,51 @@
             100% { transform: translate(10px, -2px) rotate(3deg); }
         }
 
-        .mini-violin-wave { transform-box: fill-box; transform-origin: center center; opacity: 0; }
+        .mini-violin-string { opacity: 0.78; }
+        #acoustics-mini-pill.is-playing .mini-violin-string { animation: miniStringShimmer 0.16s ease-in-out infinite alternate; }
+        @keyframes miniStringShimmer { 0% { opacity: 0.45; } 100% { opacity: 1; } }
+
+        .mini-violin-spark {
+            transform-box: fill-box;
+            transform-origin: center center;
+            opacity: 0.35;
+            animation: miniSparkIdle 2.8s ease-in-out infinite alternate;
+        }
+        #acoustics-mini-pill.is-playing .mini-violin-spark { animation: miniSparkPlay 1.25s ease-in-out infinite; }
+        @keyframes miniSparkIdle {
+            0% { transform: scale(0.65) rotate(0deg); opacity: 0.2; }
+            100% { transform: scale(1.0) rotate(45deg); opacity: 0.65; }
+        }
+        @keyframes miniSparkPlay {
+            0% { transform: scale(0.55) rotate(0deg); opacity: 0.25; }
+            50% { transform: scale(1.38) rotate(90deg); opacity: 1; }
+            100% { transform: scale(0.55) rotate(180deg); opacity: 0.25; }
+        }
+
+        .mini-violin-wave {
+            transform-box: fill-box;
+            transform-origin: center center;
+            opacity: 0;
+        }
         #acoustics-mini-pill.is-playing .mini-violin-wave {
             animation: miniWaveRipple 1.75s cubic-bezier(0.22, 1, 0.36, 1) infinite;
         }
-        #acoustics-mini-pill.is-playing .mini-violin-wave.wave-2 { animation-delay: 0.6s; }
+        #acoustics-mini-pill.is-playing .mini-violin-wave.wave-2 { animation-delay: 0.55s; }
+        #acoustics-mini-pill.is-playing .mini-violin-wave.wave-3 { animation-delay: 1.05s; }
         @keyframes miniWaveRipple {
             0% { opacity: 0; transform: scale(0.84); }
-            35% { opacity: 0.9; }
+            35% { opacity: 0.95; }
             100% { opacity: 0; transform: scale(1.24); }
+        }
+
+        .mini-violin-note { opacity: 0; font-family: var(--font-serif); pointer-events: none; }
+        #acoustics-mini-pill.is-playing .mini-violin-note { animation: miniNoteDrift 2.4s ease-out infinite; }
+        #acoustics-mini-pill.is-playing .mini-violin-note.n2 { animation-delay: 0.8s; }
+        #acoustics-mini-pill.is-playing .mini-violin-note.n3 { animation-delay: 1.6s; }
+        @keyframes miniNoteDrift {
+            0% { opacity: 0; transform: translate(0px, 2px) scale(0.65); }
+            25% { opacity: 0.95; }
+            100% { opacity: 0; transform: translate(7px, -16px) scale(1.08); }
         }
 
         #acoustics-mini-pill.is-expanded {
@@ -1339,13 +1348,25 @@
             border-radius: 12px;
             background:
                 radial-gradient(circle at 12% 16%, rgba(var(--ac-accent-rgb), 0.32) 0%, transparent 56%),
+                radial-gradient(circle at 92% 92%, rgba(var(--ac-bright-rgb), 0.14) 0%, transparent 52%),
                 rgba(8, 10, 16, 0.92);
-            backdrop-filter: blur(22px);
-            -webkit-backdrop-filter: blur(22px);
-            border: 1px solid rgba(var(--ac-bright-rgb), 0.44);
+            backdrop-filter: blur(22px) saturate(165%);
+            -webkit-backdrop-filter: blur(22px) saturate(165%);
+            border: 1px solid rgba(var(--ac-bright-rgb), 0.40);
             color: #f4f6fa;
             justify-content: flex-start;
             overflow: hidden;
+        }
+        #acoustics-mini-pill.is-expanded.is-playing { border-color: rgba(var(--ac-bright-rgb), 0.65); }
+        #acoustics-mini-pill.is-expanded::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 14px;
+            right: 14px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(var(--ac-bright-rgb), 0.82), transparent);
+            pointer-events: none;
         }
         #acoustics-mini-pill.is-expanded .mini-note-fab { display: none; }
 
@@ -1354,6 +1375,8 @@
             width: 100%;
             flex-direction: column;
             gap: 8px;
+            position: relative;
+            z-index: 1;
         }
         #acoustics-mini-pill.is-expanded .mini-expanded-wrap { display: flex; }
 
@@ -1363,27 +1386,39 @@
             height: 40px;
             border-radius: 7px;
             background: rgba(var(--ac-accent-rgb), 0.22);
-            border: 1px solid rgba(var(--ac-bright-rgb), 0.48);
+            border: 1px solid rgba(var(--ac-bright-rgb), 0.42);
             flex-shrink: 0;
+            position: relative;
             overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
+            box-shadow: none !important;
+        }
+        .mini-vinyl-disc::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border: 0.5px solid rgba(255, 255, 255, 0.16);
+            border-radius: 4px;
+            pointer-events: none;
         }
         .mini-vinyl-disc img { width: 100%; height: 100%; object-fit: cover; display: none; }
         .mini-vinyl-disc.has-img img { display: block; }
         .mini-vinyl-disc.has-img svg { display: none; }
-        .mini-vinyl-disc svg { width: 22px; height: 22px; }
+        .mini-vinyl-disc svg { width: 24px; height: 24px; overflow: visible; }
 
         .mini-track-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
         .mini-track-name {
             font-family: var(--font-sans);
             font-size: 10.5px;
             font-weight: 700;
+            letter-spacing: 0.4px;
             color: #ffffff;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            line-height: 1.25;
         }
         .mini-lyric-line {
             font-family: var(--font-serif);
@@ -1392,12 +1427,14 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            line-height: 1.3;
         }
         .mini-top-ops { display: flex; align-items: center; gap: 4px; align-self: flex-start; flex-shrink: 0; }
+
         .mini-progress-track {
             width: 100%;
             height: 1.5px;
-            background: rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.12);
             border-radius: 2px;
             overflow: hidden;
         }
@@ -1407,6 +1444,7 @@
             background: linear-gradient(90deg, var(--ac-accent) 0%, var(--ac-accent-bright) 100%);
             transition: width 0.25s linear;
         }
+
         .mini-exp-bottom { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
         .mini-status-line {
             display: flex;
@@ -1414,7 +1452,8 @@
             gap: 5px;
             font-family: var(--font-typewriter);
             font-size: 7px;
-            color: rgba(255, 255, 255, 0.62);
+            letter-spacing: 0.5px;
+            color: rgba(255, 255, 255, 0.58);
             min-width: 0;
             flex: 1;
         }
@@ -1426,6 +1465,7 @@
             height: 3px;
             background: var(--ac-accent-bright);
             border-radius: 1px;
+            opacity: 0.72;
         }
         #acoustics-mini-pill.is-playing .mini-wave-bars i:nth-child(1) { animation: miniWavePulse 0.85s ease-in-out infinite; }
         #acoustics-mini-pill.is-playing .mini-wave-bars i:nth-child(2) { animation: miniWavePulse 0.65s ease-in-out 0.18s infinite; }
@@ -1439,23 +1479,50 @@
             height: 24px;
             border-radius: 6px;
             border: 1px solid rgba(255, 255, 255, 0.16);
-            background: rgba(255, 255, 255, 0.06);
+            background: rgba(255, 255, 255, 0.05);
             color: rgba(244, 246, 250, 0.88);
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
             padding: 0;
+            box-shadow: none !important;
+            transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+        }
+        .mini-ctrl-btn:hover {
+            border-color: rgba(var(--ac-bright-rgb), 0.65);
+            background: rgba(var(--ac-accent-rgb), 0.28);
+            color: #ffffff;
         }
         .mini-ctrl-btn.is-shared,
         .mini-ctrl-btn.is-play-main {
             background: var(--ac-accent);
-            border-color: rgba(var(--ac-bright-rgb), 0.7);
-            color: #ffffff;
+            border-color: rgba(var(--ac-bright-rgb), 0.65);
+            color: var(--ac-accent-fg, #ffffff);
         }
         .mini-ctrl-btn.is-play-main { width: 28px; }
-        .mini-ctrl-btn.is-ghost { width: 20px; height: 20px; color: rgba(255, 255, 255, 0.6); }
-        .mini-ctrl-btn svg { width: 11px; height: 11px; stroke: currentColor; stroke-width: 1.65; fill: none; }
+        .mini-ctrl-btn.is-ghost {
+            width: 20px;
+            height: 20px;
+            border-radius: 5px;
+            border-color: rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.03);
+            color: rgba(255, 255, 255, 0.62);
+        }
+        .mini-ctrl-btn.is-ghost:hover {
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.12);
+        }
+        .mini-ctrl-btn svg {
+            width: 11px;
+            height: 11px;
+            stroke: currentColor;
+            stroke-width: 1.65;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
     `;
 
     if (window.DossierBus && typeof window.DossierBus.mountStyle === 'function') {
@@ -1467,7 +1534,7 @@
         document.head.appendChild(st);
     }
 
-    // ================= 2. 挂载 DOM（主页 + 赛博全息播放页 + 歌单抽屉 + 扫码弹窗 + 悬浮小提琴） =================
+    // ================= 2. 挂载 DOM（主页 + 黑胶唱片海洋播放页 + 歌单抽屉 + 扫码弹窗 + 原版悬浮小提琴） =================
     const ACOUSTICS_HTML = `
     <div id="view-acoustics">
         <audio id="acoustics-audio-el" preload="metadata"></audio>
@@ -1509,7 +1576,7 @@
 
             <main class="ac-home-scroll" id="ac-home-content"></main>
 
-            <!-- 主页底部当前播放条（点击展开全屏赛博小提琴播放页） -->
+            <!-- 主页底部当前播放条（点击展开播放界面） -->
             <div class="ac-home-nowbar" id="ac-home-nowbar" onclick="openAcousticsPlayerView()">
                 <div class="ac-nowbar-cover" id="ac-nowbar-cover">
                     <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
@@ -1517,7 +1584,7 @@
                 </div>
                 <div class="ac-nowbar-meta">
                     <div class="ac-nowbar-title" id="ac-nowbar-title">尚未播放</div>
-                    <div class="ac-nowbar-sub" id="ac-nowbar-sub">轻触展开全息播放界面</div>
+                    <div class="ac-nowbar-sub" id="ac-nowbar-sub">轻触展开播放界面</div>
                 </div>
                 <div class="ac-nowbar-ops" onclick="event.stopPropagation()">
                     <button type="button" class="ac-nowbar-btn primary" onclick="toggleAcousticsPlay()" title="播放 / 暂停">
@@ -1530,159 +1597,51 @@
             </div>
         </div>
 
-        <!-- ================= 第二层：全屏赛博全息小提琴播放界面 ================= -->
+        <!-- ================= 第二层：黑胶唱片 × 音乐海洋播放页 ================= -->
         <div class="ac-player-overlay" id="ac-player-overlay">
             <div class="ac-cover-blur-ambient" id="ac-cover-blur-ambient"></div>
-            <div class="ac-cyber-grid-bg"></div>
             <canvas id="acoustics-notes-canvas"></canvas>
 
             <div class="acoustics-shell">
-                <div>
-                    <header class="acoustics-top-bar">
-                        <button type="button" class="acoustics-pill-btn" onclick="closeAcousticsPlayerView()" title="收起回到音乐主页">
-                            <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
-                            <span>主页</span>
-                        </button>
+                <header class="acoustics-top-bar">
+                    <button type="button" class="acoustics-pill-btn" onclick="closeAcousticsPlayerView()" title="收起回到音乐主页">
+                        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                        <span>收起</span>
+                    </button>
 
-                        <button type="button" class="acoustics-together-pill is-shared" id="acoustics-together-btn" onclick="toggleListenTogetherMode()">
-                            <span class="acoustics-together-dot"></span>
-                            <span id="acoustics-together-label">一起听歌 · 已开启</span>
-                        </button>
+                    <button type="button" class="acoustics-together-pill is-shared" id="acoustics-together-btn" onclick="toggleListenTogetherMode()">
+                        <span class="acoustics-together-dot"></span>
+                        <span id="acoustics-together-label">一起听歌 · 已开启</span>
+                    </button>
 
-                        <button type="button" class="acoustics-pill-btn" onclick="openNeteaseLoginModal()" title="配色与账号设置">
-                            <span id="ac-color-mode-tag">封面随色</span>
-                        </button>
-                    </header>
+                    <button type="button" class="acoustics-pill-btn" onclick="openNeteaseLoginModal()" title="配色与账号设置">
+                        <span id="ac-color-mode-tag">封面随色</span>
+                    </button>
+                </header>
 
-                    <div class="ac-hud-telemetry">
-                        <span id="ac-hud-freq">ACOUSTIC // 44.1 KHZ</span>
-                        <span id="ac-hud-hex">CHROMA // #2F6BFF</span>
-                    </div>
-                </div>
-
-                <!-- 赛博朋克全息小提琴核心区 -->
-                <main class="violin-hero-stage">
-                    <div class="violin-aura-halo">
-                        <svg class="violin-svg" viewBox="0 0 280 340" xmlns="http://www.w3.org/2000/svg">
-                            <defs>
-                                <linearGradient id="cyberViolinMainGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                    <stop offset="0%" stop-color="#8ab8ff"/>
-                                    <stop offset="50%" stop-color="#2f6bff"/>
-                                    <stop offset="100%" stop-color="#0038d1"/>
-                                </linearGradient>
-                                <linearGradient id="cyberTraceLaserGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                    <stop offset="0%" stop-color="#ffffff"/>
-                                    <stop offset="55%" stop-color="#8ab8ff"/>
-                                    <stop offset="100%" stop-color="#2f6bff"/>
-                                </linearGradient>
-                                <linearGradient id="cyberBowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                                    <stop offset="0%" stop-color="#2f6bff" stop-opacity="0.6"/>
-                                    <stop offset="50%" stop-color="#ffffff" stop-opacity="1"/>
-                                    <stop offset="100%" stop-color="#2f6bff" stop-opacity="0.8"/>
-                                </linearGradient>
-                                <path id="strad-body-contour"
-                                      d="M 140 110
-                                         C 116 110, 98 123, 98 145
-                                         C 98 157, 104 164, 100 168
-                                         C 110 172, 113 180, 113 188
-                                         C 113 196, 108 203, 95 207
-                                         C 99 211, 86 221, 86 242
-                                         C 86 269, 108 286, 140 286
-                                         C 172 286, 194 269, 194 242
-                                         C 194 221, 181 211, 185 207
-                                         C 172 203, 167 196, 167 188
-                                         C 167 180, 170 172, 180 168
-                                         C 176 164, 182 157, 182 145
-                                         C 182 123, 164 110, 140 110 Z"/>
-                            </defs>
-
-                            <!-- 赛博 HUD 双层精密旋转轨道 -->
-                            <g class="ac-hud-ring-outer" stroke="url(#cyberViolinMainGrad)" fill="none">
-                                <circle cx="140" cy="172" r="126" stroke-width="0.7" stroke-dasharray="36 14 6 14"/>
-                                <circle cx="140" cy="172" r="132" stroke-width="0.45" stroke-dasharray="2 8" opacity="0.75"/>
-                                <line x1="140" y1="36" x2="140" y2="48" stroke-width="1"/>
-                                <line x1="140" y1="296" x2="140" y2="308" stroke-width="1"/>
-                                <line x1="4" y1="172" x2="16" y2="172" stroke-width="1"/>
-                                <line x1="264" y1="172" x2="276" y2="172" stroke-width="1"/>
-                            </g>
-                            <g class="ac-hud-ring-inner" stroke="url(#cyberTraceLaserGrad)" fill="none">
-                                <circle cx="140" cy="172" r="108" stroke-width="0.65" stroke-dasharray="22 28 8 20"/>
-                                <path d="M 52 104 L 44 104 L 44 112" stroke-width="0.9"/>
-                                <path d="M 228 104 L 236 104 L 236 112" stroke-width="0.9"/>
-                                <path d="M 52 240 L 44 240 L 44 232" stroke-width="0.9"/>
-                                <path d="M 228 240 L 236 240 L 236 232" stroke-width="0.9"/>
-                            </g>
-
-                            <!-- 纯线条赛博全息小提琴本体 -->
-                            <g transform="translate(140 172) rotate(42) scale(1.12) translate(-140 -172)">
-                                <use href="#strad-body-contour" fill="none" stroke="url(#cyberViolinMainGrad)" stroke-width="1.2"/>
-                                <!-- 沿琴身流动的高能激光束 -->
-                                <use class="violin-cyber-trace" pathLength="100" href="#strad-body-contour" fill="none" stroke="url(#cyberTraceLaserGrad)" stroke-width="2.1" stroke-linecap="round"/>
-
-                                <g transform="translate(140 198) scale(0.955 0.964) translate(-140 -198)">
-                                    <use href="#strad-body-contour" fill="none" stroke="url(#cyberViolinMainGrad)" stroke-width="0.55" opacity="0.68"/>
-                                </g>
-                                <g transform="translate(140 198) scale(0.86 0.89) translate(-140 -198)">
-                                    <use href="#strad-body-contour" fill="none" stroke="url(#cyberViolinMainGrad)" stroke-width="0.4" stroke-dasharray="4 4" opacity="0.38"/>
-                                </g>
-                                <line x1="140" y1="112" x2="140" y2="284" stroke="url(#cyberViolinMainGrad)" stroke-width="0.4" stroke-dasharray="3 3" opacity="0.35"/>
-
-                                <!-- 琴颈、弦轴箱与螺旋涡头 -->
-                                <path d="M 135.2 110.5 L 136.6 64 L 143.4 64 L 144.8 110.5" fill="none" stroke="url(#cyberViolinMainGrad)" stroke-width="0.85"/>
-                                <path d="M 136.6 64 L 135.8 39 L 144.2 39 L 143.4 64" fill="none" stroke="url(#cyberTraceLaserGrad)" stroke-width="0.75"/>
-                                <path d="M 135.8 39 C 133.5 32, 134.5 23.5, 140 23.5 C 145.5 23.5, 146.8 31, 143.2 35 C 140.5 37.8, 136.8 35.8, 137.4 32 C 137.8 29.2, 141.2 28.5, 141.8 31"
-                                      fill="none" stroke="url(#cyberTraceLaserGrad)" stroke-width="0.9" stroke-linecap="round"/>
-
-                                <!-- 弦轴 -->
-                                <path d="M 124.5 45 L 136 45 M 124.5 43.4 L 128.5 44.3 L 128.5 45.7 L 124.5 46.6 Z" fill="none" stroke="url(#cyberViolinMainGrad)" stroke-width="0.65"/>
-                                <path d="M 124.5 55 L 136.3 55 M 124.5 53.4 L 128.5 54.3 L 128.5 55.7 L 124.5 56.6 Z" fill="none" stroke="url(#cyberViolinMainGrad)" stroke-width="0.65"/>
-                                <path d="M 155.5 42 L 144 42 M 155.5 40.4 L 151.5 41.3 L 151.5 42.7 L 155.5 43.6 Z" fill="none" stroke="url(#cyberViolinMainGrad)" stroke-width="0.65"/>
-                                <path d="M 155.5 52 L 143.7 52 M 155.5 50.4 L 151.5 51.3 L 151.5 52.7 L 155.5 53.6 Z" fill="none" stroke="url(#cyberViolinMainGrad)" stroke-width="0.65"/>
-
-                                <!-- 指板、F 音孔、琴马、腮托、拉弦板 -->
-                                <path d="M 136.8 64 L 143.2 64 L 146.5 186 Q 140 189.2 133.5 186 Z" fill="none" stroke="url(#cyberTraceLaserGrad)" stroke-width="0.75"/>
-                                <path d="M 124.2 177.5 C 122 175.5, 119.5 178.5, 120.8 184 C 122.4 191, 121.6 205, 118.2 213 C 116.8 216.2, 113.8 216.5, 112.8 213.6" fill="none" stroke="url(#cyberTraceLaserGrad)" stroke-width="0.92" stroke-linecap="round"/>
-                                <path d="M 155.8 177.5 C 158 175.5, 160.5 178.5, 159.2 184 C 157.6 191, 158.4 205, 161.8 213 C 163.2 216.2, 166.2 216.5, 167.2 213.6" fill="none" stroke="url(#cyberTraceLaserGrad)" stroke-width="0.92" stroke-linecap="round"/>
-                                <path d="M 128.5 203.5 Q 140 199.5 151.5 203.5 L 150.2 208.5 L 144.8 208.5 Q 140 205.5 135.2 208.5 L 129.8 208.5 Z" fill="none" stroke="url(#cyberTraceLaserGrad)" stroke-width="0.78" stroke-linejoin="round"/>
-                                <path d="M 101 247 C 93 256, 100 274, 123 277.5 C 130.5 278.5, 134 272.5, 131.5 265 C 127.5 255.5, 111.5 243.5, 101 247 Z" fill="none" stroke="url(#cyberViolinMainGrad)" stroke-width="0.7"/>
-                                <path d="M 133.2 232 L 146.8 232 L 143.4 279 L 136.6 279 Z" fill="none" stroke="url(#cyberViolinMainGrad)" stroke-width="0.75"/>
-
-                                <!-- 四根共振琴弦 -->
-                                <line class="violin-string-line" x1="137.6" y1="64" x2="135.4" y2="232" stroke="url(#cyberTraceLaserGrad)" stroke-width="0.5"/>
-                                <line class="violin-string-line" x1="139.2" y1="64" x2="138.5" y2="232" stroke="#ffffff" stroke-width="0.55"/>
-                                <line class="violin-string-line" x1="140.8" y1="64" x2="141.5" y2="232" stroke="#ffffff" stroke-width="0.55"/>
-                                <line class="violin-string-line" x1="142.4" y1="64" x2="144.6" y2="232" stroke="url(#cyberTraceLaserGrad)" stroke-width="0.5"/>
-
-                                <!-- 激光脉冲核心（弓弦共振点） -->
-                                <path class="ac-resonance-core" d="M 140 187 L 142.2 194.2 L 149.4 196.4 L 142.2 198.6 L 140 205.8 L 137.8 198.6 L 130.6 196.4 L 137.8 194.2 Z"
-                                      fill="#ffffff" stroke="url(#cyberViolinMainGrad)" stroke-width="0.6"/>
-
-                                <!-- 动态琴弓 -->
-                                <g class="violin-bow-group">
-                                    <line x1="14" y1="196.5" x2="266" y2="196.5" stroke="#ffffff" stroke-width="0.55" opacity="0.9"/>
-                                    <path d="M 12 193.8 Q 140 188.8 268 193.2" fill="none" stroke="url(#cyberBowGrad)" stroke-width="1.05" stroke-linecap="round"/>
-                                    <path d="M 16 193.6 L 30 193.4 L 29 196.5 L 16 196.5 Z" fill="none" stroke="url(#cyberTraceLaserGrad)" stroke-width="0.65"/>
-                                </g>
-                            </g>
-                        </svg>
+                <!-- 居中圆形黑胶唱片（由下方音乐海洋托举、声波环绕） -->
+                <main class="ac-vinyl-stage">
+                    <div class="ac-vinyl-float-wrap" id="ac-vinyl-anchor">
+                        <div class="ac-vinyl-sea-glow"></div>
+                        <div class="ac-vinyl-disc">
+                            <div class="ac-vinyl-cover-ring" id="ac-vinyl-cover-box">
+                                <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                                <img id="ac-vinyl-cover-img" src="" alt="Cover">
+                            </div>
+                            <span class="ac-vinyl-spindle"></span>
+                        </div>
                     </div>
 
                     <div class="acoustics-lyric-stage">
                         <div class="acoustics-lyric-now" id="acoustics-lyric-now">等待旋律响起</div>
-                        <div class="acoustics-lyric-next" id="acoustics-lyric-next">色彩随封面自动流转</div>
+                        <div class="acoustics-lyric-next" id="acoustics-lyric-next">海浪与色彩随封面流转</div>
                     </div>
                 </main>
 
                 <footer class="acoustics-deck">
                     <div class="acoustics-track-head">
-                        <div class="acoustics-track-meta">
-                            <div class="acoustics-track-title" id="acoustics-track-title">尚未选取曲目</div>
-                            <div class="acoustics-track-artist" id="acoustics-track-artist">点击主页歌曲开始播放</div>
-                        </div>
-                        <div class="acoustics-track-cover" id="acoustics-track-cover">
-                            <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                            <img id="acoustics-track-cover-img" src="" alt="Cover">
-                        </div>
+                        <div class="acoustics-track-title" id="acoustics-track-title">尚未选取曲目</div>
+                        <div class="acoustics-track-artist" id="acoustics-track-artist">点击主页歌曲开始播放</div>
                     </div>
 
                     <div class="acoustics-progress-row">
@@ -1713,11 +1672,11 @@
         </div>
     </div>
 
-    <!-- 播放页快捷播放队列抽屉 -->
+    <!-- 播放队列抽屉 -->
     <div class="acoustics-drawer-overlay" id="acoustics-drawer-overlay" onclick="if(event.target === this) closeAcousticsDrawer()">
         <div class="acoustics-drawer-sheet">
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.12); padding-bottom:8px;">
-                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">当前播放队列 (<span id="ac-track-count">0</span>)</span>
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">播放队列 (<span id="ac-track-count">0</span>)</span>
                 <div style="display:flex; gap:6px; align-items:center;">
                     <button type="button" class="btn-sub-action" style="padding:3px 8px; font-size:7.5px; color:#f4f6fa; background:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.2);" onclick="document.getElementById('acoustics-local-picker').click()">+ 导入本地音频</button>
                     <button type="button" class="memory-modal-close" style="color:rgba(255,255,255,0.7);" onclick="closeAcousticsDrawer()">✕</button>
@@ -1727,11 +1686,11 @@
         </div>
     </div>
 
-    <!-- 网易云扫码登录 & 配色模式弹窗 -->
+    <!-- 网易云扫码登录 & 配色设置弹窗 -->
     <div class="memory-modal-overlay" id="netease-login-modal" onclick="if(event.target === this) closeNeteaseLoginModal()">
         <div class="memory-modal-sheet">
             <div class="memory-modal-head">
-                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">网易云账号与视觉设置</span>
+                <span style="font-family:var(--font-sans); font-size:10px; font-weight:700; letter-spacing:1px;">网易云账号与色彩设置</span>
                 <button type="button" class="memory-modal-close" onclick="closeNeteaseLoginModal()">✕</button>
             </div>
 
@@ -1769,7 +1728,7 @@
             </div>
 
             <div class="acoustics-theme-section">
-                <span class="editor-label">PLAYER CHROMA / 播放页配色模式</span>
+                <span class="editor-label">COLOR MODE / 海洋与悬浮小提琴配色</span>
                 <div class="acoustics-theme-grid" id="acoustics-theme-grid">
                     <button type="button" class="acoustics-theme-chip active" data-ac-theme="cover-sync" onclick="setAcousticsTheme('cover-sync')">
                         <span class="acoustics-swatch-dot" style="background:linear-gradient(135deg,#60a5fa,#a78bfa);"></span>
@@ -1777,63 +1736,78 @@
                     </button>
                     <button type="button" class="acoustics-theme-chip" data-ac-theme="blue-black" onclick="setAcousticsTheme('blue-black')">
                         <span class="acoustics-swatch-dot" style="background:#2f6bff;"></span>
-                        <span>克莱因蓝</span>
+                        <span>静海蓝</span>
                     </button>
                     <button type="button" class="acoustics-theme-chip" data-ac-theme="red-black" onclick="setAcousticsTheme('red-black')">
-                        <span class="acoustics-swatch-dot" style="background:#e04f5a;"></span>
-                        <span>深红脉冲</span>
+                        <span class="acoustics-swatch-dot" style="background:#d9414d;"></span>
+                        <span>暗绯红</span>
                     </button>
                     <button type="button" class="acoustics-theme-chip" data-ac-theme="cyan-black" onclick="setAcousticsTheme('cyan-black')">
-                        <span class="acoustics-swatch-dot" style="background:#22d3ee;"></span>
-                        <span>冰青科技</span>
+                        <span class="acoustics-swatch-dot" style="background:#22b8cf;"></span>
+                        <span>松青色</span>
                     </button>
                     <button type="button" class="acoustics-theme-chip" data-ac-theme="violet-black" onclick="setAcousticsTheme('violet-black')">
-                        <span class="acoustics-swatch-dot" style="background:#a78bfa;"></span>
-                        <span>暗紫激光</span>
+                        <span class="acoustics-swatch-dot" style="background:#9d7cf4;"></span>
+                        <span>暮紫色</span>
                     </button>
                     <button type="button" class="acoustics-theme-chip" data-ac-theme="mono-black" onclick="setAcousticsTheme('mono-black')">
                         <span class="acoustics-swatch-dot" style="background:#e2e8f0;"></span>
-                        <span>钛银纯白</span>
+                        <span>月光白</span>
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- 全局悬浮动态赛博小提琴迷你控制台 -->
+    <!-- 原版精细纯线条悬浮动态小提琴迷你控制台 -->
     <div id="acoustics-mini-pill" title="轻触展开迷你播放器，按住可自由拖动">
         <div class="mini-note-fab" id="mini-note-fab">
             <svg class="mini-violin-svg" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
                 <defs>
                     <linearGradient id="miniKleinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#8ab8ff"/>
-                        <stop offset="50%" stop-color="#2f6bff"/>
+                        <stop offset="0%" stop-color="#6fa5ff"/>
+                        <stop offset="50%" stop-color="#0f4ef0"/>
                         <stop offset="100%" stop-color="#002FA7"/>
                     </linearGradient>
                     <linearGradient id="miniTraceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stop-color="#ffffff"/>
                         <stop offset="55%" stop-color="#8ab8ff"/>
-                        <stop offset="100%" stop-color="#2f6bff"/>
+                        <stop offset="100%" stop-color="#1b5eff"/>
                     </linearGradient>
                 </defs>
 
-                <path class="mini-violin-wave" d="M 10 24 Q 15 14 25 11" fill="none" stroke="url(#miniTraceGrad)" stroke-width="1.05" stroke-linecap="round"/>
-                <path class="mini-violin-wave wave-2" d="M 48 61 Q 58 57 62 47" fill="none" stroke="url(#miniKleinGrad)" stroke-width="1.0" stroke-linecap="round"/>
+                <path class="mini-violin-wave" d="M 10 24 Q 15 14 25 11" fill="none" stroke="#4d85ff" stroke-width="1.05" stroke-linecap="round"/>
+                <path class="mini-violin-wave wave-2" d="M 6 20 Q 13 9 24 6" fill="none" stroke="#9ec4ff" stroke-width="0.8" stroke-linecap="round"/>
+                <path class="mini-violin-wave wave-3" d="M 48 61 Q 58 57 62 47" fill="none" stroke="#2f6bff" stroke-width="1.0" stroke-linecap="round"/>
+
+                <text class="mini-violin-note n1" x="14" y="18" font-size="9" fill="#4d85ff">♪</text>
+                <text class="mini-violin-note n2" x="52" y="20" font-size="8" fill="#8bb5ff">✦</text>
+                <text class="mini-violin-note n3" x="48" y="34" font-size="8.5" fill="#1a5cff">♫</text>
 
                 <g transform="translate(36 36) rotate(45) translate(-32 -32)">
                     <path d="M 32 20 C 26.5 20, 22.8 23.2, 22.8 28 C 22.8 30.8, 24.4 32.3, 23.4 33.4 C 25.8 34.4, 26.4 36.2, 26.4 38 C 26.4 39.8, 25.2 41.4, 22.2 42.3 C 23.2 43.3, 20.2 45.6, 20.2 50.2 C 20.2 56.2, 25.2 60, 32 60 C 38.8 60, 43.8 56.2, 43.8 50.2 C 43.8 45.6, 40.8 43.3, 41.8 42.3 C 38.8 41.4, 37.6 39.8, 37.6 38 C 37.6 36.2, 38.2 34.4, 40.6 33.4 C 39.6 32.3, 41.2 30.8, 41.2 28 C 41.2 23.2, 37.5 20, 32 20 Z"
                           fill="none" stroke="url(#miniKleinGrad)" stroke-width="1.35" stroke-linejoin="round"/>
                     <path class="mini-violin-trace" pathLength="100"
                           d="M 32 20 C 26.5 20, 22.8 23.2, 22.8 28 C 22.8 30.8, 24.4 32.3, 23.4 33.4 C 25.8 34.4, 26.4 36.2, 26.4 38 C 26.4 39.8, 25.2 41.4, 22.2 42.3 C 23.2 43.3, 20.2 45.6, 20.2 50.2 C 20.2 56.2, 25.2 60, 32 60 C 38.8 60, 43.8 56.2, 43.8 50.2 C 43.8 45.6, 40.8 43.3, 41.8 42.3 C 38.8 41.4, 37.6 39.8, 37.6 38 C 37.6 36.2, 38.2 34.4, 40.6 33.4 C 39.6 32.3, 41.2 30.8, 41.2 28 C 41.2 23.2, 37.5 20, 32 20 Z"
-                          fill="none" stroke="url(#miniTraceGrad)" stroke-width="1.9" stroke-linecap="round"/>
-                    <path d="M 30.6 20 L 31 9 L 33 9 L 33.4 20" fill="none" stroke="url(#miniKleinGrad)" stroke-width="1.15"/>
-                    <path d="M 31 9 C 30 6.8, 30.6 4.5, 32.2 4.5 C 33.8 4.5, 34.2 6.8, 32.8 8" fill="none" stroke="url(#miniTraceGrad)" stroke-width="1.15" stroke-linecap="round"/>
-                    <line x1="31.5" y1="10" x2="31.3" y2="47.5" stroke="#ffffff" stroke-width="0.7"/>
-                    <line x1="32.5" y1="10" x2="32.7" y2="47.5" stroke="#ffffff" stroke-width="0.7"/>
+                          fill="none" stroke="url(#miniTraceGrad)" stroke-width="1.85" stroke-linecap="round"/>
+
+                    <path d="M 30.6 20 L 31 9 L 33 9 L 33.4 20" fill="none" stroke="#2f6bff" stroke-width="1.15"/>
+                    <path d="M 31 9 C 30 6.8, 30.6 4.5, 32.2 4.5 C 33.8 4.5, 34.2 6.8, 32.8 8" fill="none" stroke="#6aa0ff" stroke-width="1.15" stroke-linecap="round"/>
+                    <line x1="27.8" y1="7.2" x2="31" y2="7.2" stroke="#2f6bff" stroke-width="0.95" stroke-linecap="round"/>
+                    <line x1="33" y1="6.4" x2="36.2" y2="6.4" stroke="#2f6bff" stroke-width="0.95" stroke-linecap="round"/>
+                    <path d="M 31.1 10 L 32.9 10 L 33.6 36.5 L 30.4 36.5 Z" fill="none" stroke="#4d85ff" stroke-width="0.85"/>
+                    <path d="M 30.4 47.5 L 33.6 47.5 L 32.8 58 L 31.2 58 Z" fill="none" stroke="#2f6bff" stroke-width="0.9"/>
+                    <path d="M 28.8 41.5 Q 32 40.2 35.2 41.5" fill="none" stroke="#8ab8ff" stroke-width="1.05"/>
+                    <path d="M 28.2 36.2 C 27.2 38.8, 27.6 42.2, 26.2 44.6" fill="none" stroke="#4d85ff" stroke-width="1.0" stroke-linecap="round"/>
+                    <path d="M 35.8 36.2 C 36.8 38.8, 36.4 42.2, 37.8 44.6" fill="none" stroke="#4d85ff" stroke-width="1.0" stroke-linecap="round"/>
+                    <line class="mini-violin-string" x1="31.5" y1="10" x2="31.3" y2="47.5" stroke="#a8ccff" stroke-width="0.7"/>
+                    <line class="mini-violin-string" x1="32.5" y1="10" x2="32.7" y2="47.5" stroke="#a8ccff" stroke-width="0.7"/>
                     <g class="mini-violin-bow">
-                        <line x1="5" y1="39.4" x2="59" y2="39.4" stroke="#ffffff" stroke-width="0.75" opacity="0.92"/>
-                        <path d="M 4 37.9 Q 32 36.2 60 37.8" fill="none" stroke="url(#miniKleinGrad)" stroke-width="1.25" stroke-linecap="round"/>
+                        <line x1="5" y1="39.4" x2="59" y2="39.4" stroke="#b8d5ff" stroke-width="0.75" opacity="0.92"/>
+                        <path d="M 4 37.9 Q 32 36.2 60 37.8" fill="none" stroke="#2f6bff" stroke-width="1.25" stroke-linecap="round"/>
                     </g>
+                    <path class="mini-violin-spark" d="M 32 35.2 L 33.1 38.3 L 36.2 39.4 L 33.1 40.5 L 32 43.6 L 30.9 40.5 L 27.8 39.4 L 30.9 38.3 Z"
+                          fill="#ffffff" stroke="#4d85ff" stroke-width="0.45"/>
                 </g>
             </svg>
         </div>
@@ -1841,17 +1815,24 @@
         <div class="mini-expanded-wrap">
             <div class="mini-exp-top">
                 <div class="mini-vinyl-disc" id="mini-vinyl-disc">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                    <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                        <g transform="translate(32 32) rotate(45) translate(-32 -32)">
+                            <path d="M 32 20 C 26.5 20, 22.8 23.2, 22.8 28 C 22.8 30.8, 24.4 32.3, 23.4 33.4 C 25.8 34.4, 26.4 36.2, 26.4 38 C 26.4 39.8, 25.2 41.4, 22.2 42.3 C 23.2 43.3, 20.2 45.6, 20.2 50.2 C 20.2 56.2, 25.2 60, 32 60 C 38.8 60, 43.8 56.2, 43.8 50.2 C 43.8 45.6, 40.8 43.3, 41.8 42.3 C 38.8 41.4, 37.6 39.8, 37.6 38 C 37.6 36.2, 38.2 34.4, 40.6 33.4 C 39.6 32.3, 41.2 30.8, 41.2 28 C 41.2 23.2, 37.5 20, 32 20 Z"
+                                  fill="none" stroke="#6fa3ff" stroke-width="2.2"/>
+                            <line x1="32" y1="8" x2="32" y2="54" stroke="#b6d2ff" stroke-width="1.6"/>
+                            <line x1="10" y1="39" x2="54" y2="39" stroke="#6fa3ff" stroke-width="1.6"/>
+                        </g>
+                    </svg>
                     <img id="mini-vinyl-img" src="" alt="Cover">
                 </div>
 
                 <div class="mini-track-body">
                     <div class="mini-track-name" id="mini-track-name">尚未选取曲目</div>
-                    <div class="mini-lyric-line" id="mini-lyric-line">轻触进入全息播放页</div>
+                    <div class="mini-lyric-line" id="mini-lyric-line">轻触展开播放界面</div>
                 </div>
 
                 <div class="mini-top-ops mini-actions" onclick="event.stopPropagation()">
-                    <button type="button" class="mini-ctrl-btn is-ghost" onclick="collapseAcousticsMiniPill()" title="收拢为小提琴">
+                    <button type="button" class="mini-ctrl-btn is-ghost" onclick="collapseAcousticsMiniPill()" title="折回动态小提琴">
                         <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
                     </button>
                     <button type="button" class="mini-ctrl-btn is-ghost" onclick="dismissAcousticsMiniPill()" title="暂停并关闭">
@@ -1899,11 +1880,11 @@
     const ACOUSTICS_THEME_LS_KEY = 'dossier_acoustics_theme';
 
     const FIXED_PALETTES = {
-        'blue-black':   { h: 222, s: 94, l: 58 },
-        'red-black':    { h: 354, s: 82, l: 58 },
-        'cyan-black':   { h: 188, s: 86, l: 56 },
-        'violet-black': { h: 262, s: 84, l: 64 },
-        'mono-black':   { h: 215, s: 12, l: 82 }
+        'blue-black':   { h: 222, s: 88, l: 58 },
+        'red-black':    { h: 354, s: 76, l: 56 },
+        'cyan-black':   { h: 188, s: 74, l: 52 },
+        'violet-black': { h: 258, s: 76, l: 64 },
+        'mono-black':   { h: 215, s: 10, l: 82 }
     };
 
     const acousticsState = {
@@ -1912,9 +1893,8 @@
             : (localStorage.getItem('dossier_netease_api_base') || ''),
         cookie: localStorage.getItem('dossier_netease_cookie') || '',
         user: null,
-        // 主页视图数据
-        homeTab: 'discover',        // 'discover' | 'playlists' | 'local'
-        homeSubView: 'tabs',        // 'tabs' | 'playlist_detail' | 'search'
+        homeTab: 'discover',
+        homeSubView: 'tabs',
         recPlaylists: [],
         recSongs: [],
         recLoaded: false,
@@ -1924,7 +1904,6 @@
         detailTracks: [],
         searchQuery: '',
         searchResults: [],
-        // 播放队列与状态
         tracks: [],
         currentIndex: -1,
         isPlaying: false,
@@ -1932,19 +1911,17 @@
         playMode: 'list',
         lyrics: [],
         activeLyricIdx: -1,
-        // 视觉取色与动画
         themeMode: localStorage.getItem(ACOUSTICS_THEME_LS_KEY) || 'cover-sync',
         currentRgb: { r: 47, g: 107, b: 255 },
         targetRgb: { r: 47, g: 107, b: 255 },
-        brightRgb: { r: 120, g: 168, b: 255 },
+        brightRgb: { r: 138, g: 184, b: 255 },
         qrPollTimer: null,
         qrKey: '',
         canvasRafId: null,
-        notesPool: [],
-        noteSpawnAcc: 0,
+        foamPool: [],
+        foamSpawnAcc: 0,
         lastCanvasTs: 0,
-        ribbonPhase: 0,
-        specBars: new Array(64).fill(0.08),
+        oceanPhase: 0,
         listenTogether: localStorage.getItem('dossier_listen_together') !== 'false'
     };
     window.acousticsState = acousticsState;
@@ -1954,7 +1931,7 @@
         if (savedUser) acousticsState.user = JSON.parse(savedUser);
     } catch (e) {}
 
-    // ================= 4. 赛博封面动态取色引擎（高定单色系提纯 + CORS 代理回退） =================
+    // ================= 4. 封面取色引擎（统一单色系提纯，海洋与悬浮小提琴同步变色） =================
     const coverPaletteCache = new Map();
 
     function hslToRgb(h, s, l) {
@@ -1998,23 +1975,24 @@
         return `#${to2(r)}${to2(g)}${to2(b)}`.toUpperCase();
     }
 
-    function applyCyberChromaFromHsl(h, s, l) {
-        // 校准为高定赛博光色：保留封面色相，提纯发光质感
+    function applyOceanChromaFromHsl(h, s, l) {
         const isMono = s < 16;
-        const mainS = isMono ? 10 : Math.max(66, Math.min(94, s * 1.12));
-        const mainL = isMono ? 78 : Math.max(52, Math.min(64, l));
-        const brightS = isMono ? 8 : Math.min(98, mainS + 6);
+        const mainS = isMono ? 10 : Math.max(58, Math.min(86, s * 1.05));
+        const mainL = isMono ? 78 : Math.max(50, Math.min(62, l));
+        const brightS = isMono ? 8 : Math.min(92, mainS + 6);
         const brightL = isMono ? 94 : Math.min(82, mainL + 18);
-        const deepS = isMono ? 12 : Math.min(95, mainS + 4);
-        const deepL = isMono ? 26 : 26;
+        const deepS = isMono ? 12 : Math.min(90, mainS + 4);
+        const deepL = isMono ? 30 : 28;
 
         const mainRgb = hslToRgb(h, mainS, mainL);
         const brightRgb = hslToRgb(h, brightS, brightL);
         const deepRgb = hslToRgb(h, deepS, deepL);
+        const stringRgb = hslToRgb(h, isMono ? 6 : Math.min(95, brightS), isMono ? 98 : 88);
 
         const mainHex = rgbToHex(mainRgb);
         const brightHex = rgbToHex(brightRgb);
         const deepHex = rgbToHex(deepRgb);
+        const stringHex = rgbToHex(stringRgb);
         const fgHex = isMono ? '#080a0f' : '#ffffff';
 
         acousticsState.targetRgb = mainRgb;
@@ -2033,23 +2011,19 @@
             el.style.setProperty('--ac-accent-rgb', `${mainRgb.r}, ${mainRgb.g}, ${mainRgb.b}`);
             el.style.setProperty('--ac-bright-rgb', `${brightRgb.r}, ${brightRgb.g}, ${brightRgb.b}`);
             el.style.setProperty('--ac-accent-fg', fgHex);
+            el.style.setProperty('--ac-violin-stroke', brightHex);
+            el.style.setProperty('--ac-violin-string', stringHex);
+            el.style.setProperty('--ac-spark-fill', '#ffffff');
         });
 
-        // 同步更新 SVG 激光渐变色标
         const setStops = (id, arr) => {
             const g = document.getElementById(id);
             if (!g) return;
             const stops = g.querySelectorAll('stop');
             arr.forEach((hex, idx) => { if (stops[idx]) stops[idx].setAttribute('stop-color', hex); });
         };
-        setStops('cyberViolinMainGrad', [brightHex, mainHex, deepHex]);
-        setStops('cyberTraceLaserGrad', ['#ffffff', brightHex, mainHex]);
-        setStops('cyberBowGrad', [mainHex, '#ffffff', mainHex]);
         setStops('miniKleinGrad', [brightHex, mainHex, deepHex]);
         setStops('miniTraceGrad', ['#ffffff', brightHex, mainHex]);
-
-        const hexTag = document.getElementById('ac-hud-hex');
-        if (hexTag) hexTag.innerText = `CHROMA // ${mainHex}`;
     }
 
     function sampleImageElementHsl(img) {
@@ -2060,9 +2034,8 @@
         ctx.drawImage(img, 0, 0, 48, 48);
         const data = ctx.getImageData(0, 0, 48, 48).data;
 
-        // 12 个色相分桶，筛选出最具视觉代表性的封面主色
         const buckets = Array.from({ length: 12 }, () => ({ w: 0, hSum: 0, sSum: 0, lSum: 0 }));
-        let totalVividWeight = 0;
+        let totalWeight = 0;
 
         for (let i = 0; i < data.length; i += 4) {
             if (data[i + 3] < 180) continue;
@@ -2075,20 +2048,13 @@
             buckets[bIdx].hSum += h * weight;
             buckets[bIdx].sSum += s * weight;
             buckets[bIdx].lSum += l * weight;
-            totalVividWeight += weight;
+            totalWeight += weight;
         }
 
-        if (totalVividWeight < 6) {
-            // 黑白灰风格封面 -> 高级冷钛银
-            return { h: 215, s: 10, l: 80 };
-        }
+        if (totalWeight < 6) return { h: 215, s: 10, l: 80 };
         buckets.sort((a, b) => b.w - a.w);
         const top = buckets[0];
-        return {
-            h: top.hSum / top.w,
-            s: top.sSum / top.w,
-            l: top.lSum / top.w
-        };
+        return { h: top.hSum / top.w, s: top.sSum / top.w, l: top.lSum / top.w };
     }
 
     function loadCorsImage(src) {
@@ -2106,32 +2072,29 @@
         const key = String(track?.id || track?.name || 'dossier');
         let hash = 0;
         for (let i = 0; i < key.length; i++) hash = ((hash << 5) - hash + key.charCodeAt(i)) | 0;
-        const curatedHues = [220, 192, 350, 265, 168, 34, 206, 326];
-        const h = curatedHues[Math.abs(hash) % curatedHues.length];
-        return { h, s: 82, l: 58 };
+        const curatedHues = [220, 194, 350, 260, 170, 32, 206, 330];
+        return { h: curatedHues[Math.abs(hash) % curatedHues.length], s: 76, l: 56 };
     }
 
-    async function syncCyberColorFromTrack(track) {
+    async function syncColorFromTrack(track) {
         if (acousticsState.themeMode !== 'cover-sync') {
             const fixed = FIXED_PALETTES[acousticsState.themeMode] || FIXED_PALETTES['blue-black'];
-            applyCyberChromaFromHsl(fixed.h, fixed.s, fixed.l);
+            applyOceanChromaFromHsl(fixed.h, fixed.s, fixed.l);
             return;
         }
 
         const coverUrl = toHttpsUrl(track?.cover || '');
         if (!coverUrl) {
             const fb = fallbackHslFromTrackSeed(track);
-            applyCyberChromaFromHsl(fb.h, fb.s, fb.l);
+            applyOceanChromaFromHsl(fb.h, fb.s, fb.l);
             return;
         }
-
         if (coverPaletteCache.has(coverUrl)) {
-            const cached = coverPaletteCache.get(coverUrl);
-            applyCyberChromaFromHsl(cached.h, cached.s, cached.l);
+            const c = coverPaletteCache.get(coverUrl);
+            applyOceanChromaFromHsl(c.h, c.s, c.l);
             return;
         }
 
-        // 1. 先尝试直连跨域取色；若图床未开 CORS（如网易云），自动切开源缩略图 CORS 节点取色
         const tryUrls = coverUrl.startsWith('data:')
             ? [coverUrl]
             : [
@@ -2144,10 +2107,9 @@
                 const img = await loadCorsImage(u);
                 const hsl = sampleImageElementHsl(img);
                 coverPaletteCache.set(coverUrl, hsl);
-                // 确保此时仍处于封面随色且未切走歌曲
                 const curTrack = acousticsState.tracks[acousticsState.currentIndex];
                 if (acousticsState.themeMode === 'cover-sync' && curTrack && toHttpsUrl(curTrack.cover) === coverUrl) {
-                    applyCyberChromaFromHsl(hsl.h, hsl.s, hsl.l);
+                    applyOceanChromaFromHsl(hsl.h, hsl.s, hsl.l);
                 }
                 return;
             } catch (e) {}
@@ -2155,7 +2117,7 @@
 
         const fb = fallbackHslFromTrackSeed(track);
         coverPaletteCache.set(coverUrl, fb);
-        applyCyberChromaFromHsl(fb.h, fb.s, fb.l);
+        applyOceanChromaFromHsl(fb.h, fb.s, fb.l);
     }
 
     function setAcousticsTheme(themeKey, persist = true) {
@@ -2169,22 +2131,22 @@
 
         const tagMap = {
             'cover-sync': '封面随色',
-            'blue-black': '克莱因蓝',
-            'red-black': '深红脉冲',
-            'cyan-black': '冰青科技',
-            'violet-black': '暗紫激光',
-            'mono-black': '钛银纯白'
+            'blue-black': '静海蓝',
+            'red-black': '暗绯红',
+            'cyan-black': '松青色',
+            'violet-black': '暮紫色',
+            'mono-black': '月光白'
         };
         const modeTag = document.getElementById('ac-color-mode-tag');
         if (modeTag) modeTag.innerText = tagMap[safeKey] || '封面随色';
 
         if (safeKey === 'cover-sync') {
             const curTrack = acousticsState.tracks[acousticsState.currentIndex];
-            if (curTrack) syncCyberColorFromTrack(curTrack);
-            else applyCyberChromaFromHsl(222, 90, 58);
+            if (curTrack) syncColorFromTrack(curTrack);
+            else applyOceanChromaFromHsl(222, 86, 58);
         } else {
             const p = FIXED_PALETTES[safeKey];
-            applyCyberChromaFromHsl(p.h, p.s, p.l);
+            applyOceanChromaFromHsl(p.h, p.s, p.l);
         }
 
         if (persist) {
@@ -2251,12 +2213,8 @@
         syncListenTogetherUI();
         syncHomeNowBar();
 
-        if (!acousticsState.recLoaded) {
-            loadDiscoverRecommendations(false);
-        }
-        if (acousticsState.user && acousticsState.playlists.length === 0) {
-            fetchNeteaseUserPlaylists(false);
-        }
+        if (!acousticsState.recLoaded) loadDiscoverRecommendations(false);
+        if (acousticsState.user && acousticsState.playlists.length === 0) fetchNeteaseUserPlaylists(false);
         renderAcousticsHomeContent();
 
         if (openPlayerDirect && acousticsState.currentIndex >= 0 && acousticsState.tracks[acousticsState.currentIndex]) {
@@ -2298,14 +2256,14 @@
         if (!overlay) return;
         acousticsState.playerOpen = true;
         overlay.classList.add('open');
-        startAcousticsNotesCanvas();
+        startMusicOceanCanvas();
     }
 
     function closeAcousticsPlayerView() {
         const overlay = document.getElementById('ac-player-overlay');
         acousticsState.playerOpen = false;
         if (overlay) overlay.classList.remove('open');
-        stopAcousticsNotesCanvas();
+        stopMusicOceanCanvas();
         syncHomeNowBar();
         renderAcousticsHomeContent();
     }
@@ -2422,7 +2380,6 @@
         renderAcousticsHomeContent(false);
     }
 
-    // 点击任意曲目 -> 注入播放队列 -> 立刻展开赛博全息小提琴播放页
     function playFromTrackPool(pool, idx) {
         if (!Array.isArray(pool) || idx < 0 || idx >= pool.length) return;
         acousticsState.tracks = pool.map(t => ({ ...t }));
@@ -2437,6 +2394,9 @@
             const coverHtml = tr.cover
                 ? `<img src="${escAcHtml(tr.cover)}" loading="lazy" alt="">`
                 : `<svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
+            const delBtnHtml = poolKey === 'local'
+                ? `<button type="button" class="ac-track-del-btn" onclick="event.stopPropagation(); deleteAcousticsLocalTrack('${escAcHtml(tr.id)}')">删除</button>`
+                : '';
             return `
                 <div class="ac-home-track-row ${isCur ? 'is-active' : ''}" data-pool="${poolKey}" data-idx="${idx}">
                     <div class="ac-track-thumb">${coverHtml}</div>
@@ -2445,6 +2405,7 @@
                         <div class="ac-track-artist">${escAcHtml(tr.artist)}</div>
                     </div>
                     <span class="ac-track-tag">${isCur ? (acousticsState.isPlaying ? '播放中' : '已暂停') : '播放'}</span>
+                    ${delBtnHtml}
                 </div>`;
         }).join('');
     }
@@ -2473,7 +2434,7 @@
                     <img class="ac-detail-cover" src="${escAcHtml(pl.coverImgUrl || '')}" alt="">
                     <div class="ac-detail-meta">
                         <div class="ac-detail-name">${escAcHtml(pl.name)}</div>
-                        <div class="ac-detail-sub">共 ${tracks.length} 首曲目 · 点击任意单曲进入全息播放</div>
+                        <div class="ac-detail-sub">共 ${tracks.length} 首曲目 · 点击单曲进入播放</div>
                         <div>
                             <button type="button" class="ac-search-btn" style="height:26px; padding:0 12px; font-size:8px;" onclick="playAcousticsDetailAll()">▶ 播放全部</button>
                         </div>
@@ -2522,11 +2483,11 @@
                         </div>
                         <div class="ac-rec-pl-name">${escAcHtml(p.name)}</div>
                     </div>`).join('') + `</div>`
-                : `<div class="ac-empty-box">暂未获取到推荐歌单，点击右上角刷新重试</div>`;
+                : `<div class="ac-empty-box">暂未获取到推荐歌单，点击刷新重试</div>`;
 
             const recSongsHtml = acousticsState.recSongs.length > 0
                 ? `<div class="ac-track-list">${buildTrackListHtml(acousticsState.recSongs, 'rec')}</div>`
-                : `<div class="ac-empty-box">暂无推荐单曲，可点上方搜索或导入本地音频</div>`;
+                : `<div class="ac-empty-box">暂无推荐单曲，可搜索或导入本地音频</div>`;
 
             host.innerHTML = `
                 <section>
@@ -2539,7 +2500,7 @@
                 <section>
                     <div class="ac-section-head">
                         <span class="ac-section-title">${acousticsState.cookie ? '每日推荐单曲' : '热门新曲推荐'}</span>
-                        <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ac-home-muted);">点击即进全息播放</span>
+                        <span style="font-family:var(--font-typewriter); font-size:7px; color:var(--ac-home-muted);">点击进入播放</span>
                     </div>
                     ${recSongsHtml}
                 </section>
@@ -2559,7 +2520,7 @@
             if (!acousticsState.user || !acousticsState.cookie) {
                 host.innerHTML = `
                     <div class="ac-empty-box">
-                        <div>尚未登录网易云音乐账号<br>扫码登录后即可同步您的全部收藏与私人歌单</div>
+                        <div>尚未登录网易云音乐账号<br>扫码登录后即可同步您的全部私人歌单</div>
                         <button type="button" class="ac-search-btn" onclick="openNeteaseLoginModal()">扫码登录网易云</button>
                     </div>`;
                 return;
@@ -2599,7 +2560,6 @@
             return;
         }
 
-        // 本地音频标签页
         const localList = acousticsState.localTracks || [];
         host.innerHTML = `
             <section>
@@ -2610,7 +2570,7 @@
                 ${localList.length > 0
                     ? `<div class="ac-track-list">${buildTrackListHtml(localList, 'local')}</div>`
                     : `<div class="ac-empty-box">
-                        <div>暂未导入本地音频文件<br>支持 MP3 / FLAC / M4A / WAV 等常见格式</div>
+                        <div>暂未导入本地音频文件<br>支持 MP3 / FLAC / M4A / WAV 等格式</div>
                         <button type="button" class="ac-search-btn" onclick="document.getElementById('acoustics-local-picker').click()">+ 选择本地音频</button>
                     </div>`}
             </section>
@@ -2657,7 +2617,7 @@
         const curLyric = (acousticsState.activeLyricIdx >= 0 && acousticsState.lyrics[acousticsState.activeLyricIdx])
             ? acousticsState.lyrics[acousticsState.activeLyricIdx].text
             : track.artist;
-        document.getElementById('ac-nowbar-sub').innerText = curLyric || '轻触展开全息播放界面';
+        document.getElementById('ac-nowbar-sub').innerText = curLyric || '轻触展开播放界面';
 
         const cBox = document.getElementById('ac-nowbar-cover');
         const cImg = document.getElementById('ac-nowbar-cover-img');
@@ -2677,7 +2637,7 @@
         }
     }
 
-    // ================= 7. 账号登录、本地音频导入与播放队列抽屉 =================
+    // ================= 7. 账号登录、本地音频与队列抽屉 =================
     function syncAcousticsAccountUI() {
         const nameEl = document.getElementById('acoustics-user-name');
         const avatarBox = document.getElementById('acoustics-user-avatar');
@@ -2835,23 +2795,165 @@
         openNeteaseLoginModal();
     }
 
-    function handleAcousticsLocalAudioUpload(e) {
+    const LOCAL_AUDIO_DB_NAME = 'dossier_acoustics_local_audio_db';
+    const LOCAL_AUDIO_STORE = 'local_tracks';
+
+    function openAcousticsLocalDB() {
+        return new Promise((resolve, reject) => {
+            if (typeof indexedDB === 'undefined') {
+                reject(new Error('当前环境不支持 IndexedDB'));
+                return;
+            }
+            const req = indexedDB.open(LOCAL_AUDIO_DB_NAME, 1);
+            req.onupgradeneeded = (ev) => {
+                const db = ev.target.result;
+                if (!db.objectStoreNames.contains(LOCAL_AUDIO_STORE)) {
+                    db.createObjectStore(LOCAL_AUDIO_STORE, { keyPath: 'id' });
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    function readFileAsArrayBuffer(file) {
+        if (file && typeof file.arrayBuffer === 'function') return file.arrayBuffer();
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    async function saveAcousticsLocalTrackDB(record) {
+        const db = await openAcousticsLocalDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(LOCAL_AUDIO_STORE, 'readwrite');
+            tx.objectStore(LOCAL_AUDIO_STORE).put(record);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function loadAllAcousticsLocalTracksDB() {
+        const db = await openAcousticsLocalDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(LOCAL_AUDIO_STORE, 'readonly');
+            const req = tx.objectStore(LOCAL_AUDIO_STORE).getAll();
+            req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function deleteAcousticsLocalTrackDB(id) {
+        const db = await openAcousticsLocalDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(LOCAL_AUDIO_STORE, 'readwrite');
+            tx.objectStore(LOCAL_AUDIO_STORE).delete(id);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function restoreAcousticsLocalTracksFromDB() {
+        try {
+            const records = await loadAllAcousticsLocalTracksDB();
+            records.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+            acousticsState.localTracks = records.map(rec => {
+                const blob = rec.buffer
+                    ? new Blob([rec.buffer], { type: rec.mimeType || 'audio/mpeg' })
+                    : rec.blob;
+                return {
+                    source: 'local',
+                    id: rec.id,
+                    name: rec.name || '本地音频',
+                    artist: rec.artist || '本地音频',
+                    cover: '',
+                    url: blob ? URL.createObjectURL(blob) : ''
+                };
+            }).filter(t => Boolean(t.url));
+            renderAcousticsHomeContent();
+        } catch (err) {
+            console.warn('读取本地音频缓存失败:', err);
+        }
+    }
+
+    async function deleteAcousticsLocalTrack(trackId) {
+        if (!trackId) return;
+        if (!confirm('确认删除这首本地音频？')) return;
+        try {
+            await deleteAcousticsLocalTrackDB(trackId);
+        } catch (err) {}
+
+        const localIdx = acousticsState.localTracks.findIndex(t => t.id === trackId);
+        if (localIdx >= 0) {
+            const removed = acousticsState.localTracks[localIdx];
+            if (removed.url && removed.url.startsWith('blob:')) {
+                try { URL.revokeObjectURL(removed.url); } catch (e) {}
+            }
+            acousticsState.localTracks.splice(localIdx, 1);
+        }
+
+        const curTrack = acousticsState.tracks[acousticsState.currentIndex];
+        if (curTrack && curTrack.id === trackId) {
+            const audio = document.getElementById('acoustics-audio-el');
+            if (audio) { audio.pause(); audio.src = ''; }
+            acousticsState.tracks = acousticsState.tracks.filter(t => t.id !== trackId);
+            acousticsState.currentIndex = -1;
+            setAcousticsPlayingState(false);
+        } else {
+            acousticsState.tracks = acousticsState.tracks.filter(t => t.id !== trackId);
+            if (curTrack) {
+                acousticsState.currentIndex = acousticsState.tracks.findIndex(t => t.id === curTrack.id);
+            }
+        }
+        renderAcousticsHomeContent();
+        renderAcousticsTracks();
+        syncHomeNowBar();
+    }
+
+    async function handleAcousticsLocalAudioUpload(e) {
         const files = Array.from(e.target.files || []);
         e.target.value = '';
         if (files.length === 0) return;
 
         const startIdx = acousticsState.localTracks.length;
-        files.forEach(file => {
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            const id = 'local_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6);
+            const name = file.name.replace(/\.[^/.]+$/, '');
+            const mimeType = file.type || 'audio/mpeg';
+            let blobUrl = '';
+
+            try {
+                const buffer = await readFileAsArrayBuffer(file);
+                await saveAcousticsLocalTrackDB({
+                    id,
+                    name,
+                    artist: '本地音频',
+                    mimeType,
+                    buffer,
+                    addedAt: Date.now() + i
+                });
+                blobUrl = URL.createObjectURL(new Blob([buffer], { type: mimeType }));
+            } catch (err) {
+                console.warn('本地音频持久化失败，已回退为本次会话播放:', err);
+                blobUrl = URL.createObjectURL(file);
+            }
+
             acousticsState.localTracks.push({
                 source: 'local',
-                id: 'local_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                name: file.name.replace(/\.[^/.]+$/, ''),
+                id,
+                name,
                 artist: '本地音频',
                 cover: '',
-                url: URL.createObjectURL(file)
+                url: blobUrl
             });
-        });
+        }
+
         switchAcousticsHomeTab('local');
+        renderAcousticsHomeContent();
         playFromTrackPool(acousticsState.localTracks, startIdx);
     }
 
@@ -2862,9 +2964,7 @@
     function closeAcousticsDrawer() {
         document.getElementById('acoustics-drawer-overlay')?.classList.remove('active');
     }
-    function switchAcousticsDrawerTab() {
-        renderAcousticsTracks();
-    }
+    function switchAcousticsDrawerTab() { renderAcousticsTracks(); }
 
     function renderAcousticsTracks() {
         const host = document.getElementById('acoustics-tracks-host');
@@ -2924,21 +3024,22 @@
         document.getElementById('acoustics-lyric-now').innerText = track.name;
         document.getElementById('acoustics-lyric-next').innerText = track.artist;
 
-        const coverBox = document.getElementById('acoustics-track-cover');
-        const coverImg = document.getElementById('acoustics-track-cover-img');
+        // 同步唱片中央圆形封面与柔和底光
+        const vinylBox = document.getElementById('ac-vinyl-cover-box');
+        const vinylImg = document.getElementById('ac-vinyl-cover-img');
         const blurBg = document.getElementById('ac-cover-blur-ambient');
-        if (track.cover && coverImg && coverBox) {
-            coverImg.src = track.cover;
-            coverBox.classList.add('has-img');
+        if (track.cover && vinylImg && vinylBox) {
+            vinylImg.src = track.cover;
+            vinylBox.classList.add('has-img');
             if (blurBg) blurBg.style.backgroundImage = `url("${track.cover}")`;
         } else {
-            if (coverImg) coverImg.src = '';
-            if (coverBox) coverBox.classList.remove('has-img');
+            if (vinylImg) vinylImg.src = '';
+            if (vinylBox) vinylBox.classList.remove('has-img');
             if (blurBg) blurBg.style.backgroundImage = 'none';
         }
 
-        // 实时提取封面主色并切换整屏赛博视觉色彩
-        syncCyberColorFromTrack(track);
+        // 实时提取封面主色，驱动海洋、唱片光晕与悬浮小提琴变色
+        syncColorFromTrack(track);
         renderAcousticsTracks();
         syncHomeNowBar();
 
@@ -3000,11 +3101,8 @@
         const audio = document.getElementById('acoustics-audio-el');
         if (!audio) return;
         if (acousticsState.tracks.length === 0) {
-            if (acousticsState.recSongs.length > 0) {
-                playFromTrackPool(acousticsState.recSongs, 0);
-            } else {
-                openAcousticsChamber(false);
-            }
+            if (acousticsState.recSongs.length > 0) playFromTrackPool(acousticsState.recSongs, 0);
+            else openAcousticsChamber(false);
             return;
         }
         if (acousticsState.currentIndex === -1) {
@@ -3129,13 +3227,11 @@
         });
     })();
 
-    // ================= 9. 赛博全息声场 Canvas（64 通道环形频谱 + 流光声波 + 音符粒子） =================
-    const MUSIC_GLYPHS = ['♪', '♫', '♩', '·', '✦'];
-
-    function startAcousticsNotesCanvas() {
+    // ================= 9. 音乐海洋托举与声波环绕 Canvas =================
+    function startMusicOceanCanvas() {
         const canvas = document.getElementById('acoustics-notes-canvas');
         if (!canvas) return;
-        stopAcousticsNotesCanvas();
+        stopMusicOceanCanvas();
 
         const ctx = canvas.getContext('2d');
         const resize = () => {
@@ -3149,21 +3245,20 @@
         acousticsState._resizeHandler = resize;
         acousticsState.lastCanvasTs = performance.now();
 
-        const spawnParticle = (w, h) => {
-            const cx = w * 0.5;
-            const cy = h * 0.43;
-            const angle = Math.random() * Math.PI * 2;
-            const r = 68 + Math.random() * 55;
+        const spawnSeaDroplet = (w, seaY) => {
+            const isNote = Math.random() > 0.72;
             return {
-                glyph: MUSIC_GLYPHS[Math.floor(Math.random() * MUSIC_GLYPHS.length)],
-                x: cx + Math.cos(angle) * r,
-                y: cy + Math.sin(angle) * r,
-                vx: Math.cos(angle) * (8 + Math.random() * 14),
-                vy: -(14 + Math.random() * 20),
-                size: 10 + Math.random() * 9,
+                x: w * (0.12 + Math.random() * 0.76),
+                y: seaY + (Math.random() - 0.3) * 32,
+                vx: (Math.random() - 0.5) * 14,
+                vy: -(12 + Math.random() * 18),
+                radius: 1.2 + Math.random() * 1.6,
+                isNote,
+                glyph: Math.random() > 0.5 ? '♪' : '♫',
+                size: 10 + Math.random() * 6,
+                swayPhase: Math.random() * Math.PI * 2,
                 life: 0,
-                maxLife: 3.4 + Math.random() * 2.2,
-                isBright: Math.random() > 0.5
+                maxLife: 3.4 + Math.random() * 2.4
             };
         };
 
@@ -3177,10 +3272,10 @@
             const h = window.innerHeight;
             const playing = acousticsState.isPlaying;
 
-            // 帧间平滑插值颜色，切歌时色彩液态渐变
+            // 颜色平滑液态过渡
             const cur = acousticsState.currentRgb;
             const tgt = acousticsState.targetRgb;
-            const lerp = Math.min(1, dt * 3.8);
+            const lerp = Math.min(1, dt * 3.5);
             cur.r += (tgt.r - cur.r) * lerp;
             cur.g += (tgt.g - cur.g) * lerp;
             cur.b += (tgt.b - cur.b) * lerp;
@@ -3190,97 +3285,141 @@
             const b = Math.round(cur.b);
             const br = acousticsState.brightRgb;
 
+            // 精准锁定唱片当前的屏幕坐标，让声波环与托举海浪严丝合缝
+            const anchorEl = document.getElementById('ac-vinyl-anchor');
+            let cx = w * 0.5;
+            let cy = h * 0.37;
+            let discRadius = 107;
+            if (anchorEl) {
+                const rect = anchorEl.getBoundingClientRect();
+                if (rect.width > 0) {
+                    cx = rect.left + rect.width * 0.5;
+                    cy = rect.top + rect.height * 0.5;
+                    discRadius = rect.width * 0.48;
+                }
+            }
+
             ctx.clearRect(0, 0, w, h);
+            acousticsState.oceanPhase += dt * (playing ? 1.55 : 0.52);
+            const t = acousticsState.oceanPhase;
 
-            acousticsState.ribbonPhase += dt * (playing ? 2.4 : 0.75);
-            const cx = w * 0.5;
-            const cy = h * 0.43;
-
-            // 1. 贯穿中部的三道赛博流光声波
-            const ribbonAmp = playing ? 24 : 9;
-            for (let idx = -1; idx <= 1; idx++) {
+            // 1. 环绕黑胶唱片的两道极细液态声波光环
+            for (let ring = 0; ring < 2; ring++) {
+                const baseR = discRadius + 15 + ring * 18;
+                const amp = (playing ? 4.8 : 1.6) * (ring === 0 ? 1 : 1.35);
                 ctx.beginPath();
-                const yOff = idx * 14;
-                for (let x = 0; x <= w; x += 12) {
-                    const p = x / w;
-                    const wave = Math.sin(p * Math.PI * 3.2 + acousticsState.ribbonPhase + idx * 0.55) * ribbonAmp
-                        + Math.cos(p * Math.PI * 6.4 - acousticsState.ribbonPhase * 0.8) * (ribbonAmp * 0.32);
-                    const y = cy + yOff + wave * Math.sin(p * Math.PI);
+                const steps = 96;
+                for (let i = 0; i <= steps; i++) {
+                    const ang = (i / steps) * Math.PI * 2;
+                    const ripple = Math.sin(ang * (3 + ring) + t * (ring === 0 ? 1.4 : -1.1)) * amp
+                        + Math.cos(ang * (5 - ring) - t * 0.9) * (amp * 0.45);
+                    const px = cx + Math.cos(ang) * (baseR + ripple);
+                    const py = cy + Math.sin(ang) * (baseR + ripple);
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.strokeStyle = ring === 0
+                    ? `rgba(${br.r}, ${br.g}, ${br.b}, ${playing ? 0.42 : 0.22})`
+                    : `rgba(${r}, ${g}, ${b}, ${playing ? 0.24 : 0.12})`;
+                ctx.lineWidth = ring === 0 ? 1.05 : 0.75;
+                ctx.stroke();
+            }
+
+            // 2. 五层丝绸音乐海洋（在唱片下方柔和托举，向两侧环抱舒展）
+            const seaBaseY = cy + discRadius + 14;
+            const waveLayers = [
+                { yOff: -12, amp: 13, freq: 1.65, speed: 0.65, fillAlpha: 0.06, lineAlpha: 0.22, width: 0.75, cradle: 18 },
+                { yOff: 4,   amp: 16, freq: 2.05, speed: -0.85, fillAlpha: 0.09, lineAlpha: 0.34, width: 0.90, cradle: 24 },
+                { yOff: 22,  amp: 14, freq: 1.80, speed: 1.05, fillAlpha: 0.12, lineAlpha: 0.48, width: 1.15, cradle: 20 },
+                { yOff: 44,  amp: 11, freq: 2.35, speed: -1.20, fillAlpha: 0.15, lineAlpha: 0.30, width: 0.85, cradle: 12 },
+                { yOff: 70,  amp: 9,  freq: 1.50, speed: 0.78, fillAlpha: 0.18, lineAlpha: 0.18, width: 0.70, cradle: 6 }
+            ];
+
+            waveLayers.forEach((layer, idx) => {
+                const ampMul = playing ? 1 : 0.42;
+                const amp = layer.amp * ampMul;
+                const baseY = seaBaseY + layer.yOff;
+
+                ctx.beginPath();
+                const pts = [];
+                for (let x = 0; x <= w; x += 8) {
+                    const nx = x / w;
+                    // 中间托举碗形弧度：海浪从两侧优雅扬起环抱唱片，正下方柔和承托
+                    const distFromCenter = Math.abs(x - cx) / (w * 0.52);
+                    const cradleCurve = Math.min(1, distFromCenter * distFromCenter) * (-layer.cradle);
+
+                    const w1 = Math.sin(nx * Math.PI * 2 * layer.freq + t * layer.speed + idx * 1.1) * amp;
+                    const w2 = Math.cos(nx * Math.PI * 3.4 - t * layer.speed * 0.65 + idx) * (amp * 0.38);
+                    const y = baseY + cradleCurve + w1 + w2;
+                    pts.push([x, y]);
                     if (x === 0) ctx.moveTo(x, y);
                     else ctx.lineTo(x, y);
                 }
-                ctx.strokeStyle = idx === 0
-                    ? `rgba(${br.r}, ${br.g}, ${br.b}, ${playing ? 0.52 : 0.24})`
-                    : `rgba(${r}, ${g}, ${b}, ${playing ? 0.26 : 0.12})`;
-                ctx.lineWidth = idx === 0 ? 1.2 : 0.65;
-                ctx.stroke();
-            }
 
-            // 2. 围绕小提琴的 64 通道全息环形频谱柱
-            const barCount = 64;
-            const baseRadius = Math.min(w * 0.36, 154);
-            const t = acousticsState.ribbonPhase;
+                // 绘制半透明海面丝绸渐变填充
+                ctx.lineTo(w, h);
+                ctx.lineTo(0, h);
+                ctx.closePath();
+                const grad = ctx.createLinearGradient(0, baseY - 24, 0, Math.min(h, baseY + 190));
+                grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${layer.fillAlpha})`);
+                grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${layer.fillAlpha * 0.38})`);
+                grad.addColorStop(1, 'rgba(7, 9, 14, 0)');
+                ctx.fillStyle = grad;
+                ctx.fill();
 
-            for (let i = 0; i < barCount; i++) {
-                const targetAmp = playing
-                    ? 0.16
-                        + Math.abs(Math.sin(t * 2.1 + i * 0.37)) * 0.42
-                        + Math.abs(Math.cos(t * 3.4 - i * 0.62)) * 0.32
-                        + Math.abs(Math.sin(t * 5.2 + i * 0.19)) * 0.18
-                    : 0.06 + Math.abs(Math.sin(t + i * 0.25)) * 0.08;
-
-                acousticsState.specBars[i] += (targetAmp - acousticsState.specBars[i]) * Math.min(1, dt * 11);
-                const val = acousticsState.specBars[i];
-                const barLen = val * (playing ? 34 : 12);
-                const angle = (i / barCount) * Math.PI * 2 - Math.PI / 2;
-
-                const x1 = cx + Math.cos(angle) * baseRadius;
-                const y1 = cy + Math.sin(angle) * baseRadius;
-                const x2 = cx + Math.cos(angle) * (baseRadius + barLen);
-                const y2 = cy + Math.sin(angle) * (baseRadius + barLen);
-
+                // 绘制极简高光浪脊细线（唱片正下方略微提亮，模拟倒影）
                 ctx.beginPath();
-                ctx.moveTo(x1, y1);
-                ctx.lineTo(x2, y2);
-                ctx.strokeStyle = i % 2 === 0
-                    ? `rgba(${br.r}, ${br.g}, ${br.b}, ${0.28 + val * 0.62})`
-                    : `rgba(${r}, ${g}, ${b}, ${0.24 + val * 0.55})`;
-                ctx.lineWidth = 1.6;
-                ctx.lineCap = 'round';
+                pts.forEach(([px, py], pIdx) => {
+                    if (pIdx === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                });
+                const lineGrad = ctx.createLinearGradient(0, 0, w, 0);
+                lineGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${layer.lineAlpha * 0.35})`);
+                lineGrad.addColorStop(0.5, `rgba(${br.r}, ${br.g}, ${br.b}, ${layer.lineAlpha})`);
+                lineGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, ${layer.lineAlpha * 0.35})`);
+                ctx.strokeStyle = lineGrad;
+                ctx.lineWidth = layer.width;
                 ctx.stroke();
-            }
+            });
 
-            // 3. 克制上浮的微光音符与粒子
-            acousticsState.noteSpawnAcc += dt * (playing ? 2.6 : 0.8);
-            if (acousticsState.noteSpawnAcc >= 1 && acousticsState.notesPool.length < (playing ? 22 : 10)) {
-                acousticsState.noteSpawnAcc = 0;
-                acousticsState.notesPool.push(spawnParticle(w, h));
+            // 3. 从海浪升起的微光浮沫与稀疏音符
+            acousticsState.foamSpawnAcc += dt * (playing ? 3.2 : 0.9);
+            if (acousticsState.foamSpawnAcc >= 1 && acousticsState.foamPool.length < (playing ? 22 : 9)) {
+                acousticsState.foamSpawnAcc = 0;
+                acousticsState.foamPool.push(spawnSeaDroplet(w, seaBaseY));
             }
-            for (let i = acousticsState.notesPool.length - 1; i >= 0; i--) {
-                const p = acousticsState.notesPool[i];
+            for (let i = acousticsState.foamPool.length - 1; i >= 0; i--) {
+                const p = acousticsState.foamPool[i];
                 p.life += dt;
                 if (p.life >= p.maxLife) {
-                    acousticsState.notesPool.splice(i, 1);
+                    acousticsState.foamPool.splice(i, 1);
                     continue;
                 }
                 const frac = p.life / p.maxLife;
-                p.x += p.vx * dt;
+                p.x += (p.vx + Math.sin(p.life * 2.0 + p.swayPhase) * 8) * dt;
                 p.y += p.vy * dt;
-                const alpha = Math.sin(frac * Math.PI) * (playing ? 0.82 : 0.42);
-                ctx.font = `400 ${p.size}px "Playfair Display", sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillStyle = p.isBright
-                    ? `rgba(255, 255, 255, ${alpha})`
-                    : `rgba(${br.r}, ${br.g}, ${br.b}, ${alpha})`;
-                ctx.fillText(p.glyph, p.x, p.y);
+                const alpha = Math.sin(frac * Math.PI) * (playing ? 0.72 : 0.35);
+
+                if (p.isNote) {
+                    ctx.font = `400 ${p.size}px "Playfair Display", Georgia, serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = `rgba(${br.r}, ${br.g}, ${br.b}, ${alpha})`;
+                    ctx.fillText(p.glyph, p.x, p.y);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.85})`;
+                    ctx.fill();
+                }
             }
         };
 
         acousticsState.canvasRafId = requestAnimationFrame(renderFrame);
     }
 
-    function stopAcousticsNotesCanvas() {
+    function stopMusicOceanCanvas() {
         if (acousticsState.canvasRafId) {
             cancelAnimationFrame(acousticsState.canvasRafId);
             acousticsState.canvasRafId = null;
@@ -3335,7 +3474,7 @@
             }
             const activeLine = (acousticsState.activeLyricIdx >= 0 && acousticsState.lyrics[acousticsState.activeLyricIdx])
                 ? acousticsState.lyrics[acousticsState.activeLyricIdx].text
-                : (track.artist || '轻触展开全息播放页');
+                : (track.artist || '轻触展开播放界面');
             if (lyricEl) lyricEl.innerText = activeLine;
         }
         if (statusEl) {
@@ -3489,6 +3628,7 @@ ${fullLyricDigest}
         closeAcousticsDrawer,
         switchAcousticsDrawerTab,
         handleAcousticsLocalAudioUpload,
+        deleteAcousticsLocalTrack,
         openNeteaseLoginModal,
         closeNeteaseLoginModal,
         saveNeteaseApiBaseAndRefresh,
@@ -3525,6 +3665,7 @@ ${fullLyricDigest}
 
     syncListenTogetherUI();
     initAcousticsMiniPillDrag();
+    restoreAcousticsLocalTracksFromDB();
     if (typeof window.syncF2dVinylWidget === 'function') {
         window.syncF2dVinylWidget();
     }
